@@ -45,17 +45,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
       async authorize(credentials) {
         const parsed = credSchema.safeParse(credentials)
-        if (!parsed.success) return null
+        if (!parsed.success) {
+          console.error('[provider auth] zod parse failed', parsed.error.issues)
+          return null
+        }
 
         const user = await db.user.findUnique({
           where: { email: parsed.data.email },
           select: { id: true, email: true, name: true, passwordHash: true, role: true, active: true, providerId: true },
         })
 
-        if (!user || !user.active || user.role !== 'provider' || !user.providerId) return null
+        if (!user) { console.error('[provider auth] user not found:', parsed.data.email); return null }
+        if (!user.active) { console.error('[provider auth] user inactive'); return null }
+        if (user.role !== 'provider') { console.error('[provider auth] wrong role:', user.role); return null }
+        if (!user.providerId) { console.error('[provider auth] no providerId'); return null }
 
         const valid = await bcrypt.compare(parsed.data.password, user.passwordHash)
-        if (!valid) return null
+        if (!valid) { console.error('[provider auth] password mismatch'); return null }
 
         return {
           id: user.id,
