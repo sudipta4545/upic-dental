@@ -106,6 +106,8 @@ export default function ProviderPanel() {
   const [isSavingEdit, setIsSavingEdit] = useState(false)
 
   const [isDeleting, setIsDeleting] = useState(false)
+  const [reactivateTarget, setReactivateTarget] = useState<ProviderRow | null>(null)
+  const [isReactivating, setIsReactivating] = useState(false)
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
@@ -274,6 +276,24 @@ export default function ProviderPanel() {
     }
   }
 
+  async function handleReactivate() {
+    if (!reactivateTarget) return
+    setIsReactivating(true)
+    try {
+      await fetch(`/api/dashboard/providers/${reactivateTarget.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ active: true }),
+      })
+      setReactivateTarget(null)
+      refresh()
+    } catch {
+      // refresh shows current state
+    } finally {
+      setIsReactivating(false)
+    }
+  }
+
   return (
     <div>
       {/* Main card */}
@@ -372,9 +392,13 @@ export default function ProviderPanel() {
                   <button onClick={() => openEdit(p.id)} className="flex-1 rounded-xl bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 py-2 text-xs font-semibold text-teal-700 hover:from-teal-100 hover:to-emerald-100 transition-all duration-200" style={{ minHeight: '36px' }}>
                     Edit
                   </button>
-                  {p.active && (
+                  {p.active ? (
                     <button onClick={() => setDeleteTarget(p)} className="rounded-xl bg-gradient-to-r from-red-50 to-red-100 border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:from-red-100 hover:to-red-200 transition-all duration-200" style={{ minHeight: '36px' }}>
-                      Off
+                      Deactivate
+                    </button>
+                  ) : (
+                    <button onClick={() => setReactivateTarget(p)} className="rounded-xl bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 px-3 py-2 text-xs font-semibold text-teal-700 hover:from-teal-100 hover:to-emerald-100 transition-all duration-200" style={{ minHeight: '36px' }}>
+                      Activate
                     </button>
                   )}
                 </div>
@@ -427,8 +451,10 @@ export default function ProviderPanel() {
                       <div className="flex items-center gap-2 justify-end">
                         <button onClick={() => openView(p.id)} className="text-xs font-medium text-gray-500 hover:text-gray-700 transition">View</button>
                         <button onClick={() => openEdit(p.id)} className="text-xs font-medium text-teal-600 hover:text-teal-800 transition">Edit</button>
-                        {p.active && (
+                        {p.active ? (
                           <button onClick={() => setDeleteTarget(p)} className="text-xs font-medium text-red-500 hover:text-red-700 transition">Deactivate</button>
+                        ) : (
+                          <button onClick={() => setReactivateTarget(p)} className="text-xs font-medium text-teal-600 hover:text-teal-800 transition">Activate</button>
                         )}
                       </div>
                     </td>
@@ -501,6 +527,26 @@ export default function ProviderPanel() {
             </div>
           </form>
         </SlideOver>
+      )}
+
+      {/* Reactivate confirmation modal */}
+      {reactivateTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px] px-4" role="dialog" aria-modal="true" aria-labelledby="reactivate-title">
+          <div className="w-full max-w-sm rounded-2xl bg-white/95 backdrop-blur-md border border-white/50 p-6 shadow-2xl">
+            <h3 id="reactivate-title" className="text-base font-semibold text-gray-900 mb-2">Reactivate provider?</h3>
+            <p className="text-sm text-gray-600 mb-5">
+              <strong>{reactivateTarget.practice_name}</strong> will be marked active and will appear in new matches again.
+            </p>
+            <div className="flex gap-3 justify-end">
+              <button onClick={() => setReactivateTarget(null)} className="rounded-xl bg-white/70 backdrop-blur-sm border border-white/50 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-white/90 transition-all duration-200">
+                Cancel
+              </button>
+              <button onClick={handleReactivate} disabled={isReactivating} className="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-60">
+                {isReactivating ? 'Activating…' : 'Activate'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Delete confirmation modal */}
