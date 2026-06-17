@@ -23,6 +23,7 @@ async function main() {
   console.warn('✅ Ops user:', admin.email)
 
   // ── Test providers (Los Angeles area) ───────────────────────────────────────
+  const providerPasswordHash = await bcrypt.hash('provider-2026', 12)
   // Geometry columns require raw SQL — Prisma's ORM layer can't render ST_MakePoint
   const providers = [
     {
@@ -93,7 +94,7 @@ async function main() {
           location,
           service_radius_miles, emergency_services,
           available, active,
-          availability_token,
+          availability_token, password_hash,
           created_at, updated_at
         ) VALUES (
           gen_random_uuid(),
@@ -103,7 +104,7 @@ async function main() {
           ST_SetSRID(ST_MakePoint(${p.lng}, ${p.lat}), 4326),
           ${p.service_radius_miles}, ${p.emergency_services}::TEXT[],
           ${p.available}, true,
-          ${p.availability_token},
+          ${p.availability_token}, ${providerPasswordHash},
           NOW(), NOW()
         )
       `

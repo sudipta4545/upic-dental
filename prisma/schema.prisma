@@ -92,6 +92,7 @@ model Provider {
   active             Boolean   @default(true)
   availabilityToken  String    @unique @map("availability_token")
   availableUpdatedAt DateTime? @map("available_updated_at")
+  passwordHash       String?   @map("password_hash")
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
 

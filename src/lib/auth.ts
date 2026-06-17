@@ -4,20 +4,22 @@ import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
 import { z } from 'zod'
 
-const credentialsSchema = z.object({
+const credSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
 })
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
+    // ── Ops staff login ──────────────────────────────────────────────────────
     Credentials({
+      id: 'ops',
       credentials: {
         email: { label: 'Email', type: 'email' },
         password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials) {
-        const parsed = credentialsSchema.safeParse(credentials)
+        const parsed = credSchema.safeParse(credentials)
         if (!parsed.success) return null
 
         const { email, password } = parsed.data
@@ -32,13 +34,46 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const valid = await bcrypt.compare(password, user.passwordHash)
         if (!valid) return null
 
-        return { id: user.id, email: user.email, name: user.name }
+        return { id: user.id, email: user.email, name: user.name, role: 'ops' } as never
+      },
+    }),
+
+    // ── Provider login ───────────────────────────────────────────────────────
+    Credentials({
+      id: 'provider',
+      credentials: {
+        email: { label: 'Email', type: 'email' },
+        password: { label: 'Password', type: 'password' },
+      },
+      async authorize(credentials) {
+        const parsed = credSchema.safeParse(credentials)
+        if (!parsed.success) return null
+
+        const { email, password } = parsed.data
+
+        const provider = await db.provider.findFirst({
+          where: { email, active: true },
+          select: { id: true, email: true, practiceName: true, dentistFirst: true, dentistLast: true, passwordHash: true },
+        })
+
+        if (!provider || !provider.passwordHash) return null
+
+        const valid = await bcrypt.compare(password, provider.passwordHash)
+        if (!valid) return null
+
+        return {
+          id: provider.id,
+          email: provider.email,
+          name: `${provider.dentistFirst} ${provider.dentistLast}`,
+          role: 'provider',
+          providerId: provider.id,
+        } as never
       },
     }),
   ],
   session: {
     strategy: 'jwt',
-    maxAge: 8 * 60 * 60, // 8 hours
+    maxAge: 8 * 60 * 60,
   },
   cookies: {
     sessionToken: {
@@ -54,11 +89,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   callbacks: {
     jwt({ token, user }) {
-      if (user?.id) token.id = user.id
+      if (user) {
+        token.id = user.id
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        token.role = (user as any).role ?? 'ops'
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        if ((user as any).providerId) token.providerId = (user as any).providerId
+      }
       return token
     },
     session({ session, token }) {
       if (token.id) session.user.id = token.id as string
+      session.user.role = (token.role ?? 'ops') as 'ops' | 'provider'
+      if (token.providerId) session.user.providerId = token.providerId as string
       return session
     },
   },

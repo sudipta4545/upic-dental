@@ -22,7 +22,7 @@ export default function LoginPage() {
     setIsSubmitting(true)
 
     try {
-      const result = await signIn('credentials', {
+      const result = await signIn('ops', {
         email: email.trim().toLowerCase(),
         password,
         redirect: false,
