@@ -1,8 +1,8 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import Link from 'next/link'
 import type { CaseStatus, Urgency, IssueCategory } from '@/types'
+import CaseSlideOver from './CaseSlideOver'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -75,6 +75,7 @@ export default function CaseQueue() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
+  const [activeCaseId, setActiveCaseId] = useState<string | null>(null)
 
   const currentStatus = TABS[activeTab]?.status ?? null
 
@@ -167,10 +168,10 @@ export default function CaseQueue() {
             <div className="py-12 text-center text-sm text-slate-400">No cases in this queue</div>
           ) : (
             cases.map((c) => (
-              <Link
+              <button
                 key={c.id}
-                href={`/dashboard/cases/${c.id}`}
-                className="flex flex-col gap-2 px-4 py-4 active:bg-slate-50 transition-colors"
+                onClick={() => setActiveCaseId(c.id)}
+                className="w-full flex flex-col gap-2 px-4 py-4 text-left active:bg-slate-50 transition-colors"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -188,7 +189,7 @@ export default function CaseQueue() {
                 <p className="text-xs text-slate-500">
                   {c.issue_categories.map((i) => ISSUE_LABEL[i] ?? i).join(', ')} · ZIP {c.patient_zip}
                 </p>
-              </Link>
+              </button>
             ))
           )}
         </div>
@@ -228,9 +229,9 @@ export default function CaseQueue() {
                     <td className="px-4 py-3 tabular-nums text-slate-500">{formatElapsed(c.elapsed_minutes)}</td>
                     <td className="px-4 py-3"><StatusBadge status={c.status} /></td>
                     <td className="px-4 py-3 text-right">
-                      <Link href={`/dashboard/cases/${c.id}`} className="text-xs font-medium text-teal-600 hover:text-teal-800 hover:underline">
+                      <button onClick={() => setActiveCaseId(c.id)} className="text-xs font-medium text-teal-600 hover:text-teal-800 hover:underline transition">
                         View →
-                      </Link>
+                      </button>
                     </td>
                   </tr>
                 ))
@@ -238,6 +239,11 @@ export default function CaseQueue() {
             </tbody>
           </table>
         </div>
+
+        {/* Case slide-over */}
+        {activeCaseId && (
+          <CaseSlideOver caseId={activeCaseId} onClose={() => setActiveCaseId(null)} />
+        )}
 
         {/* Pagination */}
         {totalPages > 1 && (
