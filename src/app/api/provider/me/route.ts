@@ -32,7 +32,6 @@ export async function GET() {
       availabilityToken: true,
       outreachLogs: {
         orderBy: { sentAt: 'desc' },
-        take: 10,
         select: {
           id: true,
           channel: true,

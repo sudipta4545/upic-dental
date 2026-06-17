@@ -111,8 +111,6 @@ export default function ProviderPanel() {
   // Delete state
   const [isDeleting, setIsDeleting] = useState(false)
 
-  // Copy feedback
-  const [copiedId, setCopiedId] = useState<string | null>(null)
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
@@ -289,16 +287,6 @@ export default function ProviderPanel() {
     }
   }
 
-  // ── Copy toggle URL ──────────────────────────────────────────────────────────
-
-  async function copyToggleUrl(p: ProviderRow) {
-    const detail = await fetchDetail(p.id)
-    if (!detail) return
-    await navigator.clipboard.writeText(detail.availability_toggle_url)
-    setCopiedId(p.id)
-    setTimeout(() => setCopiedId(null), 2000)
-  }
-
   // ── Render ───────────────────────────────────────────────────────────────────
 
   return (
@@ -397,9 +385,6 @@ export default function ProviderPanel() {
                   <button onClick={() => openEdit(p.id)} className="flex-1 rounded-lg border border-teal-200 bg-teal-50 py-2 text-xs font-semibold text-teal-700 active:bg-teal-100 transition-colors" style={{ minHeight: '36px' }}>
                     Edit
                   </button>
-                  <button onClick={() => copyToggleUrl(p)} className="flex-1 rounded-lg border border-violet-200 bg-violet-50 py-2 text-xs font-semibold text-violet-700 active:bg-violet-100 transition-colors" style={{ minHeight: '36px' }}>
-                    {copiedId === p.id ? 'Copied!' : 'Copy URL'}
-                  </button>
                   {p.active && (
                     <button onClick={() => setDeleteTarget(p)} className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 active:bg-red-100 transition-colors" style={{ minHeight: '36px' }}>
                       Off
@@ -455,9 +440,6 @@ export default function ProviderPanel() {
                       <div className="flex items-center gap-2 justify-end">
                         <button onClick={() => openView(p.id)} className="text-xs font-medium text-slate-500 hover:text-slate-700 transition">View</button>
                         <button onClick={() => openEdit(p.id)} className="text-xs font-medium text-teal-600 hover:text-teal-800 transition">Edit</button>
-                        <button onClick={() => copyToggleUrl(p)} className="text-xs font-medium text-violet-600 hover:text-violet-800 transition">
-                          {copiedId === p.id ? 'Copied!' : 'Copy URL'}
-                        </button>
                         {p.active && (
                           <button onClick={() => setDeleteTarget(p)} className="text-xs font-medium text-red-500 hover:text-red-700 transition">Deactivate</button>
                         )}
@@ -498,21 +480,9 @@ export default function ProviderPanel() {
             />
             <div>
               <dt className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Toggle URL</dt>
-              <div className="flex items-start gap-2">
-                <a href={viewProvider.availability_toggle_url} target="_blank" rel="noopener noreferrer" className="break-all text-xs font-mono text-teal-600 underline hover:text-teal-800 flex-1">
-                  {viewProvider.availability_toggle_url}
-                </a>
-                <button
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(viewProvider.availability_toggle_url)
-                    setCopiedId(viewProvider.id)
-                    setTimeout(() => setCopiedId(null), 2000)
-                  }}
-                  className="shrink-0 text-xs font-medium text-violet-600 hover:text-violet-800"
-                >
-                  {copiedId === viewProvider.id ? 'Copied!' : 'Copy'}
-                </button>
-              </div>
+              <a href={viewProvider.availability_toggle_url} target="_blank" rel="noopener noreferrer" className="break-all text-xs font-mono text-teal-600 underline hover:text-teal-800">
+                {viewProvider.availability_toggle_url}
+              </a>
             </div>
             <DetailField
               label="Added"
