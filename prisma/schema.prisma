@@ -92,13 +92,13 @@ model Provider {
   active             Boolean   @default(true)
   availabilityToken  String    @unique @map("availability_token")
   availableUpdatedAt DateTime? @map("available_updated_at")
-  passwordHash       String?   @map("password_hash")
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
 
   acceptedCases Case[]        @relation("AcceptedCases")
   matches       CaseMatch[]
   outreachLogs  OutreachLog[]
+  userAccounts  User[]
 
   // GIST on location and GIN on emergency_services added via raw SQL in migration
   @@index([active, available])
@@ -186,20 +186,25 @@ model FollowUpResponse {
   @@map("follow_up_responses")
 }
 
-// ── Ops Users ─────────────────────────────────────────────────────────────────
+// ── Users (unified: ops | provider | patient) ────────────────────────────────
 
-model OpsUser {
-  id           String   @id @default(uuid()) @db.Uuid
-  email        String   @unique
-  passwordHash String   @map("password_hash")
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  role         String    @default("ops") // ops | provider | patient
   name         String
-  active       Boolean  @default(true)
-  createdAt    DateTime @default(now()) @map("created_at")
+  active       Boolean   @default(true)
+  providerId   String?   @db.Uuid @map("provider_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
 
-  notes CaseNote[]
+  provider Provider? @relation(fields: [providerId], references: [id])
+  notes    CaseNote[]
 
   @@index([email])
-  @@map("ops_users")
+  @@index([role])
+  @@map("users")
 }
 
 // ── Case Notes ────────────────────────────────────────────────────────────────
@@ -211,8 +216,8 @@ model CaseNote {
   body      String
   createdAt DateTime @default(now()) @map("created_at")
 
-  case   Case    @relation(fields: [caseId], references: [id], onDelete: Cascade)
-  author OpsUser @relation(fields: [authorId], references: [id])
+  case   Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id])
 
   @@index([caseId, createdAt(sort: Desc)])
   @@map("case_notes")

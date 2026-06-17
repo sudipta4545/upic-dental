@@ -22,16 +22,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const parsed = credSchema.safeParse(credentials)
         if (!parsed.success) return null
 
-        const { email, password } = parsed.data
-
-        const user = await db.opsUser.findUnique({
-          where: { email },
-          select: { id: true, email: true, name: true, passwordHash: true, active: true },
+        const user = await db.user.findUnique({
+          where: { email: parsed.data.email },
+          select: { id: true, email: true, name: true, passwordHash: true, role: true, active: true },
         })
 
-        if (!user || !user.active) return null
+        if (!user || !user.active || user.role !== 'ops') return null
 
-        const valid = await bcrypt.compare(password, user.passwordHash)
+        const valid = await bcrypt.compare(parsed.data.password, user.passwordHash)
         if (!valid) return null
 
         return { id: user.id, email: user.email, name: user.name, role: 'ops' } as never
@@ -49,24 +47,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const parsed = credSchema.safeParse(credentials)
         if (!parsed.success) return null
 
-        const { email, password } = parsed.data
-
-        const provider = await db.provider.findFirst({
-          where: { email, active: true },
-          select: { id: true, email: true, practiceName: true, dentistFirst: true, dentistLast: true, passwordHash: true },
+        const user = await db.user.findUnique({
+          where: { email: parsed.data.email },
+          select: { id: true, email: true, name: true, passwordHash: true, role: true, active: true, providerId: true },
         })
 
-        if (!provider || !provider.passwordHash) return null
+        if (!user || !user.active || user.role !== 'provider' || !user.providerId) return null
 
-        const valid = await bcrypt.compare(password, provider.passwordHash)
+        const valid = await bcrypt.compare(parsed.data.password, user.passwordHash)
         if (!valid) return null
 
         return {
-          id: provider.id,
-          email: provider.email,
-          name: `${provider.dentistFirst} ${provider.dentistLast}`,
+          id: user.id,
+          email: user.email,
+          name: user.name,
           role: 'provider',
-          providerId: provider.id,
+          providerId: user.providerId,
         } as never
       },
     }),

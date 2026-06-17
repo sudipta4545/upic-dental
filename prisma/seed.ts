@@ -8,14 +8,15 @@ async function main() {
   console.warn('🌱 Seeding database…')
 
   // ── Ops user ────────────────────────────────────────────────────────────────
-  const passwordHash = await bcrypt.hash('upic-admin-2026', 12)
+  const opsHash = await bcrypt.hash('upic-admin-2026', 12)
 
-  const admin = await db.opsUser.upsert({
+  const admin = await db.user.upsert({
     where: { email: 'admin@upic.com' },
     update: {},
     create: {
       email: 'admin@upic.com',
-      passwordHash,
+      passwordHash: opsHash,
+      role: 'ops',
       name: 'UPIC Admin',
       active: true,
     },
@@ -23,8 +24,8 @@ async function main() {
   console.warn('✅ Ops user:', admin.email)
 
   // ── Test providers (Los Angeles area) ───────────────────────────────────────
-  const providerPasswordHash = await bcrypt.hash('provider-2026', 12)
-  // Geometry columns require raw SQL — Prisma's ORM layer can't render ST_MakePoint
+  const providerHash = await bcrypt.hash('provider-2026', 12)
+
   const providers = [
     {
       practice_name: 'Beverly Hills Emergency Dental',
@@ -81,11 +82,12 @@ async function main() {
   ]
 
   for (const p of providers) {
-    // Upsert via email (no geometry in Prisma ORM update path)
     const existing = await db.provider.findFirst({ where: { email: p.email } })
 
+    let providerId: string
+
     if (!existing) {
-      // INSERT with ST_SetSRID(ST_MakePoint(lng, lat), 4326) for the geometry column
+      // INSERT with PostGIS geometry — ORM can't render ST_MakePoint
       await db.$executeRaw`
         INSERT INTO providers (
           id, practice_name, dentist_first, dentist_last,
@@ -94,7 +96,7 @@ async function main() {
           location,
           service_radius_miles, emergency_services,
           available, active,
-          availability_token, password_hash,
+          availability_token,
           created_at, updated_at
         ) VALUES (
           gen_random_uuid(),
@@ -104,22 +106,40 @@ async function main() {
           ST_SetSRID(ST_MakePoint(${p.lng}, ${p.lat}), 4326),
           ${p.service_radius_miles}, ${p.emergency_services}::TEXT[],
           ${p.available}, true,
-          ${p.availability_token}, ${providerPasswordHash},
+          ${p.availability_token},
           NOW(), NOW()
         )
       `
+      const created = await db.provider.findFirst({ where: { email: p.email }, select: { id: true } })
+      providerId = created!.id
       console.warn(`✅ Provider created: ${p.practice_name}`)
     } else {
+      providerId = existing.id
       console.warn(`⏭️  Provider exists: ${p.practice_name}`)
     }
+
+    // Ensure a user account exists for this provider
+    await db.user.upsert({
+      where: { email: p.email },
+      update: {},
+      create: {
+        email: p.email,
+        passwordHash: providerHash,
+        role: 'provider',
+        name: `${p.dentist_first} ${p.dentist_last}`,
+        active: true,
+        providerId,
+      },
+    })
   }
 
   // ── Summary ──────────────────────────────────────────────────────────────────
   const counts = await Promise.all([
-    db.opsUser.count(),
+    db.user.count({ where: { role: 'ops' } }),
+    db.user.count({ where: { role: 'provider' } }),
     db.provider.count(),
   ])
-  console.warn(`\n📊 Database totals: ${counts[0]} ops users, ${counts[1]} providers`)
+  console.warn(`\n📊 Database totals: ${counts[0]} ops users, ${counts[1]} provider users, ${counts[2]} provider records`)
 }
 
 main()
