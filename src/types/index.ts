@@ -1,0 +1,207 @@
+// ── Case ──────────────────────────────────────────────────────────────────────
+
+export type CaseStatus =
+  | 'new_unassigned'
+  | 'matched_outreach_pending'
+  | 'outreach_expired'
+  | 'no_match'
+  | 'no_acceptance'
+  | 'accepted'
+  | 'handed_off'
+  | 'closed'
+  | 'duplicate'
+
+export type Urgency = 'urgent' | 'same_day' | 'next_day'
+
+export type RiskLevel = 'critical' | 'high' | 'medium' | 'low'
+
+export type IssueCategory =
+  | 'tooth_pain'
+  | 'swelling_infection'
+  | 'broken_tooth'
+  | 'bleeding'
+  | 'other'
+
+// ── Provider ──────────────────────────────────────────────────────────────────
+
+export type EmergencyService =
+  | 'tooth_pain'
+  | 'swelling_infection'
+  | 'broken_tooth'
+  | 'bleeding'
+  | 'extraction'
+  | 'root_canal'
+  | 'other_emergency'
+
+// ── Outreach ──────────────────────────────────────────────────────────────────
+
+export type OutreachChannel = 'sms' | 'email'
+
+export type OutreachStatus =
+  | 'sent'
+  | 'delivered'
+  | 'accepted'
+  | 'declined'
+  | 'expired'
+  | 'filled'
+  | 'failed'
+
+// ── Notification ──────────────────────────────────────────────────────────────
+
+export type NotificationStatus = 'sent' | 'delivered' | 'failed'
+
+// ── Geo ───────────────────────────────────────────────────────────────────────
+
+export interface LatLng {
+  lat: number
+  lng: number
+}
+
+// ── API response shapes ───────────────────────────────────────────────────────
+
+export interface CaseListItem {
+  id: string
+  case_number: string
+  status: CaseStatus
+  urgency: Urgency
+  risk_level: RiskLevel
+  issue_categories: IssueCategory[]
+  patient_first: string
+  patient_zip: string
+  elapsed_minutes: number
+  created_at: string
+}
+
+export interface CaseDetail extends CaseListItem {
+  patient_last: string
+  patient_phone: string
+  patient_email: string
+  issue_other_text: string | null
+  insurance_text: string | null
+  photo_url: string | null
+  accepted_provider_id: string | null
+  updated_at: string
+  handed_off_at: string | null
+  closed_at: string | null
+  status_history: StatusHistoryEntry[]
+  matches: MatchResult[]
+  outreach_logs: OutreachLogEntry[]
+  notes: CaseNoteEntry[]
+}
+
+export interface StatusHistoryEntry {
+  id: string
+  from_status: CaseStatus | null
+  to_status: CaseStatus
+  changed_by: string
+  note: string | null
+  created_at: string
+}
+
+export interface MatchResult {
+  rank: number
+  provider_id: string
+  practice_name: string
+  dentist_name: string
+  distance_miles: number
+  matched_services: EmergencyService[]
+  score: number
+  rationale: MatchRationale
+}
+
+export interface MatchRationale {
+  distance_miles: number
+  distance_score: number
+  service_overlap_score: number
+  recency_score: number
+  total_score: number
+  filters_passed: {
+    active: boolean
+    available: boolean
+    within_radius: boolean
+    service_overlap: boolean
+    not_already_accepted: boolean
+  }
+}
+
+export interface OutreachLogEntry {
+  id: string
+  provider_id: string
+  channel: OutreachChannel
+  status: OutreachStatus
+  sent_at: string
+  responded_at: string | null
+}
+
+export interface CaseNoteEntry {
+  id: string
+  author: string
+  body: string
+  created_at: string
+}
+
+// ── Provider ──────────────────────────────────────────────────────────────────
+
+export interface ProviderListItem {
+  id: string
+  practice_name: string
+  dentist_first: string
+  dentist_last: string
+  address_city: string
+  address_state: string
+  service_radius_miles: number
+  emergency_services: EmergencyService[]
+  available: boolean
+  stale: boolean
+  available_updated_at: string | null
+  active: boolean
+}
+
+// ── Worker job payloads ───────────────────────────────────────────────────────
+
+export interface MatchJobPayload {
+  caseId: string
+}
+
+export interface OutreachJobPayload {
+  caseId: string
+  providerIds: string[]
+}
+
+export interface NotificationJobPayload {
+  caseId: string
+}
+
+export interface FollowupJobPayload {
+  caseId: string
+}
+
+// ── Socket.io events ──────────────────────────────────────────────────────────
+
+export interface SocketEvents {
+  'case.created': { caseId: string; caseNumber: string; urgency: Urgency; status: CaseStatus }
+  'case.status_changed': { caseId: string; fromStatus: CaseStatus | null; toStatus: CaseStatus }
+  'case.matched': { caseId: string; matchCount: number }
+  'case.no_match': { caseId: string }
+  'case.accepted': { caseId: string; providerId: string }
+  'case.handed_off': { caseId: string; handedOffAt: string }
+  'case.outreach_expired': { caseId: string }
+  'case.no_acceptance': { caseId: string }
+  'provider.availability_changed': { providerId: string; available: boolean }
+}
+
+// ── Dashboard stats ───────────────────────────────────────────────────────────
+
+export interface DashboardStats {
+  today: {
+    cases_submitted: number
+    cases_handed_off: number
+    cases_pending: number
+    cases_no_match: number
+    avg_time_to_handoff_minutes: number | null
+    provider_acceptance_rate: number | null
+    sla_compliance_rate: number | null
+  }
+  active_providers: number
+  available_providers: number
+}
