@@ -123,12 +123,13 @@ export default function CaseQueue() {
   const totalPages = Math.ceil(total / 25)
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-      {/* Status tabs */}
+    <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden animate-fade-in">
+      {/* Status tabs — horizontally scrollable */}
       <div
-        className="flex overflow-x-auto border-b border-slate-200 bg-slate-50"
+        className="flex overflow-x-auto border-b border-slate-200 bg-slate-50 scrollbar-none"
         role="tablist"
         aria-label="Case status filters"
+        style={{ WebkitOverflowScrolling: 'touch' }}
       >
         {TABS.map(({ label }, idx) => (
           <button
@@ -137,11 +138,12 @@ export default function CaseQueue() {
             aria-selected={activeTab === idx}
             aria-controls={`tabpanel-${idx}`}
             onClick={() => switchTab(idx)}
-            className={`shrink-0 px-4 py-3 text-sm font-medium transition-colors border-b-2 ${
+            className={`shrink-0 px-4 py-3.5 text-sm font-medium transition-colors border-b-2 active:scale-100 ${
               activeTab === idx
                 ? 'border-teal-600 text-teal-700 bg-white'
                 : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
             }`}
+            style={{ minHeight: '48px' }}
           >
             {label}
           </button>
@@ -149,26 +151,50 @@ export default function CaseQueue() {
       </div>
 
       {/* Tab panel */}
-      <div
-        id={`tabpanel-${activeTab}`}
-        role="tabpanel"
-        aria-label={TABS[activeTab]?.label}
-      >
-        {/* Error state */}
+      <div id={`tabpanel-${activeTab}`} role="tabpanel" aria-label={TABS[activeTab]?.label}>
         {error && (
           <div className="flex items-center justify-between px-4 py-3 bg-red-50 border-b border-red-200">
             <p className="text-sm text-red-700">{error}</p>
-            <button
-              onClick={refresh}
-              className="text-sm font-medium text-red-700 underline hover:text-red-900"
-            >
-              Retry
-            </button>
+            <button onClick={refresh} className="text-sm font-medium text-red-700 underline">Retry</button>
           </div>
         )}
 
-        {/* Table */}
-        <div className="overflow-x-auto">
+        {/* ── Mobile cards (hidden on md+) ───────────────────────────────── */}
+        <div className="divide-y divide-slate-100 md:hidden">
+          {loading && cases.length === 0 ? (
+            <div className="py-12 text-center text-slate-400"><LoadingSpinner /></div>
+          ) : cases.length === 0 ? (
+            <div className="py-12 text-center text-sm text-slate-400">No cases in this queue</div>
+          ) : (
+            cases.map((c) => (
+              <Link
+                key={c.id}
+                href={`/dashboard/cases/${c.id}`}
+                className="flex flex-col gap-2 px-4 py-4 active:bg-slate-50 transition-colors"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono text-xs font-bold text-slate-700">{c.case_number}</span>
+                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${URGENCY_BADGE[c.urgency]}`}>
+                      {URGENCY_LABEL[c.urgency]}
+                    </span>
+                  </div>
+                  <StatusBadge status={c.status} />
+                </div>
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-medium text-slate-800">{c.patient_first}</p>
+                  <p className="text-xs tabular-nums text-slate-400">{formatElapsed(c.elapsed_minutes)}</p>
+                </div>
+                <p className="text-xs text-slate-500">
+                  {c.issue_categories.map((i) => ISSUE_LABEL[i] ?? i).join(', ')} · ZIP {c.patient_zip}
+                </p>
+              </Link>
+            ))
+          )}
+        </div>
+
+        {/* ── Desktop table (hidden on mobile) ──────────────────────────── */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-sm" aria-label="Cases">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -184,51 +210,25 @@ export default function CaseQueue() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading && cases.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
-                    <LoadingSpinner />
-                  </td>
-                </tr>
+                <tr><td colSpan={8} className="px-4 py-12 text-center text-slate-400"><LoadingSpinner /></td></tr>
               ) : cases.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
-                    No cases in this queue
-                  </td>
-                </tr>
+                <tr><td colSpan={8} className="px-4 py-12 text-center text-slate-400">No cases in this queue</td></tr>
               ) : (
                 cases.map((c) => (
-                  <tr
-                    key={c.id}
-                    className="hover:bg-slate-50 transition-colors"
-                  >
-                    <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700">
-                      {c.case_number}
-                    </td>
+                  <tr key={c.id} className="hover:bg-slate-50 transition-colors">
+                    <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700">{c.case_number}</td>
                     <td className="px-4 py-3 text-slate-800">{c.patient_first}</td>
-                    <td className="px-4 py-3 text-slate-600">
-                      {c.issue_categories
-                        .map((i) => ISSUE_LABEL[i] ?? i)
-                        .join(', ')}
-                    </td>
+                    <td className="px-4 py-3 text-slate-600">{c.issue_categories.map((i) => ISSUE_LABEL[i] ?? i).join(', ')}</td>
                     <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${URGENCY_BADGE[c.urgency]}`}
-                      >
+                      <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${URGENCY_BADGE[c.urgency]}`}>
                         {URGENCY_LABEL[c.urgency]}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-slate-600">{c.patient_zip}</td>
-                    <td className="px-4 py-3 tabular-nums text-slate-500">
-                      {formatElapsed(c.elapsed_minutes)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={c.status} />
-                    </td>
+                    <td className="px-4 py-3 tabular-nums text-slate-500">{formatElapsed(c.elapsed_minutes)}</td>
+                    <td className="px-4 py-3"><StatusBadge status={c.status} /></td>
                     <td className="px-4 py-3 text-right">
-                      <Link
-                        href={`/dashboard/cases/${c.id}`}
-                        className="text-xs font-medium text-teal-600 hover:text-teal-800 hover:underline"
-                      >
+                      <Link href={`/dashboard/cases/${c.id}`} className="text-xs font-medium text-teal-600 hover:text-teal-800 hover:underline">
                         View →
                       </Link>
                     </td>
@@ -242,21 +242,21 @@ export default function CaseQueue() {
         {/* Pagination */}
         {totalPages > 1 && (
           <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-sm text-slate-600">
-            <p>
-              Showing {(page - 1) * 25 + 1}–{Math.min(page * 25, total)} of {total}
-            </p>
+            <p>Showing {(page - 1) * 25 + 1}–{Math.min(page * 25, total)} of {total}</p>
             <div className="flex gap-2">
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{ minHeight: '40px' }}
               >
                 Previous
               </button>
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{ minHeight: '40px' }}
               >
                 Next
               </button>

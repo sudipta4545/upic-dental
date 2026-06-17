@@ -14,9 +14,11 @@ export const metadata: Metadata = {
     template: '%s | UPIC Emergency Dental',
   },
   description: 'Fast emergency dental care matching. Get connected to a dentist within 30 minutes.',
-  robots: {
-    index: true,
-    follow: true,
+  robots: { index: true, follow: true },
+  other: {
+    'mobile-web-app-capable': 'yes',
+    'apple-mobile-web-app-capable': 'yes',
+    'apple-mobile-web-app-status-bar-style': 'default',
   },
 }
 
@@ -24,6 +26,11 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
+  userScalable: false,
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#0f766e' },
+    { media: '(prefers-color-scheme: dark)', color: '#0f766e' },
+  ],
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
