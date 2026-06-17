@@ -25,38 +25,35 @@ interface OutreachLog {
 // ── Constants ──────────────────────────────────────────────────────────────────
 
 const TABS = [
-  { label: 'All', filter: null },
-  { label: 'Accepted', filter: 'accepted' },
-  { label: 'Pending', filter: 'sent' },
-  { label: 'Declined', filter: 'declined' },
-  { label: 'Expired', filter: 'expired' },
+  { label: 'All',      filter: null,       icon: '◎' },
+  { label: 'Pending',  filter: 'sent',     icon: '◷' },
+  { label: 'Accepted', filter: 'accepted', icon: '✓' },
+  { label: 'Declined', filter: 'declined', icon: '✕' },
+  { label: 'Expired',  filter: 'expired',  icon: '⌛' },
 ]
 
-const URGENCY_BADGE: Record<string, string> = {
-  urgent: 'bg-red-100 text-red-700',
-  same_day: 'bg-amber-100 text-amber-700',
-  next_day: 'bg-slate-100 text-slate-600',
+const URGENCY: Record<string, { pill: string; bar: string; label: string }> = {
+  urgent:   { pill: 'bg-red-100 text-red-700 border border-red-200',      bar: 'bg-red-500',   label: 'Urgent' },
+  same_day: { pill: 'bg-amber-100 text-amber-700 border border-amber-200', bar: 'bg-amber-500', label: 'Same-day' },
+  next_day: { pill: 'bg-slate-100 text-slate-600 border border-slate-200', bar: 'bg-slate-400', label: 'Next-day' },
 }
-const URGENCY_LABEL: Record<string, string> = {
-  urgent: 'Urgent',
-  same_day: 'Same-day',
-  next_day: 'Next-day',
+
+const OUTREACH: Record<string, { pill: string; label: string }> = {
+  sent:      { pill: 'bg-blue-100 text-blue-700 border border-blue-200',       label: 'Pending' },
+  delivered: { pill: 'bg-violet-100 text-violet-700 border border-violet-200', label: 'Delivered' },
+  accepted:  { pill: 'bg-teal-100 text-teal-700 border border-teal-200',       label: 'Accepted' },
+  declined:  { pill: 'bg-red-100 text-red-700 border border-red-200',          label: 'Declined' },
+  expired:   { pill: 'bg-orange-100 text-orange-700 border border-orange-200', label: 'Expired' },
+  filled:    { pill: 'bg-green-100 text-green-700 border border-green-200',    label: 'Filled' },
+  failed:    { pill: 'bg-slate-100 text-slate-500 border border-slate-200',    label: 'Failed' },
 }
-const OUTREACH_BADGE: Record<string, string> = {
-  sent: 'bg-blue-100 text-blue-700',
-  delivered: 'bg-violet-100 text-violet-700',
-  accepted: 'bg-teal-100 text-teal-700',
-  declined: 'bg-red-100 text-red-700',
-  expired: 'bg-orange-100 text-orange-700',
-  filled: 'bg-green-100 text-green-700',
-  failed: 'bg-slate-100 text-slate-500',
-}
+
 const ISSUE_LABEL: Record<string, string> = {
-  tooth_pain: 'Tooth pain',
-  swelling_infection: 'Swelling',
-  broken_tooth: 'Broken tooth',
-  bleeding: 'Bleeding',
-  other: 'Other',
+  tooth_pain:        'Tooth pain',
+  swelling_infection:'Swelling',
+  broken_tooth:      'Broken tooth',
+  bleeding:          'Bleeding',
+  other:             'Other',
 }
 
 function fmtElapsed(iso: string): string {
@@ -126,196 +123,258 @@ export default function ProviderCasesPage() {
   const filter = TABS[activeTab]?.filter ?? null
   const filtered = filter ? logs.filter((l) => l.status === filter) : logs
 
-  function switchTab(idx: number) {
-    setActiveTab(idx)
+  // Per-tab counts for badges
+  const counts = {
+    all:      logs.length,
+    sent:     logs.filter(l => l.status === 'sent').length,
+    accepted: logs.filter(l => l.status === 'accepted').length,
+    declined: logs.filter(l => l.status === 'declined').length,
+    expired:  logs.filter(l => l.status === 'expired').length,
   }
+  const pendingCount = counts.sent
 
   return (
-    <div className="flex flex-col h-full min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
-      {/* Header */}
-      <header className="flex items-center justify-between border-b border-white/50 bg-white/70 backdrop-blur-sm px-4 py-4 shrink-0 md:px-6">
-        <div>
-          <h1 className="text-lg sm:text-xl font-semibold text-gray-900">My Cases</h1>
-          <p className="text-xs sm:text-sm text-gray-600">Cases you have been matched to or notified about</p>
-        </div>
-        <p className="text-sm text-gray-500">
-          {loading ? '' : `${logs.length} total`}
-        </p>
-      </header>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
 
-      {/* Case list panel */}
-      <div className="flex-1 overflow-y-auto p-3 sm:p-4 lg:p-6">
-        <div className="bg-white/80 backdrop-blur-sm border border-white/50 rounded-2xl shadow-xl overflow-hidden animate-fade-in">
+      {/* ── Hero header ─────────────────────────────────────────────────────── */}
+      <div className="relative overflow-hidden bg-gradient-to-r from-teal-600 via-teal-500 to-emerald-500 px-6 pt-8 pb-20 sm:px-8">
+        <div className="absolute -top-8 -right-8 h-48 w-48 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
+        <div className="absolute bottom-0 left-1/4 h-28 w-28 rounded-full bg-white/10 blur-xl" aria-hidden="true" />
 
-          {/* Tabs */}
-          <div
-            className="flex overflow-x-auto border-b border-white/50 bg-white/60 backdrop-blur-sm scrollbar-none"
-            role="tablist"
-            aria-label="Outreach status filters"
-            style={{ WebkitOverflowScrolling: 'touch' }}
-          >
-            {TABS.map(({ label }, idx) => (
-              <button
-                key={idx}
-                role="tab"
-                aria-selected={activeTab === idx}
-                onClick={() => switchTab(idx)}
-                className={`shrink-0 px-4 py-3.5 text-sm font-medium transition-colors border-b-2 active:scale-100 ${
-                  activeTab === idx
-                    ? 'border-teal-600 text-teal-700 bg-white/80'
-                    : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
-                }`}
-                style={{ minHeight: '48px' }}
-              >
+        <div className="relative max-w-3xl mx-auto">
+          <p className="text-teal-100 text-xs font-semibold uppercase tracking-widest mb-1">Provider Portal</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white">My Cases</h1>
+          <p className="mt-1 text-teal-100 text-sm">Cases you&apos;ve been matched to or notified about</p>
+
+          {/* Quick stat pills */}
+          <div className="mt-5 flex flex-wrap gap-2">
+            {[
+              { label: 'Total',    value: counts.all,      color: 'bg-white/20 text-white border-white/30' },
+              { label: 'Pending',  value: counts.sent,     color: pendingCount > 0 ? 'bg-amber-400/90 text-amber-900 border-amber-300/50' : 'bg-white/20 text-white border-white/30' },
+              { label: 'Accepted', value: counts.accepted, color: 'bg-teal-400/90 text-teal-900 border-teal-300/50' },
+              { label: 'Declined', value: counts.declined, color: 'bg-white/20 text-white border-white/30' },
+            ].map(({ label, value, color }) => (
+              <span key={label} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold backdrop-blur-sm ${color}`}>
+                <span className="text-sm font-bold">{value}</span>
                 {label}
-                {idx === 0 && logs.length > 0 && (
-                  <span className="ml-1.5 rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500">
-                    {logs.length}
-                  </span>
-                )}
-              </button>
+              </span>
             ))}
           </div>
+        </div>
+      </div>
 
-          {/* Error */}
+      {/* ── Content ─────────────────────────────────────────────────────────── */}
+      <div className="relative px-4 sm:px-6 -mt-12 pb-12 space-y-4">
+
+        {/* ── Pending alert banner ──────────────────────────────────────── */}
+        {pendingCount > 0 && !loading && (
+          <div className="rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 shadow-xl px-5 py-4 flex items-center gap-4">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-md shrink-0">
+              <svg className="h-5 w-5 text-white" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+              </svg>
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-amber-900">
+                {pendingCount} pending case{pendingCount !== 1 ? 's' : ''} need{pendingCount === 1 ? 's' : ''} your response
+              </p>
+              <p className="text-xs text-amber-700 mt-0.5">Respond quickly — cases are reassigned after 60 minutes</p>
+            </div>
+            <button
+              onClick={() => setActiveTab(1)}
+              className="shrink-0 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200"
+            >
+              View
+            </button>
+          </div>
+        )}
+
+        {/* ── Main card ─────────────────────────────────────────────────── */}
+        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden">
+
+          {/* Pill tabs */}
+          <div
+            className="flex items-center gap-1.5 p-3 overflow-x-auto scrollbar-none border-b border-gray-100"
+            role="tablist"
+            aria-label="Filter cases by status"
+            style={{ WebkitOverflowScrolling: 'touch' }}
+          >
+            {TABS.map(({ label, filter: f }, idx) => {
+              const count = f === null ? counts.all : f === 'sent' ? counts.sent : f === 'accepted' ? counts.accepted : f === 'declined' ? counts.declined : counts.expired
+              const isActive = activeTab === idx
+              return (
+                <button
+                  key={idx}
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTab(idx)}
+                  className={`shrink-0 flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-500 ${
+                    isActive
+                      ? 'bg-gradient-to-r from-teal-500 to-emerald-600 text-white shadow-md'
+                      : 'bg-white/70 text-gray-600 hover:bg-white hover:text-gray-900 border border-white/80'
+                  }`}
+                  style={{ minHeight: '36px' }}
+                >
+                  {label}
+                  {count > 0 && (
+                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                      {count}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Error bar */}
           {error && (
-            <div className="flex items-center justify-between px-4 py-3 bg-red-50 border-b border-red-200">
+            <div className="flex items-center justify-between px-5 py-3 bg-red-50/80 border-b border-red-200">
               <p className="text-sm text-red-700">{error}</p>
               <button onClick={refresh} className="text-sm font-medium text-red-700 underline">Retry</button>
             </div>
           )}
 
-          {/* ── Mobile cards ───────────────────────────────────────────────── */}
-          <div className="divide-y divide-white/50 md:hidden">
-            {loading && filtered.length === 0 ? (
-              <div className="py-12 text-center"><LoadingSpinner /></div>
-            ) : filtered.length === 0 ? (
-              <div className="py-12 text-center text-sm text-slate-400">No cases in this category</div>
-            ) : (
-              filtered.map((log) => (
-                <div key={log.id} className="border-b border-white/50 last:border-0">
-                  <button
-                    onClick={() => setActiveCaseId(log.case.id)}
-                    className="w-full flex flex-col gap-2 px-4 py-4 text-left bg-white/60 backdrop-blur-sm hover:bg-white/80 transition-colors"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-xs font-bold text-slate-700">{log.case.case_number}</span>
-                        <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${URGENCY_BADGE[log.case.urgency] ?? 'bg-slate-100 text-slate-500'}`}>
-                          {URGENCY_LABEL[log.case.urgency] ?? log.case.urgency}
-                        </span>
-                      </div>
-                      <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm shrink-0 ${OUTREACH_BADGE[log.status] ?? 'bg-slate-100 text-slate-500'}`}>
-                        {log.status.charAt(0).toUpperCase() + log.status.slice(1)}
-                      </span>
-                    </div>
-                    <p className="text-sm text-slate-700">
-                      {log.case.issue_categories.map((i) => ISSUE_LABEL[i] ?? i).join(', ')}
-                    </p>
-                    <div className="flex items-center justify-between text-xs text-slate-400">
-                      <span>ZIP {log.case.patient_zip} · via {log.channel.toUpperCase()}</span>
-                      <span>{fmtElapsed(log.sent_at)}</span>
-                    </div>
-                  </button>
-                  {/* Inline Accept/Decline — only for pending outreach */}
-                  {log.status === 'sent' && (
-                    <div className="flex gap-2 px-4 pb-3">
-                      <button
-                        onClick={() => handleRespond(log, 'accept')}
-                        disabled={respondingId === log.id}
-                        className="flex-1 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-50"
-                      >
-                        {respondingId === log.id ? '…' : 'Accept'}
-                      </button>
-                      <button
-                        onClick={() => handleRespond(log, 'decline')}
-                        disabled={respondingId === log.id}
-                        className="flex-1 rounded-xl bg-white/70 backdrop-blur-sm border border-slate-200 py-2 text-xs font-semibold text-slate-600 hover:bg-white/90 transition-all duration-200 disabled:opacity-50"
-                      >
-                        {respondingId === log.id ? '…' : 'Decline'}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
+          {/* ── Loading ─────────────────────────────────────────────────── */}
+          {loading && filtered.length === 0 && (
+            <div className="py-16 flex flex-col items-center gap-3">
+              <div className="w-12 h-12 bg-gradient-to-br from-teal-500 to-emerald-600 rounded-2xl flex items-center justify-center shadow-lg">
+                <svg className="h-6 w-6 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+              </div>
+              <p className="text-sm text-gray-500">Loading cases…</p>
+            </div>
+          )}
 
-          {/* ── Desktop table ──────────────────────────────────────────────── */}
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-sm" aria-label="My cases">
-              <thead>
-                <tr className="border-b border-white/50 bg-white/60 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  <th className="px-4 py-3">Case #</th>
-                  <th className="px-4 py-3">Issue</th>
-                  <th className="px-4 py-3">Urgency</th>
-                  <th className="px-4 py-3">ZIP</th>
-                  <th className="px-4 py-3">Channel</th>
-                  <th className="px-4 py-3">Notified</th>
-                  <th className="px-4 py-3">Outreach</th>
-                  <th className="px-4 py-3 sr-only">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/50">
-                {loading && filtered.length === 0 ? (
-                  <tr><td colSpan={8} className="px-4 py-12 text-center text-slate-400"><LoadingSpinner /></td></tr>
-                ) : filtered.length === 0 ? (
-                  <tr><td colSpan={8} className="px-4 py-12 text-center text-slate-400">No cases in this category</td></tr>
-                ) : (
-                  filtered.map((log) => (
-                    <tr key={log.id} className="hover:bg-white/60 transition-colors">
-                      <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700">{log.case.case_number}</td>
-                      <td className="px-4 py-3 text-slate-600">
-                        {log.case.issue_categories.map((i) => ISSUE_LABEL[i] ?? i).join(', ')}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${URGENCY_BADGE[log.case.urgency] ?? 'bg-slate-100 text-slate-500'}`}>
-                          {URGENCY_LABEL[log.case.urgency] ?? log.case.urgency}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">{log.case.patient_zip}</td>
-                      <td className="px-4 py-3 text-slate-500 uppercase text-xs">{log.channel}</td>
-                      <td className="px-4 py-3 tabular-nums text-slate-500">{fmtDate(log.sent_at)}</td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${OUTREACH_BADGE[log.status] ?? 'bg-slate-100 text-slate-500'}`}>
-                          {log.status.charAt(0).toUpperCase() + log.status.slice(1)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          {log.status === 'sent' && (
-                            <>
-                              <button
-                                onClick={() => handleRespond(log, 'accept')}
-                                disabled={respondingId === log.id}
-                                className="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-50"
-                              >
-                                {respondingId === log.id ? '…' : 'Accept'}
-                              </button>
-                              <button
-                                onClick={() => handleRespond(log, 'decline')}
-                                disabled={respondingId === log.id}
-                                className="rounded-xl bg-white/70 backdrop-blur-sm border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-white/90 transition-all duration-200 disabled:opacity-50"
-                              >
-                                Decline
-                              </button>
-                            </>
-                          )}
+          {/* ── Empty state ──────────────────────────────────────────────── */}
+          {!loading && filtered.length === 0 && (
+            <div className="py-16 flex flex-col items-center gap-3 text-center px-6">
+              <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto">
+                <svg className="h-7 w-7 text-slate-400" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
+                </svg>
+              </div>
+              <p className="text-sm font-medium text-gray-700">No {TABS[activeTab].label.toLowerCase()} cases</p>
+              <p className="text-xs text-gray-500 max-w-xs">
+                {activeTab === 0
+                  ? 'You haven\'t received any case outreach yet.'
+                  : `No cases in the "${TABS[activeTab].label}" category right now.`}
+              </p>
+            </div>
+          )}
+
+          {/* ── Case rows ────────────────────────────────────────────────── */}
+          {filtered.length > 0 && (
+            <div className="divide-y divide-gray-100/80">
+              {filtered.map((log) => {
+                const urgency = URGENCY[log.case.urgency] ?? URGENCY.next_day
+                const outreach = OUTREACH[log.status] ?? { pill: 'bg-slate-100 text-slate-500 border border-slate-200', label: log.status }
+                const isPending = log.status === 'sent'
+                const isResponding = respondingId === log.id
+
+                return (
+                  <div
+                    key={log.id}
+                    className={`relative flex gap-0 transition-colors ${isPending ? 'bg-amber-50/30' : 'hover:bg-white/60'}`}
+                  >
+                    {/* Left accent bar */}
+                    <div className={`w-1 shrink-0 rounded-l-none ${urgency.bar} opacity-80`} aria-hidden="true" />
+
+                    <div className="flex-1 px-4 py-4 sm:px-5">
+                      {/* Top row: case number + badges */}
+                      <div className="flex items-start justify-between gap-3 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <button
                             onClick={() => setActiveCaseId(log.case.id)}
-                            className="text-xs font-medium text-teal-600 hover:text-teal-800 hover:underline transition"
+                            className="font-mono text-xs font-bold text-gray-800 bg-gray-100 hover:bg-indigo-100 hover:text-indigo-700 rounded-md px-2 py-0.5 transition-colors"
                           >
-                            View →
+                            {log.case.case_number}
+                          </button>
+                          <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-sm ${urgency.pill}`}>
+                            {urgency.label}
+                          </span>
+                        </div>
+                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-sm ${outreach.pill}`}>
+                          {outreach.label}
+                        </span>
+                      </div>
+
+                      {/* Issue */}
+                      <p className="mt-1.5 text-sm font-medium text-gray-800">
+                        {log.case.issue_categories.map((i) => ISSUE_LABEL[i] ?? i).join(', ')}
+                      </p>
+
+                      {/* Meta row */}
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-gray-500">
+                        <span>ZIP {log.case.patient_zip}</span>
+                        <span className="text-gray-300">·</span>
+                        <span className="uppercase tracking-wide">{log.channel}</span>
+                        <span className="text-gray-300">·</span>
+                        <span>{fmtElapsed(log.sent_at)}</span>
+                        {log.responded_at && (
+                          <>
+                            <span className="text-gray-300">·</span>
+                            <span>Responded {fmtDate(log.responded_at)}</span>
+                          </>
+                        )}
+                      </div>
+
+                      {/* Pending actions */}
+                      {isPending && (
+                        <div className="mt-3 flex gap-2">
+                          <button
+                            onClick={() => handleRespond(log, 'accept')}
+                            disabled={isResponding}
+                            className="flex-1 sm:flex-none rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-5 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {isResponding ? (
+                              <span className="flex items-center justify-center gap-1.5">
+                                <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
+                                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                                </svg>
+                                Saving…
+                              </span>
+                            ) : '✓ Accept case'}
+                          </button>
+                          <button
+                            onClick={() => handleRespond(log, 'decline')}
+                            disabled={isResponding}
+                            className="flex-1 sm:flex-none rounded-xl bg-white/80 backdrop-blur-sm border border-slate-200 px-5 py-2 text-xs font-semibold text-slate-600 hover:bg-white hover:border-slate-300 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            Decline
+                          </button>
+                          <button
+                            onClick={() => setActiveCaseId(log.case.id)}
+                            className="rounded-xl bg-white/80 backdrop-blur-sm border border-teal-200 px-4 py-2 text-xs font-semibold text-teal-600 hover:bg-teal-50 transition-all duration-200"
+                          >
+                            Details
                           </button>
                         </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                      )}
+
+                      {/* Non-pending view link */}
+                      {!isPending && (
+                        <button
+                          onClick={() => setActiveCaseId(log.case.id)}
+                          className="mt-2 text-xs font-medium text-teal-600 hover:text-teal-800 transition-colors"
+                        >
+                          View details →
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </div>
+
+        {/* Footer note */}
+        {!loading && logs.length > 0 && (
+          <p className="text-center text-xs text-gray-400">Refreshes every 15 seconds · {logs.length} total record{logs.length !== 1 ? 's' : ''}</p>
+        )}
       </div>
 
       {/* Case slide-over */}
@@ -328,14 +387,5 @@ export default function ProviderCasesPage() {
         />
       )}
     </div>
-  )
-}
-
-function LoadingSpinner() {
-  return (
-    <svg className="mx-auto h-6 w-6 animate-spin text-teal-600" fill="none" viewBox="0 0 24 24" aria-label="Loading">
-      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-    </svg>
   )
 }

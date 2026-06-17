@@ -42,14 +42,18 @@ export default async function ProviderDashboardLayout({ children }: { children: 
   return (
     <div className="flex h-dvh overflow-hidden bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
       {/* Sidebar — desktop only */}
-      <aside className="hidden w-56 shrink-0 flex-col bg-slate-900 md:flex">
-        <div className="flex h-14 items-center gap-2 border-b border-slate-700 px-4">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-teal-400 to-emerald-500">
-            <svg aria-hidden="true" className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+      <aside className="hidden w-60 shrink-0 flex-col md:flex" style={{ background: 'linear-gradient(180deg, #0f172a 0%, #111827 100%)' }}>
+        {/* Logo / brand */}
+        <div className="flex h-16 items-center gap-3 px-4 border-b border-slate-700/60">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-400 to-emerald-500 shadow-lg shadow-teal-900/40">
+            <svg aria-hidden="true" className="h-5 w-5 text-white" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
             </svg>
           </div>
-          <span className="text-sm font-semibold text-white">UPIC Provider</span>
+          <div>
+            <p className="text-sm font-bold text-white leading-tight">UPIC Dental</p>
+            <p className="text-[10px] font-medium text-teal-400 tracking-wide">Provider Portal</p>
+          </div>
         </div>
         <ProviderNav userName={session.user.name ?? session.user.email ?? 'Provider'} />
       </aside>

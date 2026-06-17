@@ -49,30 +49,30 @@ const ISSUE_LABEL: Record<string, string> = {
   other: 'Other',
 }
 
-const URGENCY_BADGE: Record<string, string> = {
-  urgent: 'bg-red-100 text-red-700',
-  same_day: 'bg-amber-100 text-amber-700',
-  next_day: 'bg-slate-100 text-slate-600',
+const URGENCY_COLOR: Record<string, { pill: string; dot: string }> = {
+  urgent:   { pill: 'bg-red-100 text-red-700 border border-red-200',     dot: 'bg-red-500' },
+  same_day: { pill: 'bg-amber-100 text-amber-700 border border-amber-200', dot: 'bg-amber-500' },
+  next_day: { pill: 'bg-slate-100 text-slate-600 border border-slate-200', dot: 'bg-slate-400' },
 }
 
-const OUTREACH_BADGE: Record<string, string> = {
-  sent: 'bg-blue-100 text-blue-700',
-  delivered: 'bg-violet-100 text-violet-700',
-  accepted: 'bg-teal-100 text-teal-700',
-  declined: 'bg-red-100 text-red-700',
-  expired: 'bg-orange-100 text-orange-700',
-  filled: 'bg-green-100 text-green-700',
-  failed: 'bg-red-100 text-red-700',
+const OUTREACH_COLOR: Record<string, string> = {
+  sent:      'bg-blue-100 text-blue-700 border border-blue-200',
+  delivered: 'bg-violet-100 text-violet-700 border border-violet-200',
+  accepted:  'bg-teal-100 text-teal-700 border border-teal-200',
+  declined:  'bg-red-100 text-red-700 border border-red-200',
+  expired:   'bg-orange-100 text-orange-700 border border-orange-200',
+  filled:    'bg-green-100 text-green-700 border border-green-200',
+  failed:    'bg-red-100 text-red-700 border border-red-200',
 }
 
 const SERVICE_LABEL: Record<string, string> = {
-  tooth_pain: 'Tooth pain',
-  swelling_infection: 'Swelling / infection',
-  broken_tooth: 'Broken tooth',
-  bleeding: 'Bleeding',
-  extraction: 'Extraction',
-  root_canal: 'Root canal',
-  other_emergency: 'Other emergency',
+  tooth_pain:        'Tooth pain',
+  swelling_infection:'Swelling / infection',
+  broken_tooth:      'Broken tooth',
+  bleeding:          'Bleeding',
+  extraction:        'Extraction',
+  root_canal:        'Root canal',
+  other_emergency:   'Other emergency',
 }
 
 // ── Component ──────────────────────────────────────────────────────────────────
@@ -83,7 +83,6 @@ export default function ProviderHome() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // Availability toggle state
   const [available, setAvailable] = useState(false)
   const [note, setNote] = useState('')
   const [isSaving, setIsSaving] = useState(false)
@@ -118,7 +117,6 @@ export default function ProviderHome() {
     setIsSaving(true)
     setSaveError(null)
     setSaveSuccess(null)
-
     try {
       const res = await fetch('/api/provider/availability', {
         method: 'POST',
@@ -137,158 +135,290 @@ export default function ProviderHome() {
     }
   }
 
+  // ── Loading ──────────────────────────────────────────────────────────────────
   if (loading) {
-    return <div className="py-20 text-center text-sm text-slate-400">Loading…</div>
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 flex items-center justify-center">
+        <div className="w-14 h-14 bg-gradient-to-br from-teal-500 to-emerald-600 rounded-2xl flex items-center justify-center shadow-lg">
+          <svg className="h-7 w-7 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+          </svg>
+        </div>
+      </div>
+    )
   }
 
   if (error || !profile) {
     return (
-      <div className="py-20 text-center">
-        <p className="text-sm text-red-600">{error ?? 'Profile not found'}</p>
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 flex items-center justify-center px-4">
+        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 p-8 shadow-xl text-center max-w-sm w-full">
+          <div className="w-14 h-14 bg-red-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <svg className="h-7 w-7 text-red-500" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+            </svg>
+          </div>
+          <p className="text-sm font-medium text-gray-700">{error ?? 'Profile not found'}</p>
+        </div>
       </div>
     )
   }
+
+  // ── Stats derived from outreach logs ─────────────────────────────────────────
+  const pendingCount  = profile.outreach_logs.filter(l => l.status === 'sent' || l.status === 'delivered').length
+  const acceptedCount = profile.outreach_logs.filter(l => l.status === 'accepted').length
+  const declinedCount = profile.outreach_logs.filter(l => l.status === 'declined').length
 
   const formattedSavedAt = savedAt
     ? new Date(savedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
     : null
 
   return (
-    <div className="max-w-3xl mx-auto space-y-4 sm:space-y-6">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
 
-      {/* Availability card */}
-      <div className="bg-white/70 backdrop-blur-sm border border-white/50 rounded-xl p-4 sm:p-6 shadow-sm">
-        <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Your Availability</h2>
+      {/* ── Hero header ───────────────────────────────────────────────────────── */}
+      <div className="relative overflow-hidden bg-gradient-to-r from-teal-600 via-teal-500 to-emerald-500 px-6 pt-8 pb-20 sm:px-8">
+        {/* Decorative blobs */}
+        <div className="absolute -top-8 -right-8 h-48 w-48 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
+        <div className="absolute bottom-0 left-1/3 h-32 w-32 rounded-full bg-white/10 blur-xl" aria-hidden="true" />
 
-        {/* Current status pill */}
-        <div className="my-4 flex items-center gap-3">
-          <div
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold shadow-sm ${available ? 'bg-gradient-to-r from-teal-100 to-emerald-100 text-teal-800' : 'bg-slate-100 text-slate-600'}`}
-            aria-live="polite"
-          >
-            <span className={`h-2 w-2 rounded-full ${available ? 'bg-teal-500' : 'bg-slate-400'}`} aria-hidden="true" />
-            {available ? 'Available' : 'Unavailable'}
+        <div className="relative">
+          <p className="text-teal-100 text-xs font-semibold uppercase tracking-widest mb-1">Provider Dashboard</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white">
+            Dr. {profile.dentist_first} {profile.dentist_last}
+          </h1>
+          <p className="mt-1 text-teal-100 text-sm sm:text-base font-medium">{profile.practice_name}</p>
+
+          {/* Inline status badge */}
+          <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/20 backdrop-blur-sm border border-white/30 px-4 py-2">
+            <span
+              className={`h-2.5 w-2.5 rounded-full shadow-sm ${available ? 'bg-emerald-300 animate-pulse' : 'bg-white/40'}`}
+              aria-hidden="true"
+            />
+            <span className="text-sm font-semibold text-white">
+              {available ? 'Currently Available' : 'Unavailable'}
+            </span>
+            {formattedSavedAt && (
+              <span className="text-xs text-teal-100 hidden sm:inline">· Updated {formattedSavedAt}</span>
+            )}
           </div>
-          {formattedSavedAt && (
-            <span className="text-xs text-gray-600">Updated {formattedSavedAt}</span>
+        </div>
+      </div>
+
+      {/* ── Lifted cards ─────────────────────────────────────────────────────── */}
+      <div className="relative px-4 sm:px-6 -mt-12 pb-12 space-y-5">
+
+        {/* ── Stat chips ───────────────────────────────────────────────────── */}
+        <div className="grid grid-cols-3 gap-3">
+          {[
+            { label: 'Pending',  value: pendingCount,  color: 'from-blue-500 to-indigo-500' },
+            { label: 'Accepted', value: acceptedCount, color: 'from-teal-500 to-emerald-500' },
+            { label: 'Declined', value: declinedCount, color: 'from-rose-500 to-red-500' },
+          ].map(({ label, value, color }) => (
+            <div key={label} className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl p-4 text-center">
+              <div className={`inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${color} shadow-md mx-auto mb-2`}>
+                <span className="text-lg font-bold text-white">{value}</span>
+              </div>
+              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{label}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* ── Availability card ─────────────────────────────────────────── */}
+        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-3">
+            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-sm ${available ? 'bg-gradient-to-br from-teal-500 to-emerald-600' : 'bg-slate-200'}`}>
+              <svg className={`h-4 w-4 ${available ? 'text-white' : 'text-slate-500'}`} fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-gray-900">Your Availability</h2>
+              <p className="text-xs text-gray-500">Let patients know when you can accept cases</p>
+            </div>
+          </div>
+
+          <div className="p-5 space-y-4">
+            {saveSuccess && (
+              <div role="status" className="rounded-xl border border-teal-200 bg-gradient-to-r from-teal-50 to-emerald-50 px-4 py-3 text-sm font-medium text-teal-800">
+                {saveSuccess}
+              </div>
+            )}
+            {saveError && (
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {saveError}
+              </div>
+            )}
+
+            {/* Big toggle */}
+            <div
+              role="group"
+              aria-label="Availability toggle"
+              className={`relative rounded-xl p-1 transition-all duration-300 ${available ? 'bg-gradient-to-r from-teal-500/10 to-emerald-500/10 border border-teal-200' : 'bg-slate-100/80 border border-slate-200'}`}
+            >
+              <div className="grid grid-cols-2 gap-1">
+                <button
+                  type="button"
+                  disabled={isSaving || available}
+                  onClick={() => handleToggle(true)}
+                  aria-pressed={available}
+                  className={`relative rounded-lg px-4 py-3.5 text-sm font-semibold transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${
+                    available
+                      ? 'bg-gradient-to-r from-teal-500 to-emerald-600 text-white shadow-md'
+                      : 'text-gray-500 hover:text-teal-700'
+                  } disabled:cursor-not-allowed`}
+                >
+                  <span className="flex items-center justify-center gap-2">
+                    <span className={`h-2 w-2 rounded-full ${available ? 'bg-white animate-pulse' : 'bg-slate-400'}`} aria-hidden="true" />
+                    {isSaving && !available ? 'Saving…' : 'Available'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isSaving || !available}
+                  onClick={() => handleToggle(false)}
+                  aria-pressed={!available}
+                  className={`relative rounded-lg px-4 py-3.5 text-sm font-semibold transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600 ${
+                    !available
+                      ? 'bg-gradient-to-r from-slate-600 to-slate-700 text-white shadow-md'
+                      : 'text-gray-500 hover:text-slate-700'
+                  } disabled:cursor-not-allowed`}
+                >
+                  <span className="flex items-center justify-center gap-2">
+                    <span className={`h-2 w-2 rounded-full ${!available ? 'bg-white/60' : 'bg-slate-400'}`} aria-hidden="true" />
+                    {isSaving && available ? 'Saving…' : 'Unavailable'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* Note textarea */}
+            <div>
+              <label htmlFor={`${uid}-note`} className="block text-sm font-medium text-gray-700 mb-1.5">
+                Note <span className="font-normal text-gray-400">(optional)</span>
+              </label>
+              <textarea
+                id={`${uid}-note`}
+                rows={2}
+                maxLength={200}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="e.g. Extractions only today, back at 2 PM…"
+                className="block w-full rounded-xl border border-slate-200 bg-white/70 backdrop-blur-sm px-3 py-2.5 text-sm text-gray-900 shadow-sm placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"
+              />
+              <p className="mt-1 text-right text-xs text-slate-400">{note.length}/200</p>
+            </div>
+
+            {formattedSavedAt && (
+              <p className="text-xs text-gray-500 text-center">Last updated {formattedSavedAt}</p>
+            )}
+          </div>
+        </div>
+
+        {/* ── Case activity ─────────────────────────────────────────────── */}
+        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-sm">
+              <svg className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+              </svg>
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-gray-900">Recent Case Activity</h2>
+              <p className="text-xs text-gray-500">{profile.outreach_logs.length} outreach record{profile.outreach_logs.length !== 1 ? 's' : ''}</p>
+            </div>
+          </div>
+
+          {profile.outreach_logs.length === 0 ? (
+            <div className="py-12 text-center">
+              <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-3">
+                <svg className="h-6 w-6 text-slate-400" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
+                </svg>
+              </div>
+              <p className="text-sm text-gray-500">No case activity yet</p>
+              <p className="text-xs text-gray-400 mt-1">Cases will appear here when you receive outreach</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-100/80">
+              {profile.outreach_logs.map((log) => {
+                const urgency = URGENCY_COLOR[log.case.urgency] ?? URGENCY_COLOR.next_day
+                return (
+                  <div key={log.id} className="px-5 py-4 hover:bg-white/60 transition-colors">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        {/* Case number + urgency */}
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <span className="font-mono text-xs font-bold text-gray-800 bg-gray-100 rounded-md px-2 py-0.5">
+                            {log.case.case_number}
+                          </span>
+                          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-sm ${urgency.pill}`}>
+                            <span className={`h-1.5 w-1.5 rounded-full ${urgency.dot}`} aria-hidden="true" />
+                            {log.case.urgency.replace('_', '-')}
+                          </span>
+                        </div>
+                        {/* Issue + ZIP */}
+                        <p className="text-sm text-gray-700 font-medium">
+                          {log.case.issue_categories.map((i) => ISSUE_LABEL[i] ?? i).join(', ')}
+                          <span className="font-normal text-gray-500"> · ZIP {log.case.patient_zip}</span>
+                        </p>
+                        {/* Timestamps */}
+                        <p className="mt-0.5 text-xs text-gray-400">
+                          Sent {new Date(log.sent_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                          {log.responded_at && (
+                            <> · Responded {new Date(log.responded_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</>
+                          )}
+                        </p>
+                      </div>
+                      {/* Status badge */}
+                      <span className={`shrink-0 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${OUTREACH_COLOR[log.status] ?? 'bg-slate-100 text-slate-500 border border-slate-200'}`}>
+                        {log.status.charAt(0).toUpperCase() + log.status.slice(1)}
+                      </span>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
           )}
         </div>
 
-        {saveSuccess && (
-          <div role="status" className="mb-4 rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-700">
-            {saveSuccess}
+        {/* ── Practice info ─────────────────────────────────────────────── */}
+        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center shadow-sm">
+              <svg className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 3.75h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008z" />
+              </svg>
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-gray-900">Practice Info</h2>
+              <p className="text-xs text-gray-500">Your registered details</p>
+            </div>
           </div>
-        )}
-        {saveError && (
-          <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {saveError}
-          </div>
-        )}
 
-        {/* Note */}
-        <div className="mb-4">
-          <label htmlFor={`${uid}-note`} className="block text-sm font-medium text-slate-700 mb-1">
-            Note <span className="font-normal text-slate-400">(optional)</span>
-          </label>
-          <textarea
-            id={`${uid}-note`}
-            rows={2}
-            maxLength={200}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g. Extractions only today, back at 2 PM…"
-            className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500"
-          />
-          <p className="mt-1 text-right text-xs text-slate-400">{note.length}/200</p>
-        </div>
+          <div className="p-5">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+              <InfoField label="Practice" value={profile.practice_name} />
+              <InfoField label="Dentist" value={`Dr. ${profile.dentist_first} ${profile.dentist_last}`} />
+              <InfoField label="Phone" value={profile.phone} />
+              <InfoField label="Email" value={profile.email} className="col-span-2 sm:col-span-1" />
+              <InfoField label="Address" value={`${profile.address_street}, ${profile.address_city}, ${profile.address_state} ${profile.address_zip}`} className="col-span-2 sm:col-span-2" />
+              <InfoField label="Service Radius" value={`${profile.service_radius_miles} miles`} />
+              <InfoField label="New Patients" value={profile.accepts_new_patients ? 'Yes' : 'No'} />
+            </dl>
 
-        {/* Toggle buttons */}
-        <div className="grid grid-cols-2 gap-3" role="group" aria-label="Availability toggle">
-          <button
-            type="button"
-            disabled={isSaving || available}
-            onClick={() => handleToggle(true)}
-            aria-pressed={available}
-            className={`rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${
-              available
-                ? 'bg-gradient-to-r from-teal-500 to-emerald-600 text-white ring-2 ring-teal-500 ring-offset-2'
-                : 'bg-teal-50/80 text-teal-700 hover:bg-teal-100 border border-teal-200'
-            } disabled:cursor-not-allowed`}
-          >
-            {isSaving && !available ? 'Saving…' : '✓ Available'}
-          </button>
-          <button
-            type="button"
-            disabled={isSaving || !available}
-            onClick={() => handleToggle(false)}
-            aria-pressed={!available}
-            className={`rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600 ${
-              !available
-                ? 'bg-gradient-to-r from-slate-600 to-slate-700 text-white ring-2 ring-slate-600 ring-offset-2'
-                : 'bg-white/70 backdrop-blur-sm border border-slate-200 text-slate-600'
-            } disabled:cursor-not-allowed`}
-          >
-            {isSaving && available ? 'Saving…' : '✗ Unavailable'}
-          </button>
-        </div>
-      </div>
-
-      {/* Outreach / case activity */}
-      <div className="bg-white/70 backdrop-blur-sm border border-white/50 rounded-xl p-4 sm:p-6 shadow-sm">
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Recent Case Activity
-        </h2>
-
-        {profile.outreach_logs.length === 0 ? (
-          <p className="text-sm text-slate-400 py-4 text-center">No case activity yet</p>
-        ) : (
-          <div className="space-y-3">
-            {profile.outreach_logs.map((log) => (
-              <div key={log.id} className="flex items-start justify-between bg-white/60 backdrop-blur-sm border border-white/40 rounded-lg px-4 py-3 gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-xs font-semibold text-slate-700">{log.case.case_number}</span>
-                    <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${URGENCY_BADGE[log.case.urgency] ?? 'bg-slate-100 text-slate-500'}`}>
-                      {log.case.urgency.replace('_', '-')}
+            {profile.emergency_services.length > 0 && (
+              <div className="mt-5 pt-4 border-t border-gray-100">
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Emergency Services</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {profile.emergency_services.map((s) => (
+                    <span key={s} className="rounded-full bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 px-2.5 py-0.5 text-xs font-medium text-teal-700 shadow-sm">
+                      {SERVICE_LABEL[s] ?? s}
                     </span>
-                  </div>
-                  <p className="mt-0.5 text-xs sm:text-sm text-gray-600">
-                    {log.case.issue_categories.map((i) => ISSUE_LABEL[i] ?? i).join(', ')} · ZIP {log.case.patient_zip}
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-400">
-                    Sent {new Date(log.sent_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
-                    {log.responded_at && ` · Responded ${new Date(log.responded_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}
-                  </p>
+                  ))}
                 </div>
-                <span className={`shrink-0 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${OUTREACH_BADGE[log.status] ?? 'bg-slate-100 text-slate-500'}`}>
-                  {log.status.charAt(0).toUpperCase() + log.status.slice(1)}
-                </span>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Practice info */}
-      <div className="bg-white/70 backdrop-blur-sm border border-white/50 rounded-xl p-4 sm:p-6 shadow-sm">
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-wide text-gray-500">Practice Info</h2>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
-          <InfoField label="Practice" value={profile.practice_name} />
-          <InfoField label="Dentist" value={`Dr. ${profile.dentist_first} ${profile.dentist_last}`} />
-          <InfoField label="Phone" value={profile.phone} />
-          <InfoField label="Email" value={profile.email} />
-          <InfoField label="Address" value={`${profile.address_street}, ${profile.address_city}, ${profile.address_state} ${profile.address_zip}`} className="sm:col-span-2" />
-          <InfoField label="Service Radius" value={`${profile.service_radius_miles} miles`} />
-          <InfoField label="Accepts New Patients" value={profile.accepts_new_patients ? 'Yes' : 'No'} />
-        </dl>
-        <div className="mt-4">
-          <dt className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1.5">Emergency Services</dt>
-          <div className="flex flex-wrap gap-1.5">
-            {profile.emergency_services.map((s) => (
-              <span key={s} className="rounded-full bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 px-2.5 py-0.5 text-xs text-teal-700">
-                {SERVICE_LABEL[s] ?? s}
-              </span>
-            ))}
+            )}
           </div>
         </div>
       </div>
@@ -299,8 +429,8 @@ export default function ProviderHome() {
 function InfoField({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
     <div className={className}>
-      <dt className="text-xs font-medium text-slate-500">{label}</dt>
-      <dd className="mt-0.5 text-sm text-slate-800 break-words">{value}</dd>
+      <dt className="text-xs font-medium text-gray-500 uppercase tracking-wide">{label}</dt>
+      <dd className="mt-0.5 text-sm text-gray-800 break-words">{value}</dd>
     </div>
   )
 }
