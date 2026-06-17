@@ -1,0 +1,179 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { auth } from '@/lib/auth'
+import { db } from '@/lib/db'
+
+// GET /api/cases/:id — ops auth required
+export async function GET(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const session = await auth()
+  if (!session?.user) {
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
+  }
+
+  const { id } = await params
+
+  const c = await db.case.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      caseNumber: true,
+      status: true,
+      urgency: true,
+      riskLevel: true,
+      issueCategories: true,
+      issueOtherText: true,
+      patientFirst: true,
+      patientLast: true,
+      patientPhone: true,
+      patientEmail: true,
+      patientZip: true,
+      insuranceText: true,
+      photoUrl: true,
+      opsNotes: true,
+      createdAt: true,
+      updatedAt: true,
+      handedOffAt: true,
+      closedAt: true,
+      acceptedProvider: {
+        select: {
+          id: true,
+          practiceName: true,
+          dentistFirst: true,
+          dentistLast: true,
+          phone: true,
+          email: true,
+          addressCity: true,
+          addressState: true,
+        },
+      },
+      statusHistory: {
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          fromStatus: true,
+          toStatus: true,
+          changedBy: true,
+          note: true,
+          createdAt: true,
+        },
+      },
+      matches: {
+        orderBy: { rank: 'asc' },
+        take: 10,
+        select: {
+          id: true,
+          rank: true,
+          score: true,
+          distanceMiles: true,
+          matchedServices: true,
+          provider: {
+            select: {
+              id: true,
+              practiceName: true,
+              dentistFirst: true,
+              dentistLast: true,
+              addressCity: true,
+              addressState: true,
+              available: true,
+            },
+          },
+        },
+      },
+      outreachLogs: {
+        orderBy: { sentAt: 'desc' },
+        select: {
+          id: true,
+          channel: true,
+          status: true,
+          sentAt: true,
+          respondedAt: true,
+          provider: {
+            select: {
+              id: true,
+              practiceName: true,
+              dentistFirst: true,
+              dentistLast: true,
+            },
+          },
+        },
+      },
+    },
+  })
+
+  if (!c) {
+    return NextResponse.json({ error: 'not_found' }, { status: 404 })
+  }
+
+  return NextResponse.json({
+    id: c.id,
+    case_number: c.caseNumber,
+    status: c.status,
+    urgency: c.urgency,
+    risk_level: c.riskLevel,
+    issue_categories: c.issueCategories,
+    issue_other_text: c.issueOtherText,
+    patient_first: c.patientFirst,
+    patient_last: c.patientLast,
+    patient_phone: c.patientPhone,
+    patient_email: c.patientEmail,
+    patient_zip: c.patientZip,
+    insurance_text: c.insuranceText,
+    photo_url: c.photoUrl,
+    ops_notes: c.opsNotes,
+    created_at: c.createdAt.toISOString(),
+    updated_at: c.updatedAt.toISOString(),
+    handed_off_at: c.handedOffAt?.toISOString() ?? null,
+    closed_at: c.closedAt?.toISOString() ?? null,
+    accepted_provider: c.acceptedProvider
+      ? {
+          id: c.acceptedProvider.id,
+          practice_name: c.acceptedProvider.practiceName,
+          dentist_first: c.acceptedProvider.dentistFirst,
+          dentist_last: c.acceptedProvider.dentistLast,
+          phone: c.acceptedProvider.phone,
+          email: c.acceptedProvider.email,
+          address_city: c.acceptedProvider.addressCity,
+          address_state: c.acceptedProvider.addressState,
+        }
+      : null,
+    status_history: c.statusHistory.map((h) => ({
+      id: h.id,
+      from_status: h.fromStatus,
+      to_status: h.toStatus,
+      changed_by: h.changedBy,
+      note: h.note,
+      created_at: h.createdAt.toISOString(),
+    })),
+    matches: c.matches.map((m) => ({
+      id: m.id,
+      rank: m.rank,
+      score: Number(m.score),
+      distance_miles: Number(m.distanceMiles),
+      matched_services: m.matchedServices,
+      provider: {
+        id: m.provider.id,
+        practice_name: m.provider.practiceName,
+        dentist_first: m.provider.dentistFirst,
+        dentist_last: m.provider.dentistLast,
+        address_city: m.provider.addressCity,
+        address_state: m.provider.addressState,
+        available: m.provider.available,
+      },
+    })),
+    outreach_logs: c.outreachLogs.map((l) => ({
+      id: l.id,
+      channel: l.channel,
+      status: l.status,
+      sent_at: l.sentAt.toISOString(),
+      responded_at: l.respondedAt?.toISOString() ?? null,
+      provider: {
+        id: l.provider.id,
+        practice_name: l.provider.practiceName,
+        dentist_first: l.provider.dentistFirst,
+        dentist_last: l.provider.dentistLast,
+      },
+    })),
+  })
+}
