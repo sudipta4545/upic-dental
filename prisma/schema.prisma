@@ -1,0 +1,218 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [postgis]
+}
+
+// ── Cases ─────────────────────────────────────────────────────────────────────
+
+model Case {
+  id                 String    @id @default(uuid()) @db.Uuid
+  caseNumber         String    @unique @map("case_number")
+  status             String    @default("new_unassigned")
+  urgency            String
+  riskLevel          String    @default("low") @map("risk_level")
+  issueCategories    String[]  @map("issue_categories")
+  issueOtherText     String?   @map("issue_other_text")
+  patientFirst       String    @map("patient_first")
+  patientLast        String    @map("patient_last")
+  patientPhone       String    @map("patient_phone")
+  patientEmail       String    @map("patient_email")
+  patientZip         String    @map("patient_zip")
+  // PostGIS GEOMETRY — queried via prisma.$queryRaw with ST_Distance / ST_DWithin
+  patientLocation    Unsupported("geometry(Point,4326)")? @map("patient_location")
+  insuranceText      String?   @map("insurance_text")
+  photoUrl           String?   @map("photo_url")
+  acceptedProviderId String?   @db.Uuid @map("accepted_provider_id")
+  opsNotes           String?   @map("ops_notes")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+  handedOffAt        DateTime? @map("handed_off_at")
+  closedAt           DateTime? @map("closed_at")
+
+  acceptedProvider      Provider?              @relation("AcceptedCases", fields: [acceptedProviderId], references: [id])
+  statusHistory         CaseStatusHistory[]
+  matches               CaseMatch[]
+  outreachLogs          OutreachLog[]
+  consumerNotifications ConsumerNotification[]
+  followUpResponses     FollowUpResponse[]
+  notes                 CaseNote[]
+
+  // Standard btree indexes — GIST on patient_location added via raw SQL in migration
+  @@index([status])
+  @@index([urgency])
+  @@index([createdAt(sort: Desc)])
+  @@index([status, urgency, createdAt(sort: Desc)])
+  @@map("cases")
+}
+
+// ── Case Status History ───────────────────────────────────────────────────────
+
+model CaseStatusHistory {
+  id         String   @id @default(uuid()) @db.Uuid
+  caseId     String   @db.Uuid @map("case_id")
+  fromStatus String?  @map("from_status")
+  toStatus   String   @map("to_status")
+  changedBy  String   @map("changed_by") // 'system' | 'ops:{user_id}' | 'provider:{provider_id}'
+  note       String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt(sort: Desc)])
+  @@map("case_status_history")
+}
+
+// ── Providers ─────────────────────────────────────────────────────────────────
+
+model Provider {
+  id                 String    @id @default(uuid()) @db.Uuid
+  practiceName       String    @map("practice_name")
+  dentistFirst       String    @map("dentist_first")
+  dentistLast        String    @map("dentist_last")
+  phone              String
+  email              String
+  addressStreet      String    @map("address_street")
+  addressCity        String    @map("address_city")
+  addressState       String    @db.Char(2) @map("address_state")
+  addressZip         String    @map("address_zip")
+  // PostGIS GEOMETRY NOT NULL — inserted via prisma.$executeRaw with ST_MakePoint
+  location           Unsupported("geometry(Point,4326)") @map("location")
+  serviceRadiusMiles Int       @map("service_radius_miles")
+  emergencyServices  String[]  @map("emergency_services")
+  availabilityNotes  String?   @map("availability_notes")
+  acceptsNewPatients Boolean   @default(true) @map("accepts_new_patients")
+  available          Boolean   @default(false)
+  active             Boolean   @default(true)
+  availabilityToken  String    @unique @map("availability_token")
+  availableUpdatedAt DateTime? @map("available_updated_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  acceptedCases Case[]        @relation("AcceptedCases")
+  matches       CaseMatch[]
+  outreachLogs  OutreachLog[]
+
+  // GIST on location and GIN on emergency_services added via raw SQL in migration
+  @@index([active, available])
+  @@index([availabilityToken])
+  @@map("providers")
+}
+
+// ── Case Matches ──────────────────────────────────────────────────────────────
+
+model CaseMatch {
+  id              String   @id @default(uuid()) @db.Uuid
+  caseId          String   @db.Uuid @map("case_id")
+  providerId      String   @db.Uuid @map("provider_id")
+  rank            Int
+  score           Decimal  @db.Decimal(6, 2)
+  distanceMiles   Decimal  @db.Decimal(6, 2) @map("distance_miles")
+  matchedServices String[] @map("matched_services")
+  rationale       Json     // JSONB — filter pass/fail detail + score breakdown
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  case     Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  provider Provider @relation(fields: [providerId], references: [id])
+
+  @@unique([caseId, providerId])
+  @@index([caseId, rank(sort: Asc)])
+  @@index([providerId])
+  @@map("case_matches")
+}
+
+// ── Outreach Logs ─────────────────────────────────────────────────────────────
+
+model OutreachLog {
+  id             String    @id @default(uuid()) @db.Uuid
+  caseId         String    @db.Uuid @map("case_id")
+  providerId     String    @db.Uuid @map("provider_id")
+  channel        String    // sms | email
+  status         String    @default("sent") // sent | delivered | accepted | declined | expired | filled | failed
+  acceptToken    String    @unique @map("accept_token")
+  declineToken   String    @unique @map("decline_token")
+  tokenExpiresAt DateTime  @map("token_expires_at")
+  externalMsgId  String?   @map("external_msg_id")
+  sentAt         DateTime  @default(now()) @map("sent_at")
+  respondedAt    DateTime? @map("responded_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  case     Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  provider Provider @relation(fields: [providerId], references: [id])
+
+  @@index([caseId, sentAt(sort: Desc)])
+  @@index([providerId])
+  @@index([status])
+  @@map("outreach_logs")
+}
+
+// ── Consumer Notifications ────────────────────────────────────────────────────
+
+model ConsumerNotification {
+  id            String   @id @default(uuid()) @db.Uuid
+  caseId        String   @db.Uuid @map("case_id")
+  channel       String   // sms | email
+  status        String   @default("sent") // sent | delivered | failed
+  externalMsgId String?  @map("external_msg_id")
+  sentAt        DateTime @default(now()) @map("sent_at")
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId])
+  @@map("consumer_notifications")
+}
+
+// ── Follow-Up Responses ───────────────────────────────────────────────────────
+
+model FollowUpResponse {
+  id           String    @id @default(uuid()) @db.Uuid
+  caseId       String    @db.Uuid @map("case_id")
+  channel      String    // sms | email
+  receivedCare Boolean?  @map("received_care") // true=YES, false=NO, null=no reply
+  feedbackText String?   @map("feedback_text")
+  rawReply     String?   @map("raw_reply")
+  receivedAt   DateTime  @default(now()) @map("received_at")
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId])
+  @@map("follow_up_responses")
+}
+
+// ── Ops Users ─────────────────────────────────────────────────────────────────
+
+model OpsUser {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  notes CaseNote[]
+
+  @@index([email])
+  @@map("ops_users")
+}
+
+// ── Case Notes ────────────────────────────────────────────────────────────────
+
+model CaseNote {
+  id        String   @id @default(uuid()) @db.Uuid
+  caseId    String   @db.Uuid @map("case_id")
+  authorId  String   @db.Uuid @map("author_id")
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  case   Case    @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  author OpsUser @relation(fields: [authorId], references: [id])
+
+  @@index([caseId, createdAt(sort: Desc)])
+  @@map("case_notes")
+}
