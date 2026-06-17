@@ -623,7 +623,7 @@ function SlideOver({ title, onClose, children }: { title: string; onClose: () =>
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} aria-hidden="true" />
-      <div className="relative w-full max-w-md bg-white shadow-2xl flex flex-col">
+      <div className="relative w-full max-w-md bg-white shadow-2xl flex flex-col h-full overflow-hidden">
         <div className="flex items-center justify-between bg-gradient-to-r from-slate-700 via-slate-600 to-slate-700 px-5 py-4 shrink-0">
           <h2 className="text-base font-semibold text-white truncate">{title}</h2>
           <button onClick={onClose} aria-label="Close" className="rounded-lg p-1 text-slate-300 hover:text-white hover:bg-white/10 transition">
