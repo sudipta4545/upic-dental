@@ -50,19 +50,19 @@ const ISSUE_LABEL: Record<string, string> = {
 }
 
 const URGENCY_COLOR: Record<string, { pill: string; dot: string }> = {
-  urgent:   { pill: 'bg-red-100 text-red-700 border border-red-200',     dot: 'bg-red-500' },
-  same_day: { pill: 'bg-amber-100 text-amber-700 border border-amber-200', dot: 'bg-amber-500' },
-  next_day: { pill: 'bg-slate-100 text-slate-600 border border-slate-200', dot: 'bg-slate-400' },
+  urgent:   { pill: 'bg-red-500 text-white border border-red-400',         dot: 'bg-red-500' },
+  same_day: { pill: 'bg-amber-400 text-amber-900 border border-amber-300', dot: 'bg-amber-400' },
+  next_day: { pill: 'bg-slate-200 text-slate-700 border border-slate-300', dot: 'bg-slate-400' },
 }
 
 const OUTREACH_COLOR: Record<string, string> = {
-  sent:      'bg-blue-100 text-blue-700 border border-blue-200',
-  delivered: 'bg-violet-100 text-violet-700 border border-violet-200',
-  accepted:  'bg-teal-100 text-teal-700 border border-teal-200',
-  declined:  'bg-red-100 text-red-700 border border-red-200',
-  expired:   'bg-orange-100 text-orange-700 border border-orange-200',
-  filled:    'bg-green-100 text-green-700 border border-green-200',
-  failed:    'bg-red-100 text-red-700 border border-red-200',
+  sent:      'bg-blue-500 text-white border border-blue-400',
+  delivered: 'bg-violet-500 text-white border border-violet-400',
+  accepted:  'bg-teal-500 text-white border border-teal-400',
+  declined:  'bg-red-500 text-white border border-red-400',
+  expired:   'bg-orange-500 text-white border border-orange-400',
+  filled:    'bg-green-500 text-white border border-green-400',
+  failed:    'bg-slate-300 text-slate-700 border border-slate-400',
 }
 
 const SERVICE_LABEL: Record<string, string> = {
@@ -177,17 +177,17 @@ export default function ProviderHome() {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
 
       {/* ── Hero header ───────────────────────────────────────────────────────── */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-teal-600 via-teal-500 to-emerald-500 px-6 pt-8 pb-20 sm:px-8">
+      <div className="relative overflow-hidden bg-gradient-to-r from-slate-700 via-slate-600 to-slate-700 px-6 pt-8 pb-20 sm:px-8">
         {/* Decorative blobs */}
         <div className="absolute -top-8 -right-8 h-48 w-48 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
         <div className="absolute bottom-0 left-1/3 h-32 w-32 rounded-full bg-white/10 blur-xl" aria-hidden="true" />
 
         <div className="relative">
-          <p className="text-teal-100 text-xs font-semibold uppercase tracking-widest mb-1">Provider Dashboard</p>
+          <p className="text-slate-300 text-xs font-semibold uppercase tracking-widest mb-1">Provider Dashboard</p>
           <h1 className="text-2xl sm:text-3xl font-bold text-white">
             Dr. {profile.dentist_first} {profile.dentist_last}
           </h1>
-          <p className="mt-1 text-teal-100 text-sm sm:text-base font-medium">{profile.practice_name}</p>
+          <p className="mt-1 text-slate-300 text-sm sm:text-base font-medium">{profile.practice_name}</p>
 
           {/* Inline status badge */}
           <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/20 backdrop-blur-sm border border-white/30 px-4 py-2">
@@ -199,7 +199,7 @@ export default function ProviderHome() {
               {available ? 'Currently Available' : 'Unavailable'}
             </span>
             {formattedSavedAt && (
-              <span className="text-xs text-teal-100 hidden sm:inline">· Updated {formattedSavedAt}</span>
+              <span className="text-xs text-slate-300 hidden sm:inline">· Updated {formattedSavedAt}</span>
             )}
           </div>
         </div>

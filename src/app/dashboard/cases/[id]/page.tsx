@@ -124,9 +124,9 @@ export default async function CaseDetailPage({ params }: Props) {
       : '—'
 
   const URGENCY_BADGE: Record<string, string> = {
-    urgent: 'bg-red-100 text-red-700',
-    same_day: 'bg-amber-100 text-amber-700',
-    next_day: 'bg-slate-100 text-slate-600',
+    urgent: 'bg-red-500 text-white',
+    same_day: 'bg-amber-400 text-amber-900',
+    next_day: 'bg-slate-200 text-slate-700',
   }
   const URGENCY_LABEL: Record<string, string> = {
     urgent: 'Urgent',
@@ -135,20 +135,20 @@ export default async function CaseDetailPage({ params }: Props) {
   }
   const RISK_BADGE: Record<string, string> = {
     critical: 'bg-red-600 text-white',
-    high: 'bg-orange-100 text-orange-700',
-    medium: 'bg-amber-100 text-amber-700',
-    low: 'bg-slate-100 text-slate-600',
+    high: 'bg-orange-500 text-white',
+    medium: 'bg-amber-400 text-amber-900',
+    low: 'bg-slate-200 text-slate-700',
   }
   const STATUS_BADGE: Record<string, string> = {
-    new_unassigned: 'bg-blue-100 text-blue-700',
-    matched_outreach_pending: 'bg-violet-100 text-violet-700',
-    outreach_expired: 'bg-orange-100 text-orange-700',
-    no_match: 'bg-red-100 text-red-700',
-    no_acceptance: 'bg-red-100 text-red-700',
-    accepted: 'bg-teal-100 text-teal-700',
-    handed_off: 'bg-green-100 text-green-700',
-    closed: 'bg-slate-100 text-slate-500',
-    duplicate: 'bg-slate-100 text-slate-500',
+    new_unassigned: 'bg-blue-500 text-white',
+    matched_outreach_pending: 'bg-violet-500 text-white',
+    outreach_expired: 'bg-orange-500 text-white',
+    no_match: 'bg-red-500 text-white',
+    no_acceptance: 'bg-red-500 text-white',
+    accepted: 'bg-teal-500 text-white',
+    handed_off: 'bg-green-500 text-white',
+    closed: 'bg-slate-300 text-slate-700',
+    duplicate: 'bg-slate-300 text-slate-700',
   }
   const STATUS_LABEL: Record<string, string> = {
     new_unassigned: 'New / Unassigned',
@@ -169,13 +169,13 @@ export default async function CaseDetailPage({ params }: Props) {
     other: 'Other',
   }
   const OUTREACH_BADGE: Record<string, string> = {
-    sent: 'bg-blue-100 text-blue-700',
-    delivered: 'bg-violet-100 text-violet-700',
-    accepted: 'bg-teal-100 text-teal-700',
-    declined: 'bg-red-100 text-red-700',
-    expired: 'bg-orange-100 text-orange-700',
-    filled: 'bg-green-100 text-green-700',
-    failed: 'bg-red-100 text-red-700',
+    sent: 'bg-blue-500 text-white',
+    delivered: 'bg-violet-500 text-white',
+    accepted: 'bg-teal-500 text-white',
+    declined: 'bg-red-500 text-white',
+    expired: 'bg-orange-500 text-white',
+    filled: 'bg-green-500 text-white',
+    failed: 'bg-slate-300 text-slate-700',
   }
 
   // Opaque badges for use on the dark gradient hero header
@@ -333,8 +333,8 @@ export default async function CaseDetailPage({ params }: Props) {
                           <span
                             className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
                               m.provider.available
-                                ? 'bg-teal-100 text-teal-700'
-                                : 'bg-slate-100 text-slate-500'
+                                ? 'bg-teal-500 text-white'
+                                : 'bg-slate-300 text-slate-700'
                             }`}
                           >
                             {m.provider.available ? 'Available' : 'Unavailable'}

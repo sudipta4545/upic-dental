@@ -76,30 +76,30 @@ interface CaseDetail {
 // ── Badge maps ─────────────────────────────────────────────────────────────────
 
 const URGENCY_BADGE: Record<string, string> = {
-  urgent:   'bg-red-100 text-red-700 border border-red-200',
-  same_day: 'bg-amber-100 text-amber-700 border border-amber-200',
-  next_day: 'bg-slate-100 text-slate-600 border border-slate-200',
+  urgent:   'bg-red-500 text-white border border-red-400',
+  same_day: 'bg-amber-400 text-amber-900 border border-amber-300',
+  next_day: 'bg-slate-200 text-slate-700 border border-slate-300',
 }
 const URGENCY_LABEL: Record<string, string> = {
   urgent: 'Urgent', same_day: 'Same-day', next_day: 'Next-day',
 }
 const RISK_BADGE: Record<string, string> = {
-  critical: 'bg-red-600 text-white border border-red-700',
-  high:     'bg-orange-100 text-orange-700 border border-orange-200',
-  medium:   'bg-amber-100 text-amber-700 border border-amber-200',
-  low:      'bg-slate-100 text-slate-600 border border-slate-200',
+  critical: 'bg-red-600 text-white border border-red-500',
+  high:     'bg-orange-500 text-white border border-orange-400',
+  medium:   'bg-amber-400 text-amber-900 border border-amber-300',
+  low:      'bg-slate-200 text-slate-600 border border-slate-300',
 }
 const STATUS_BADGE: Record<string, string> = {
-  new_unassigned:          'bg-blue-100 text-blue-700 border border-blue-200',
-  matched_outreach_pending:'bg-violet-100 text-violet-700 border border-violet-200',
-  outreach_expired:        'bg-orange-100 text-orange-700 border border-orange-200',
-  no_match:                'bg-red-100 text-red-700 border border-red-200',
-  no_acceptance:           'bg-red-100 text-red-700 border border-red-200',
-  accepted:                'bg-teal-100 text-teal-700 border border-teal-200',
-  provider_accepted:       'bg-teal-100 text-teal-700 border border-teal-200',
-  handed_off:              'bg-green-100 text-green-700 border border-green-200',
-  closed:                  'bg-slate-100 text-slate-500 border border-slate-200',
-  duplicate:               'bg-slate-100 text-slate-500 border border-slate-200',
+  new_unassigned:          'bg-blue-500 text-white border border-blue-400',
+  matched_outreach_pending:'bg-violet-500 text-white border border-violet-400',
+  outreach_expired:        'bg-orange-500 text-white border border-orange-400',
+  no_match:                'bg-red-500 text-white border border-red-400',
+  no_acceptance:           'bg-red-500 text-white border border-red-400',
+  accepted:                'bg-teal-500 text-white border border-teal-400',
+  provider_accepted:       'bg-teal-500 text-white border border-teal-400',
+  handed_off:              'bg-green-500 text-white border border-green-400',
+  closed:                  'bg-slate-300 text-slate-700 border border-slate-400',
+  duplicate:               'bg-slate-300 text-slate-700 border border-slate-400',
 }
 const STATUS_LABEL: Record<string, string> = {
   new_unassigned: 'New', matched_outreach_pending: 'Outreach', outreach_expired: 'Expired',
@@ -124,13 +124,13 @@ const RISK_HEADER: Record<string, string> = {
 }
 
 const OUTREACH_BADGE: Record<string, string> = {
-  sent:      'bg-blue-100 text-blue-700 border border-blue-200',
-  delivered: 'bg-violet-100 text-violet-700 border border-violet-200',
-  accepted:  'bg-teal-100 text-teal-700 border border-teal-200',
-  declined:  'bg-red-100 text-red-700 border border-red-200',
-  expired:   'bg-orange-100 text-orange-700 border border-orange-200',
-  filled:    'bg-green-100 text-green-700 border border-green-200',
-  failed:    'bg-slate-100 text-slate-500 border border-slate-200',
+  sent:      'bg-blue-500 text-white border border-blue-400',
+  delivered: 'bg-violet-500 text-white border border-violet-400',
+  accepted:  'bg-teal-500 text-white border border-teal-400',
+  declined:  'bg-red-500 text-white border border-red-400',
+  expired:   'bg-orange-500 text-white border border-orange-400',
+  filled:    'bg-green-500 text-white border border-green-400',
+  failed:    'bg-slate-300 text-slate-700 border border-slate-400',
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -258,14 +258,14 @@ export default function CaseSlideOver({ caseId, onClose, providerLogId, onRespon
       <div className="relative flex w-full max-w-lg flex-col shadow-2xl overflow-hidden" style={{ background: '#f8fafc' }}>
 
         {/* ── Gradient header ──────────────────────────────────────────────── */}
-        <div className="relative overflow-hidden bg-gradient-to-r from-teal-600 via-teal-500 to-emerald-500 px-5 pt-5 pb-10 shrink-0">
+        <div className="relative overflow-hidden bg-gradient-to-r from-slate-700 via-slate-600 to-slate-700 px-5 pt-5 pb-10 shrink-0">
           <div className="absolute -top-6 -right-6 h-32 w-32 rounded-full bg-white/10 blur-xl" aria-hidden="true" />
 
           <div className="flex items-start justify-between gap-3 relative">
             <div>
               {data ? (
                 <>
-                  <p className="text-teal-100 text-[10px] font-bold uppercase tracking-widest mb-1">Case Details</p>
+                  <p className="text-slate-300 text-[10px] font-bold uppercase tracking-widest mb-1">Case Details</p>
                   <p className="font-mono text-xl font-bold text-white">{data.case_number}</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     <Pill cls="bg-white/90 border border-white/60 text-gray-700">
@@ -443,7 +443,7 @@ export default function CaseSlideOver({ caseId, onClose, providerLogId, onRespon
                             {' · '}<span className="font-medium text-teal-600">{m.distance_miles.toFixed(1)} mi</span>
                           </p>
                         </div>
-                        <Pill cls={m.provider.available ? 'bg-teal-100 text-teal-700 border border-teal-200' : 'bg-slate-100 text-slate-500 border border-slate-200'}>
+                        <Pill cls={m.provider.available ? 'bg-teal-500 text-white border border-teal-400' : 'bg-slate-300 text-slate-700 border border-slate-400'}>
                           {m.provider.available ? 'Available' : 'Away'}
                         </Pill>
                       </div>

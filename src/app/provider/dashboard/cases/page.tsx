@@ -33,19 +33,19 @@ const TABS = [
 ]
 
 const URGENCY: Record<string, { pill: string; bar: string; label: string }> = {
-  urgent:   { pill: 'bg-red-100 text-red-700 border border-red-200',      bar: 'bg-red-500',   label: 'Urgent' },
-  same_day: { pill: 'bg-amber-100 text-amber-700 border border-amber-200', bar: 'bg-amber-500', label: 'Same-day' },
-  next_day: { pill: 'bg-slate-100 text-slate-600 border border-slate-200', bar: 'bg-slate-400', label: 'Next-day' },
+  urgent:   { pill: 'bg-red-500 text-white border border-red-400',          bar: 'bg-red-500',   label: 'Urgent' },
+  same_day: { pill: 'bg-amber-400 text-amber-900 border border-amber-300',  bar: 'bg-amber-400', label: 'Same-day' },
+  next_day: { pill: 'bg-slate-200 text-slate-700 border border-slate-300',  bar: 'bg-slate-400', label: 'Next-day' },
 }
 
 const OUTREACH: Record<string, { pill: string; label: string }> = {
-  sent:      { pill: 'bg-blue-100 text-blue-700 border border-blue-200',       label: 'Pending' },
-  delivered: { pill: 'bg-violet-100 text-violet-700 border border-violet-200', label: 'Delivered' },
-  accepted:  { pill: 'bg-teal-100 text-teal-700 border border-teal-200',       label: 'Accepted' },
-  declined:  { pill: 'bg-red-100 text-red-700 border border-red-200',          label: 'Declined' },
-  expired:   { pill: 'bg-orange-100 text-orange-700 border border-orange-200', label: 'Expired' },
-  filled:    { pill: 'bg-green-100 text-green-700 border border-green-200',    label: 'Filled' },
-  failed:    { pill: 'bg-slate-100 text-slate-500 border border-slate-200',    label: 'Failed' },
+  sent:      { pill: 'bg-blue-500 text-white border border-blue-400',         label: 'Pending' },
+  delivered: { pill: 'bg-violet-500 text-white border border-violet-400',     label: 'Delivered' },
+  accepted:  { pill: 'bg-teal-500 text-white border border-teal-400',         label: 'Accepted' },
+  declined:  { pill: 'bg-red-500 text-white border border-red-400',           label: 'Declined' },
+  expired:   { pill: 'bg-orange-500 text-white border border-orange-400',     label: 'Expired' },
+  filled:    { pill: 'bg-green-500 text-white border border-green-400',       label: 'Filled' },
+  failed:    { pill: 'bg-slate-300 text-slate-700 border border-slate-400',   label: 'Failed' },
 }
 
 const ISSUE_LABEL: Record<string, string> = {
@@ -137,14 +137,14 @@ export default function ProviderCasesPage() {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
 
       {/* ── Hero header ─────────────────────────────────────────────────────── */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-teal-600 via-teal-500 to-emerald-500 px-6 pt-8 pb-20 sm:px-8">
+      <div className="relative overflow-hidden bg-gradient-to-r from-slate-700 via-slate-600 to-slate-700 px-6 pt-8 pb-20 sm:px-8">
         <div className="absolute -top-8 -right-8 h-48 w-48 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
-        <div className="absolute bottom-0 left-1/4 h-28 w-28 rounded-full bg-white/10 blur-xl" aria-hidden="true" />
+        <div className="absolute bottom-0 left-1/4 h-28 w-28 rounded-full bg-teal-500/10 blur-xl" aria-hidden="true" />
 
-        <div className="relative max-w-3xl mx-auto">
-          <p className="text-teal-100 text-xs font-semibold uppercase tracking-widest mb-1">Provider Portal</p>
+        <div className="relative">
+          <p className="text-slate-300 text-xs font-semibold uppercase tracking-widest mb-1">Provider Portal</p>
           <h1 className="text-2xl sm:text-3xl font-bold text-white">My Cases</h1>
-          <p className="mt-1 text-teal-100 text-sm">Cases you&apos;ve been matched to or notified about</p>
+          <p className="mt-1 text-slate-300 text-sm">Cases you&apos;ve been matched to or notified about</p>
 
           {/* Quick stat pills */}
           <div className="mt-5 flex flex-wrap gap-2">

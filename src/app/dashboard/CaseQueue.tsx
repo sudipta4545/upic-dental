@@ -38,21 +38,21 @@ const TABS: { label: string; short: string; status: CaseStatus | null }[] = [
 ]
 
 const URGENCY_STYLE: Record<Urgency, { pill: string; bar: string; label: string }> = {
-  urgent:   { pill: 'bg-red-100 text-red-700 border border-red-200',      bar: 'bg-red-500',   label: 'Urgent' },
-  same_day: { pill: 'bg-amber-100 text-amber-700 border border-amber-200', bar: 'bg-amber-500', label: 'Same-day' },
-  next_day: { pill: 'bg-slate-100 text-slate-600 border border-slate-200', bar: 'bg-slate-300', label: 'Next-day' },
+  urgent:   { pill: 'bg-red-500 text-white border border-red-400',         bar: 'bg-red-500',   label: 'Urgent' },
+  same_day: { pill: 'bg-amber-400 text-amber-900 border border-amber-300', bar: 'bg-amber-400', label: 'Same-day' },
+  next_day: { pill: 'bg-slate-200 text-slate-700 border border-slate-300', bar: 'bg-slate-400', label: 'Next-day' },
 }
 
 const STATUS_STYLE: Record<CaseStatus, { pill: string; label: string }> = {
-  new_unassigned:           { pill: 'bg-blue-100 text-blue-700 border border-blue-200',       label: 'New' },
-  matched_outreach_pending: { pill: 'bg-violet-100 text-violet-700 border border-violet-200', label: 'Outreach' },
-  outreach_expired:         { pill: 'bg-orange-100 text-orange-700 border border-orange-200', label: 'Expired' },
-  no_match:                 { pill: 'bg-red-100 text-red-700 border border-red-200',          label: 'No match' },
-  no_acceptance:            { pill: 'bg-red-100 text-red-700 border border-red-200',          label: 'No accept' },
-  accepted:                 { pill: 'bg-teal-100 text-teal-700 border border-teal-200',       label: 'Accepted' },
-  handed_off:               { pill: 'bg-green-100 text-green-700 border border-green-200',    label: 'Handed off' },
-  closed:                   { pill: 'bg-slate-100 text-slate-500 border border-slate-200',    label: 'Closed' },
-  duplicate:                { pill: 'bg-slate-100 text-slate-500 border border-slate-200',    label: 'Duplicate' },
+  new_unassigned:           { pill: 'bg-blue-500 text-white border border-blue-400',         label: 'New' },
+  matched_outreach_pending: { pill: 'bg-violet-500 text-white border border-violet-400',     label: 'Outreach' },
+  outreach_expired:         { pill: 'bg-orange-500 text-white border border-orange-400',     label: 'Expired' },
+  no_match:                 { pill: 'bg-red-500 text-white border border-red-400',           label: 'No match' },
+  no_acceptance:            { pill: 'bg-red-500 text-white border border-red-400',           label: 'No accept' },
+  accepted:                 { pill: 'bg-teal-500 text-white border border-teal-400',         label: 'Accepted' },
+  handed_off:               { pill: 'bg-green-500 text-white border border-green-400',       label: 'Handed off' },
+  closed:                   { pill: 'bg-slate-300 text-slate-700 border border-slate-400',   label: 'Closed' },
+  duplicate:                { pill: 'bg-slate-300 text-slate-700 border border-slate-400',   label: 'Duplicate' },
 }
 
 const ISSUE_LABEL: Record<IssueCategory, string> = {
