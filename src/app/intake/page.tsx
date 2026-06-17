@@ -1,0 +1,675 @@
+'use client'
+
+import { useState, useId, type ChangeEvent, type FormEvent } from 'react'
+import { useRouter } from 'next/navigation'
+import { z } from 'zod'
+
+// ── Types ──────────────────────────────────────────────────────────────────────
+
+type IssueCategory =
+  | 'tooth_pain'
+  | 'swelling_infection'
+  | 'broken_tooth'
+  | 'bleeding'
+  | 'other'
+
+type Urgency = 'urgent' | 'same_day' | 'next_day'
+
+interface FormValues {
+  zip: string
+  issue_categories: IssueCategory[]
+  issue_other_text: string
+  urgency: Urgency | ''
+  patient_first: string
+  patient_last: string
+  patient_phone: string
+  patient_email: string
+  insurance_text: string
+}
+
+type FieldErrors = Partial<Record<keyof FormValues | 'form', string>>
+
+// ── Validation schema (client-side) ────────────────────────────────────────────
+// Phone accepts any reasonable US format; we normalize to E.164 before sending.
+
+const ISSUE_OPTIONS: { value: IssueCategory; label: string }[] = [
+  { value: 'tooth_pain', label: 'Tooth pain' },
+  { value: 'swelling_infection', label: 'Swelling or infection' },
+  { value: 'broken_tooth', label: 'Broken tooth' },
+  { value: 'bleeding', label: 'Bleeding' },
+  { value: 'other', label: 'Other' },
+]
+
+const URGENCY_OPTIONS: { value: Urgency; label: string; sub: string }[] = [
+  { value: 'urgent', label: 'Right now', sub: 'Within 2 hours' },
+  { value: 'same_day', label: 'Today', sub: 'Within 8 hours' },
+  { value: 'next_day', label: 'Tomorrow', sub: 'Next available appointment' },
+]
+
+const CLIENT_PHOTO_MAX_BYTES = 5 * 1024 * 1024 // 5 MB
+const ACCEPTED_PHOTO_TYPES = ['image/jpeg', 'image/png']
+
+function normalizePhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '')
+  if (digits.length === 10) return `+1${digits}`
+  if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`
+  return raw // let the server schema catch the error
+}
+
+const clientSchema = z
+  .object({
+    zip: z.string().regex(/^\d{5}$/, 'Must be a 5-digit ZIP code'),
+    issue_categories: z.array(z.string()).min(1, 'Select at least one issue type'),
+    issue_other_text: z.string().max(500, 'Max 500 characters').optional(),
+    urgency: z.enum(['urgent', 'same_day', 'next_day'], {
+      errorMap: () => ({ message: 'Select how urgent this is' }),
+    }),
+    patient_first: z.string().min(1, 'First name is required').max(50),
+    patient_last: z.string().min(1, 'Last name is required').max(50),
+    patient_phone: z
+      .string()
+      .regex(/^\+1\d{10}$/, 'Enter a valid 10-digit US phone number'),
+    patient_email: z.string().email('Enter a valid email address'),
+    insurance_text: z.string().max(100, 'Max 100 characters').optional(),
+  })
+  .refine(
+    (d) =>
+      !d.issue_categories.includes('other') ||
+      (d.issue_other_text !== undefined && d.issue_other_text.trim().length > 0),
+    { message: 'Please describe your issue', path: ['issue_other_text'] }
+  )
+
+// ── Component ──────────────────────────────────────────────────────────────────
+
+export default function IntakePage() {
+  const router = useRouter()
+  const uid = useId()
+
+  const [values, setValues] = useState<FormValues>({
+    zip: '',
+    issue_categories: [],
+    issue_other_text: '',
+    urgency: '',
+    patient_first: '',
+    patient_last: '',
+    patient_phone: '',
+    patient_email: '',
+    insurance_text: '',
+  })
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const [photoError, setPhotoError] = useState<string | null>(null)
+  const [errors, setErrors] = useState<FieldErrors>({})
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // ── Helpers ──────────────────────────────────────────────────────────────────
+
+  function fieldId(name: string) {
+    return `${uid}-${name}`
+  }
+  function errorId(name: string) {
+    return `${uid}-${name}-error`
+  }
+
+  function set<K extends keyof FormValues>(key: K, val: FormValues[K]) {
+    setValues((prev) => ({ ...prev, [key]: val }))
+    setErrors((prev) => ({ ...prev, [key]: undefined }))
+  }
+
+  function toggleIssue(cat: IssueCategory) {
+    setValues((prev) => {
+      const next = prev.issue_categories.includes(cat)
+        ? prev.issue_categories.filter((c) => c !== cat)
+        : [...prev.issue_categories, cat]
+      return { ...prev, issue_categories: next }
+    })
+    setErrors((prev) => ({ ...prev, issue_categories: undefined }))
+  }
+
+  function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0] ?? null
+    setPhotoError(null)
+    if (!file) {
+      setPhotoFile(null)
+      return
+    }
+    if (!ACCEPTED_PHOTO_TYPES.includes(file.type)) {
+      setPhotoError('Only JPEG or PNG files are accepted')
+      e.target.value = ''
+      setPhotoFile(null)
+      return
+    }
+    if (file.size > CLIENT_PHOTO_MAX_BYTES) {
+      setPhotoError('Photo must be smaller than 5 MB')
+      e.target.value = ''
+      setPhotoFile(null)
+      return
+    }
+    setPhotoFile(file)
+  }
+
+  // ── Submit ───────────────────────────────────────────────────────────────────
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+
+    const payload = {
+      ...values,
+      patient_phone: normalizePhone(values.patient_phone),
+      urgency: values.urgency || undefined,
+      issue_other_text: values.issue_other_text || undefined,
+      insurance_text: values.insurance_text || undefined,
+    }
+
+    const result = clientSchema.safeParse(payload)
+    if (!result.success) {
+      const fieldErrs: FieldErrors = {}
+      for (const issue of result.error.issues) {
+        const key = issue.path[0] as keyof FormValues
+        if (!fieldErrs[key]) fieldErrs[key] = issue.message
+      }
+      setErrors(fieldErrs)
+      // Move focus to first error field
+      const firstKey = result.error.issues[0]?.path[0] as string | undefined
+      if (firstKey) document.getElementById(fieldId(firstKey))?.focus()
+      return
+    }
+
+    setIsSubmitting(true)
+    setErrors({})
+
+    try {
+      // Step 1 — create the case
+      const caseRes = await fetch('/api/cases', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(result.data),
+      })
+
+      if (caseRes.status === 429) {
+        setErrors({ form: 'Too many submissions. Please wait an hour before trying again.' })
+        return
+      }
+
+      if (!caseRes.ok) {
+        const body = await caseRes.json().catch(() => ({}))
+        if (caseRes.status === 422 && body.fields) {
+          setErrors(body.fields as FieldErrors)
+          return
+        }
+        setErrors({ form: 'Something went wrong. Please try again.' })
+        return
+      }
+
+      const { case_id, case_number } = await caseRes.json()
+
+      // Step 2 — optional photo upload (best-effort, non-blocking for navigation)
+      if (photoFile) {
+        const fd = new FormData()
+        fd.append('photo', photoFile)
+        await fetch(`/api/cases/${case_id}/photo`, { method: 'POST', body: fd }).catch(
+          () => undefined // photo failure doesn't block confirmation
+        )
+      }
+
+      router.push(`/intake/confirm?caseId=${case_id}&caseNumber=${encodeURIComponent(case_number)}`)
+    } catch {
+      setErrors({ form: 'Network error. Please check your connection and try again.' })
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  // ── Render ───────────────────────────────────────────────────────────────────
+
+  const showOtherText = values.issue_categories.includes('other')
+
+  return (
+    <main className="min-h-screen bg-slate-50 py-8 px-4">
+      <div className="mx-auto max-w-xl">
+        {/* Header */}
+        <div className="mb-8 text-center">
+          <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-teal-100 mb-3">
+            <svg
+              aria-hidden="true"
+              className="h-6 w-6 text-teal-700"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M4.5 12.75l6 6 9-13.5"
+              />
+            </svg>
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900">Dental Emergency?</h1>
+          <p className="mt-1 text-slate-600">
+            We&apos;ll connect you with an available dentist within&nbsp;30&nbsp;minutes.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} noValidate aria-label="Emergency dental intake">
+          {/* Global form error */}
+          {errors.form && (
+            <div
+              role="alert"
+              className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            >
+              {errors.form}
+            </div>
+          )}
+
+          {/* ── Section 1: Issue type ────────────────────────────────── */}
+          <fieldset className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <legend className="text-base font-semibold text-slate-800">
+              What&apos;s your dental emergency?{' '}
+              <span className="text-red-500" aria-hidden="true">*</span>
+            </legend>
+            <p className="mb-3 text-sm text-slate-500">Select all that apply.</p>
+
+            <div className="space-y-2" role="group">
+              {ISSUE_OPTIONS.map(({ value, label }) => (
+                <label
+                  key={value}
+                  className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 hover:bg-slate-50 has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50"
+                >
+                  <input
+                    type="checkbox"
+                    name="issue_categories"
+                    value={value}
+                    checked={values.issue_categories.includes(value)}
+                    onChange={() => toggleIssue(value)}
+                    className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                    aria-describedby={errors.issue_categories ? errorId('issue_categories') : undefined}
+                  />
+                  <span className="text-sm font-medium text-slate-700">{label}</span>
+                </label>
+              ))}
+            </div>
+
+            {errors.issue_categories && (
+              <p
+                id={errorId('issue_categories')}
+                role="alert"
+                className="mt-2 text-sm text-red-600"
+              >
+                {errors.issue_categories}
+              </p>
+            )}
+
+            {showOtherText && (
+              <div className="mt-4">
+                <label
+                  htmlFor={fieldId('issue_other_text')}
+                  className="block text-sm font-medium text-slate-700"
+                >
+                  Please describe your issue{' '}
+                  <span className="text-red-500" aria-hidden="true">*</span>
+                </label>
+                <textarea
+                  id={fieldId('issue_other_text')}
+                  name="issue_other_text"
+                  rows={3}
+                  maxLength={500}
+                  value={values.issue_other_text}
+                  onChange={(e) => set('issue_other_text', e.target.value)}
+                  aria-required="true"
+                  aria-invalid={!!errors.issue_other_text}
+                  aria-describedby={errors.issue_other_text ? errorId('issue_other_text') : undefined}
+                  className={`mt-1 block w-full rounded-lg border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500 ${
+                    errors.issue_other_text
+                      ? 'border-red-400 bg-red-50'
+                      : 'border-slate-300 bg-white'
+                  }`}
+                  placeholder="Describe your emergency in a few words…"
+                />
+                <div className="flex justify-between mt-1">
+                  {errors.issue_other_text ? (
+                    <p id={errorId('issue_other_text')} role="alert" className="text-sm text-red-600">
+                      {errors.issue_other_text}
+                    </p>
+                  ) : (
+                    <span />
+                  )}
+                  <span className="text-xs text-slate-400">
+                    {values.issue_other_text.length}/500
+                  </span>
+                </div>
+              </div>
+            )}
+          </fieldset>
+
+          {/* ── Section 2: Urgency ──────────────────────────────────── */}
+          <fieldset className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <legend className="text-base font-semibold text-slate-800">
+              How urgent is this?{' '}
+              <span className="text-red-500" aria-hidden="true">*</span>
+            </legend>
+            <div className="mt-3 space-y-2">
+              {URGENCY_OPTIONS.map(({ value, label, sub }) => (
+                <label
+                  key={value}
+                  className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 px-4 py-3 hover:bg-slate-50 has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50"
+                >
+                  <input
+                    type="radio"
+                    name="urgency"
+                    value={value}
+                    checked={values.urgency === value}
+                    onChange={() => set('urgency', value)}
+                    className="mt-0.5 h-4 w-4 border-slate-300 text-teal-600 focus:ring-teal-500"
+                    aria-describedby={errors.urgency ? errorId('urgency') : undefined}
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-slate-700">{label}</span>
+                    <span className="block text-xs text-slate-500">{sub}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {errors.urgency && (
+              <p id={errorId('urgency')} role="alert" className="mt-2 text-sm text-red-600">
+                {errors.urgency}
+              </p>
+            )}
+          </fieldset>
+
+          {/* ── Section 3: Location ─────────────────────────────────── */}
+          <div className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="mb-4 text-base font-semibold text-slate-800">Your location</h2>
+            <Field
+              id={fieldId('zip')}
+              label="ZIP code"
+              required
+              error={errors.zip}
+              errorId={errorId('zip')}
+            >
+              <input
+                id={fieldId('zip')}
+                name="zip"
+                type="text"
+                inputMode="numeric"
+                pattern="\d{5}"
+                maxLength={5}
+                placeholder="90210"
+                value={values.zip}
+                onChange={(e) => set('zip', e.target.value.replace(/\D/g, '').slice(0, 5))}
+                autoComplete="postal-code"
+                aria-required="true"
+                aria-invalid={!!errors.zip}
+                aria-describedby={errors.zip ? errorId('zip') : undefined}
+                className={inputClass(!!errors.zip)}
+              />
+            </Field>
+          </div>
+
+          {/* ── Section 4: Contact info ─────────────────────────────── */}
+          <div className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="mb-4 text-base font-semibold text-slate-800">Contact information</h2>
+
+            <div className="grid grid-cols-2 gap-4 mb-4">
+              <Field
+                id={fieldId('patient_first')}
+                label="First name"
+                required
+                error={errors.patient_first}
+                errorId={errorId('patient_first')}
+              >
+                <input
+                  id={fieldId('patient_first')}
+                  name="patient_first"
+                  type="text"
+                  autoComplete="given-name"
+                  maxLength={50}
+                  value={values.patient_first}
+                  onChange={(e) => set('patient_first', e.target.value)}
+                  aria-required="true"
+                  aria-invalid={!!errors.patient_first}
+                  aria-describedby={errors.patient_first ? errorId('patient_first') : undefined}
+                  className={inputClass(!!errors.patient_first)}
+                />
+              </Field>
+
+              <Field
+                id={fieldId('patient_last')}
+                label="Last name"
+                required
+                error={errors.patient_last}
+                errorId={errorId('patient_last')}
+              >
+                <input
+                  id={fieldId('patient_last')}
+                  name="patient_last"
+                  type="text"
+                  autoComplete="family-name"
+                  maxLength={50}
+                  value={values.patient_last}
+                  onChange={(e) => set('patient_last', e.target.value)}
+                  aria-required="true"
+                  aria-invalid={!!errors.patient_last}
+                  aria-describedby={errors.patient_last ? errorId('patient_last') : undefined}
+                  className={inputClass(!!errors.patient_last)}
+                />
+              </Field>
+            </div>
+
+            <Field
+              id={fieldId('patient_phone')}
+              label="Phone number"
+              required
+              error={errors.patient_phone}
+              errorId={errorId('patient_phone')}
+              hint="10-digit US number, any format"
+              className="mb-4"
+            >
+              <input
+                id={fieldId('patient_phone')}
+                name="patient_phone"
+                type="tel"
+                autoComplete="tel"
+                placeholder="(310) 555-1234"
+                value={values.patient_phone}
+                onChange={(e) => set('patient_phone', e.target.value)}
+                aria-required="true"
+                aria-invalid={!!errors.patient_phone}
+                aria-describedby={
+                  errors.patient_phone ? errorId('patient_phone') : `${uid}-phone-hint`
+                }
+                className={inputClass(!!errors.patient_phone)}
+              />
+              {!errors.patient_phone && (
+                <span id={`${uid}-phone-hint`} className="sr-only">
+                  Enter a 10-digit US phone number in any format
+                </span>
+              )}
+            </Field>
+
+            <Field
+              id={fieldId('patient_email')}
+              label="Email address"
+              required
+              error={errors.patient_email}
+              errorId={errorId('patient_email')}
+            >
+              <input
+                id={fieldId('patient_email')}
+                name="patient_email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={values.patient_email}
+                onChange={(e) => set('patient_email', e.target.value)}
+                aria-required="true"
+                aria-invalid={!!errors.patient_email}
+                aria-describedby={errors.patient_email ? errorId('patient_email') : undefined}
+                className={inputClass(!!errors.patient_email)}
+              />
+            </Field>
+          </div>
+
+          {/* ── Section 5: Optional fields ──────────────────────────── */}
+          <div className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="mb-1 text-base font-semibold text-slate-800">
+              Optional information
+            </h2>
+            <p className="mb-4 text-sm text-slate-500">Helps us match you faster.</p>
+
+            <Field
+              id={fieldId('insurance_text')}
+              label="Insurance provider"
+              error={errors.insurance_text}
+              errorId={errorId('insurance_text')}
+              hint="E.g. Delta Dental, Cigna, Aetna"
+              className="mb-4"
+            >
+              <input
+                id={fieldId('insurance_text')}
+                name="insurance_text"
+                type="text"
+                autoComplete="off"
+                maxLength={100}
+                placeholder="Delta Dental"
+                value={values.insurance_text}
+                onChange={(e) => set('insurance_text', e.target.value)}
+                aria-invalid={!!errors.insurance_text}
+                aria-describedby={
+                  errors.insurance_text
+                    ? errorId('insurance_text')
+                    : `${uid}-insurance-hint`
+                }
+                className={inputClass(!!errors.insurance_text)}
+              />
+              {!errors.insurance_text && (
+                <span id={`${uid}-insurance-hint`} className="mt-1 block text-xs text-slate-400">
+                  E.g. Delta Dental, Cigna, Aetna
+                </span>
+              )}
+            </Field>
+
+            {/* Photo upload */}
+            <div>
+              <label
+                htmlFor={fieldId('photo')}
+                className="block text-sm font-medium text-slate-700"
+              >
+                Photo of issue{' '}
+                <span className="font-normal text-slate-400">(optional)</span>
+              </label>
+              <div className="mt-1">
+                <input
+                  id={fieldId('photo')}
+                  name="photo"
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  onChange={handlePhotoChange}
+                  aria-describedby={
+                    photoError ? `${uid}-photo-error` : `${uid}-photo-hint`
+                  }
+                  aria-invalid={!!photoError}
+                  className="block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-teal-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-teal-700 hover:file:bg-teal-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                />
+                {photoError ? (
+                  <p
+                    id={`${uid}-photo-error`}
+                    role="alert"
+                    className="mt-1 text-sm text-red-600"
+                  >
+                    {photoError}
+                  </p>
+                ) : (
+                  <p id={`${uid}-photo-hint`} className="mt-1 text-xs text-slate-400">
+                    JPEG or PNG, max 5 MB
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* ── Submit ─────────────────────────────────────────────── */}
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            aria-busy={isSubmitting}
+            className="w-full rounded-xl bg-teal-600 px-6 py-4 text-base font-semibold text-white shadow-sm transition hover:bg-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isSubmitting ? (
+              <span className="flex items-center justify-center gap-2">
+                <svg
+                  className="h-4 w-4 animate-spin"
+                  aria-hidden="true"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                >
+                  <circle
+                    className="opacity-25"
+                    cx="12"
+                    cy="12"
+                    r="10"
+                    stroke="currentColor"
+                    strokeWidth="4"
+                  />
+                  <path
+                    className="opacity-75"
+                    fill="currentColor"
+                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+                  />
+                </svg>
+                Submitting…
+              </span>
+            ) : (
+              'Get matched now'
+            )}
+          </button>
+
+          <p className="mt-4 text-center text-xs text-slate-400">
+            By submitting you agree to be contacted by phone and email.
+          </p>
+        </form>
+      </div>
+    </main>
+  )
+}
+
+// ── Small reusable Field wrapper ───────────────────────────────────────────────
+
+function inputClass(hasError: boolean) {
+  return [
+    'mt-1 block w-full rounded-lg border px-3 py-2.5 text-sm shadow-sm',
+    'focus:outline-none focus:ring-2 focus:ring-teal-500',
+    hasError ? 'border-red-400 bg-red-50 text-red-900' : 'border-slate-300 bg-white text-slate-900',
+  ].join(' ')
+}
+
+interface FieldProps {
+  id: string
+  label: string
+  required?: boolean
+  error?: string
+  errorId?: string
+  hint?: string
+  className?: string
+  children: React.ReactNode
+}
+
+function Field({ id, label, required, error, errorId, className, children }: FieldProps) {
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="block text-sm font-medium text-slate-700">
+        {label}
+        {required && (
+          <span className="ml-0.5 text-red-500" aria-hidden="true">
+            *
+          </span>
+        )}
+      </label>
+      {children}
+      {error && errorId && (
+        <p id={errorId} role="alert" className="mt-1 text-sm text-red-600">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
