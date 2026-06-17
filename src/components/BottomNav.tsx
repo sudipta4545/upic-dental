@@ -30,7 +30,7 @@ export default function BottomNav({ items, signOutCallbackUrl }: Props) {
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       {/* Blur backdrop */}
-      <div className="absolute inset-0 bg-white/90 backdrop-blur-md border-t border-slate-200" />
+      <div className="absolute inset-0 bg-white/90 backdrop-blur-xl border-t border-white/50 shadow-lg" />
 
       <div className="relative flex items-stretch justify-around">
         {items.map(({ href, label, exact, icon }) => {
@@ -41,13 +41,15 @@ export default function BottomNav({ items, signOutCallbackUrl }: Props) {
               href={href}
               aria-current={active ? 'page' : undefined}
               className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors duration-150 active:scale-95 ${
-                active ? 'text-teal-600' : 'text-slate-400 hover:text-slate-600'
+                active ? 'text-teal-600 font-semibold' : 'text-gray-400 hover:text-gray-600'
               }`}
               style={{ minHeight: '56px' }}
             >
               <span
                 className={`flex h-7 w-7 items-center justify-center rounded-xl transition-all duration-200 ${
-                  active ? 'bg-teal-50 text-teal-600 scale-110' : 'text-slate-400'
+                  active
+                    ? 'bg-gradient-to-br from-teal-500 to-emerald-600 text-white scale-110 shadow-md'
+                    : 'text-gray-400'
                 }`}
               >
                 {icon}
@@ -60,7 +62,7 @@ export default function BottomNav({ items, signOutCallbackUrl }: Props) {
         {/* Sign out */}
         <button
           onClick={() => signOut({ callbackUrl: signOutCallbackUrl })}
-          className="flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium text-slate-400 hover:text-slate-600 transition-colors duration-150 active:scale-95"
+          className="flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium text-gray-400 hover:text-gray-600 transition-colors duration-150 active:scale-95"
           style={{ minHeight: '56px' }}
           aria-label="Sign out"
         >

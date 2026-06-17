@@ -232,14 +232,14 @@ export default function IntakePage() {
   const showOtherText = values.issue_categories.includes('other')
 
   return (
-    <main className="min-h-screen bg-slate-50 py-8 px-4">
+    <main className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 py-8 sm:py-12 px-4">
       <div className="mx-auto max-w-xl">
         {/* Header */}
         <div className="mb-8 text-center">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-teal-100 mb-3">
+          <div className="inline-flex w-14 h-14 items-center justify-center bg-gradient-to-br from-teal-500 to-emerald-600 rounded-2xl shadow-lg mb-3">
             <svg
               aria-hidden="true"
-              className="h-6 w-6 text-teal-700"
+              className="h-7 w-7 text-white"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -252,8 +252,8 @@ export default function IntakePage() {
               />
             </svg>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">Dental Emergency?</h1>
-          <p className="mt-1 text-slate-600">
+          <h1 className="text-3xl sm:text-4xl font-bold text-gray-900">Dental Emergency?</h1>
+          <p className="mt-1 text-xs sm:text-sm text-gray-600">
             We&apos;ll connect you with an available dentist within&nbsp;30&nbsp;minutes.
           </p>
         </div>
@@ -263,25 +263,25 @@ export default function IntakePage() {
           {errors.form && (
             <div
               role="alert"
-              className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
             >
               {errors.form}
             </div>
           )}
 
           {/* ── Section 1: Issue type ────────────────────────────────── */}
-          <fieldset className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <legend className="text-base font-semibold text-slate-800">
+          <fieldset className="bg-white/70 backdrop-blur-sm border border-white/50 rounded-xl p-4 sm:p-5 shadow-sm mb-4 sm:mb-6">
+            <legend className="text-lg sm:text-xl font-semibold text-gray-900">
               What&apos;s your dental emergency?{' '}
               <span className="text-red-500" aria-hidden="true">*</span>
             </legend>
-            <p className="mb-3 text-sm text-slate-500">Select all that apply.</p>
+            <p className="mb-3 text-xs sm:text-sm text-gray-600">Select all that apply.</p>
 
             <div className="space-y-2" role="group">
               {ISSUE_OPTIONS.map(({ value, label }) => (
                 <label
                   key={value}
-                  className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 hover:bg-slate-50 has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50"
+                  className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 px-4 py-3 hover:bg-gray-50 has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50/80"
                 >
                   <input
                     type="checkbox"
@@ -289,10 +289,10 @@ export default function IntakePage() {
                     value={value}
                     checked={values.issue_categories.includes(value)}
                     onChange={() => toggleIssue(value)}
-                    className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                    className="h-4 w-4 rounded border-gray-300 text-teal-600 focus:ring-teal-500"
                     aria-describedby={errors.issue_categories ? errorId('issue_categories') : undefined}
                   />
-                  <span className="text-sm font-medium text-slate-700">{label}</span>
+                  <span className="text-sm font-medium text-gray-700">{label}</span>
                 </label>
               ))}
             </div>
@@ -311,7 +311,7 @@ export default function IntakePage() {
               <div className="mt-4">
                 <label
                   htmlFor={fieldId('issue_other_text')}
-                  className="block text-sm font-medium text-slate-700"
+                  className="block text-sm font-medium text-gray-700"
                 >
                   Please describe your issue{' '}
                   <span className="text-red-500" aria-hidden="true">*</span>
@@ -326,10 +326,10 @@ export default function IntakePage() {
                   aria-required="true"
                   aria-invalid={!!errors.issue_other_text}
                   aria-describedby={errors.issue_other_text ? errorId('issue_other_text') : undefined}
-                  className={`mt-1 block w-full rounded-lg border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500 ${
+                  className={`mt-1 block w-full rounded-lg border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 ${
                     errors.issue_other_text
                       ? 'border-red-400 bg-red-50'
-                      : 'border-slate-300 bg-white'
+                      : 'border-gray-300 bg-white'
                   }`}
                   placeholder="Describe your emergency in a few words…"
                 />
@@ -341,7 +341,7 @@ export default function IntakePage() {
                   ) : (
                     <span />
                   )}
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-gray-400">
                     {values.issue_other_text.length}/500
                   </span>
                 </div>
@@ -350,8 +350,8 @@ export default function IntakePage() {
           </fieldset>
 
           {/* ── Section 2: Urgency ──────────────────────────────────── */}
-          <fieldset className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <legend className="text-base font-semibold text-slate-800">
+          <fieldset className="bg-white/70 backdrop-blur-sm border border-white/50 rounded-xl p-4 sm:p-5 shadow-sm mb-4 sm:mb-6">
+            <legend className="text-lg sm:text-xl font-semibold text-gray-900">
               How urgent is this?{' '}
               <span className="text-red-500" aria-hidden="true">*</span>
             </legend>
@@ -359,7 +359,7 @@ export default function IntakePage() {
               {URGENCY_OPTIONS.map(({ value, label, sub }) => (
                 <label
                   key={value}
-                  className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 px-4 py-3 hover:bg-slate-50 has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50"
+                  className="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 px-4 py-3 hover:bg-gray-50 has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50/80"
                 >
                   <input
                     type="radio"
@@ -367,12 +367,12 @@ export default function IntakePage() {
                     value={value}
                     checked={values.urgency === value}
                     onChange={() => set('urgency', value)}
-                    className="mt-0.5 h-4 w-4 border-slate-300 text-teal-600 focus:ring-teal-500"
+                    className="mt-0.5 h-4 w-4 border-gray-300 text-teal-600 focus:ring-teal-500"
                     aria-describedby={errors.urgency ? errorId('urgency') : undefined}
                   />
                   <span>
-                    <span className="block text-sm font-medium text-slate-700">{label}</span>
-                    <span className="block text-xs text-slate-500">{sub}</span>
+                    <span className="block text-sm font-medium text-gray-700">{label}</span>
+                    <span className="block text-xs text-gray-600">{sub}</span>
                   </span>
                 </label>
               ))}
@@ -385,8 +385,8 @@ export default function IntakePage() {
           </fieldset>
 
           {/* ── Section 3: Location ─────────────────────────────────── */}
-          <div className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="mb-4 text-base font-semibold text-slate-800">Your location</h2>
+          <div className="bg-white/70 backdrop-blur-sm border border-white/50 rounded-xl p-4 sm:p-5 shadow-sm mb-4 sm:mb-6">
+            <h2 className="mb-4 text-lg sm:text-xl font-semibold text-gray-900">Your location</h2>
             <Field
               id={fieldId('zip')}
               label="ZIP code"
@@ -414,8 +414,8 @@ export default function IntakePage() {
           </div>
 
           {/* ── Section 4: Contact info ─────────────────────────────── */}
-          <div className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="mb-4 text-base font-semibold text-slate-800">Contact information</h2>
+          <div className="bg-white/70 backdrop-blur-sm border border-white/50 rounded-xl p-4 sm:p-5 shadow-sm mb-4 sm:mb-6">
+            <h2 className="mb-4 text-lg sm:text-xl font-semibold text-gray-900">Contact information</h2>
 
             <div className="grid grid-cols-2 gap-4 mb-4">
               <Field
@@ -518,11 +518,11 @@ export default function IntakePage() {
           </div>
 
           {/* ── Section 5: Optional fields ──────────────────────────── */}
-          <div className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="mb-1 text-base font-semibold text-slate-800">
+          <div className="bg-white/70 backdrop-blur-sm border border-white/50 rounded-xl p-4 sm:p-5 shadow-sm mb-4 sm:mb-6">
+            <h2 className="mb-1 text-lg sm:text-xl font-semibold text-gray-900">
               Optional information
             </h2>
-            <p className="mb-4 text-sm text-slate-500">Helps us match you faster.</p>
+            <p className="mb-4 text-xs sm:text-sm text-gray-600">Helps us match you faster.</p>
 
             <Field
               id={fieldId('insurance_text')}
@@ -550,7 +550,7 @@ export default function IntakePage() {
                 className={inputClass(!!errors.insurance_text)}
               />
               {!errors.insurance_text && (
-                <span id={`${uid}-insurance-hint`} className="mt-1 block text-xs text-slate-400">
+                <span id={`${uid}-insurance-hint`} className="mt-1 block text-xs text-gray-400">
                   E.g. Delta Dental, Cigna, Aetna
                 </span>
               )}
@@ -560,10 +560,10 @@ export default function IntakePage() {
             <div>
               <label
                 htmlFor={fieldId('photo')}
-                className="block text-sm font-medium text-slate-700"
+                className="block text-sm font-medium text-gray-700"
               >
                 Photo of issue{' '}
-                <span className="font-normal text-slate-400">(optional)</span>
+                <span className="font-normal text-gray-400">(optional)</span>
               </label>
               <div className="mt-1">
                 <input
@@ -576,7 +576,7 @@ export default function IntakePage() {
                     photoError ? `${uid}-photo-error` : `${uid}-photo-hint`
                   }
                   aria-invalid={!!photoError}
-                  className="block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-teal-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-teal-700 hover:file:bg-teal-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                  className="block w-full text-sm text-gray-600 file:mr-4 file:rounded-lg file:border-0 file:bg-teal-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-teal-700 hover:file:bg-teal-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
                 />
                 {photoError ? (
                   <p
@@ -587,7 +587,7 @@ export default function IntakePage() {
                     {photoError}
                   </p>
                 ) : (
-                  <p id={`${uid}-photo-hint`} className="mt-1 text-xs text-slate-400">
+                  <p id={`${uid}-photo-hint`} className="mt-1 text-xs text-gray-400">
                     JPEG or PNG, max 5 MB
                   </p>
                 )}
@@ -600,7 +600,7 @@ export default function IntakePage() {
             type="submit"
             disabled={isSubmitting}
             aria-busy={isSubmitting}
-            className="w-full rounded-xl bg-teal-600 px-6 py-4 text-base font-semibold text-white shadow-sm transition hover:bg-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 text-white font-semibold rounded-xl py-4 text-base shadow-sm transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting ? (
               <span className="flex items-center justify-center gap-2">
@@ -631,7 +631,7 @@ export default function IntakePage() {
             )}
           </button>
 
-          <p className="mt-4 text-center text-xs text-slate-400">
+          <p className="mt-4 text-center text-xs text-gray-400">
             By submitting you agree to be contacted by phone and email.
           </p>
         </form>
@@ -645,8 +645,8 @@ export default function IntakePage() {
 function inputClass(hasError: boolean) {
   return [
     'mt-1 block w-full rounded-lg border px-3 py-2.5 text-sm shadow-sm',
-    'focus:outline-none focus:ring-2 focus:ring-teal-500',
-    hasError ? 'border-red-400 bg-red-50 text-red-900' : 'border-slate-300 bg-white text-slate-900',
+    'focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500',
+    hasError ? 'border-red-400 bg-red-50 text-red-900' : 'border-gray-300 bg-white text-gray-900',
   ].join(' ')
 }
 
@@ -664,7 +664,7 @@ interface FieldProps {
 function Field({ id, label, required, error, errorId, className, children }: FieldProps) {
   return (
     <div className={className}>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-700">
+      <label htmlFor={id} className="block text-sm font-medium text-gray-700">
         {label}
         {required && (
           <span className="ml-0.5 text-red-500" aria-hidden="true">

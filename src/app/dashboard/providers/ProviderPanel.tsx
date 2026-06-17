@@ -91,26 +91,21 @@ export default function ProviderPanel() {
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
 
-  // Panels
   const [showCreate, setShowCreate] = useState(false)
   const [viewProvider, setViewProvider] = useState<ProviderDetail | null>(null)
   const [editProvider, setEditProvider] = useState<ProviderDetail | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ProviderRow | null>(null)
 
-  // Create form state
   const [createForm, setCreateForm] = useState<CreateForm>(EMPTY_CREATE)
   const [createErrors, setCreateErrors] = useState<Record<string, string>>({})
   const [isCreating, setIsCreating] = useState(false)
   const [createdToggleUrl, setCreatedToggleUrl] = useState<string | null>(null)
 
-  // Edit form state
   const [editForm, setEditForm] = useState<EditForm | null>(null)
   const [editErrors, setEditErrors] = useState<Record<string, string>>({})
   const [isSavingEdit, setIsSavingEdit] = useState(false)
 
-  // Delete state
   const [isDeleting, setIsDeleting] = useState(false)
-
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
@@ -137,8 +132,6 @@ export default function ProviderPanel() {
       clearInterval(timer)
     }
   }, [tick])
-
-  // ── Fetch detail ─────────────────────────────────────────────────────────────
 
   async function fetchDetail(id: string): Promise<ProviderDetail | null> {
     const res = await fetch(`/api/dashboard/providers/${id}`)
@@ -168,8 +161,6 @@ export default function ProviderPanel() {
     })
     setEditErrors({})
   }
-
-  // ── Create ───────────────────────────────────────────────────────────────────
 
   function setCreateField<K extends keyof CreateForm>(key: K, val: CreateForm[K]) {
     setCreateForm((f) => ({ ...f, [key]: val }))
@@ -217,8 +208,6 @@ export default function ProviderPanel() {
       setIsCreating(false)
     }
   }
-
-  // ── Edit ─────────────────────────────────────────────────────────────────────
 
   function setEditField<K extends keyof EditForm>(key: K, val: EditForm[K]) {
     setEditForm((f) => (f ? { ...f, [key]: val } : f))
@@ -271,8 +260,6 @@ export default function ProviderPanel() {
     }
   }
 
-  // ── Delete ───────────────────────────────────────────────────────────────────
-
   async function handleDelete() {
     if (!deleteTarget) return
     setIsDeleting(true)
@@ -287,18 +274,16 @@ export default function ProviderPanel() {
     }
   }
 
-  // ── Render ───────────────────────────────────────────────────────────────────
-
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       {/* Action bar */}
       <div className="flex items-center justify-between">
-        <p className="text-sm text-slate-500">
+        <p className="text-xs sm:text-sm text-gray-600">
           {loading ? 'Loading…' : `${providers.length} provider${providers.length !== 1 ? 's' : ''}`}
         </p>
         <button
           onClick={() => { setShowCreate((s) => !s); setCreatedToggleUrl(null) }}
-          className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+          className="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
         >
           {showCreate ? 'Cancel' : '+ Add provider'}
         </button>
@@ -306,11 +291,11 @@ export default function ProviderPanel() {
 
       {/* Create form */}
       {showCreate && (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="mb-4 text-base font-semibold text-slate-800">New Provider</h2>
+        <div className="rounded-xl bg-white/80 backdrop-blur-sm border border-white/50 p-4 sm:p-5 shadow-sm">
+          <h2 className="mb-4 text-lg sm:text-xl font-semibold text-gray-900">New Provider</h2>
 
           {createdToggleUrl && (
-            <div className="mb-4 rounded-lg border border-teal-200 bg-teal-50 px-4 py-3">
+            <div className="mb-4 rounded-xl bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 px-4 py-3">
               <p className="text-sm font-medium text-teal-800">Provider created!</p>
               <p className="mt-1 text-xs text-teal-700">Share this toggle URL with the provider:</p>
               <a href={createdToggleUrl} target="_blank" rel="noopener noreferrer" className="mt-1 block break-all text-xs font-mono text-teal-600 underline hover:text-teal-800">
@@ -329,10 +314,10 @@ export default function ProviderPanel() {
               onToggleService={toggleCreateService}
             />
             <div className="flex gap-3 pt-2">
-              <button type="submit" disabled={isCreating} className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60 disabled:cursor-not-allowed transition">
+              <button type="submit" disabled={isCreating} className="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed">
                 {isCreating ? 'Creating…' : 'Create provider'}
               </button>
-              <button type="button" onClick={() => { setShowCreate(false); setCreateForm(EMPTY_CREATE); setCreateErrors({}) }} className="rounded-lg border border-slate-200 px-5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+              <button type="button" onClick={() => { setShowCreate(false); setCreateForm(EMPTY_CREATE); setCreateErrors({}) }} className="rounded-xl bg-white/70 backdrop-blur-sm border border-white/50 px-5 py-2 text-sm font-medium text-gray-700 hover:bg-white/90 transition-all duration-200">
                 Cancel
               </button>
             </div>
@@ -341,36 +326,36 @@ export default function ProviderPanel() {
       )}
 
       {/* Provider list */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden animate-fade-in">
+      <div className="rounded-xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden animate-fade-in">
         {error && (
-          <div className="flex items-center justify-between px-4 py-3 bg-red-50 border-b border-red-200">
+          <div className="flex items-center justify-between px-4 py-3 bg-red-50/80 backdrop-blur-sm border-b border-red-200">
             <p className="text-sm text-red-700">{error}</p>
             <button onClick={refresh} className="text-sm font-medium text-red-700 underline">Retry</button>
           </div>
         )}
 
         {/* ── Mobile cards ──────────────────────────────────────────────── */}
-        <div className="divide-y divide-slate-100 md:hidden">
+        <div className="divide-y divide-white/50 md:hidden">
           {loading && providers.length === 0 ? (
-            <div className="py-10 text-center text-sm text-slate-400">Loading…</div>
+            <div className="py-10 text-center text-xs sm:text-sm text-gray-600">Loading…</div>
           ) : providers.length === 0 ? (
-            <div className="py-10 text-center text-sm text-slate-400">No providers yet. Add one above.</div>
+            <div className="py-10 text-center text-xs sm:text-sm text-gray-600">No providers yet. Add one above.</div>
           ) : (
             providers.map((p) => (
-              <div key={p.id} className={`px-4 py-4 ${!p.active ? 'opacity-50' : ''}`}>
+              <div key={p.id} className={`px-4 py-4 hover:bg-white/60 transition-colors ${!p.active ? 'opacity-50' : ''}`}>
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <div>
-                    <p className="font-semibold text-slate-800 text-sm">
+                    <p className="font-semibold text-gray-800 text-sm">
                       {p.practice_name}
-                      {!p.active && <span className="ml-1.5 text-xs font-normal text-slate-400">(inactive)</span>}
+                      {!p.active && <span className="ml-1.5 text-xs font-normal text-gray-400">(inactive)</span>}
                     </p>
-                    <p className="text-xs text-slate-500 mt-0.5">Dr. {p.dentist_first} {p.dentist_last} · {p.address_city}, {p.address_state}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">Dr. {p.dentist_first} {p.dentist_last} · {p.address_city}, {p.address_state}</p>
                   </div>
                   <AvailabilityBadge available={p.available} stale={p.stale} />
                 </div>
                 <div className="flex flex-wrap gap-1 mb-3">
                   {p.emergency_services.slice(0, 3).map((s) => (
-                    <span key={s} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                    <span key={s} className="rounded-full bg-teal-50/80 border border-teal-200 px-2 py-0.5 text-xs text-teal-700">
                       {SERVICE_LABEL[s] ?? s}
                     </span>
                   ))}
@@ -379,14 +364,14 @@ export default function ProviderPanel() {
                   )}
                 </div>
                 <div className="flex gap-3">
-                  <button onClick={() => openView(p.id)} className="flex-1 rounded-lg border border-slate-200 py-2 text-xs font-semibold text-slate-600 active:bg-slate-50 transition-colors" style={{ minHeight: '36px' }}>
+                  <button onClick={() => openView(p.id)} className="flex-1 rounded-xl bg-white/70 backdrop-blur-sm border border-white/50 py-2 text-xs font-semibold text-gray-600 hover:bg-white/90 transition-all duration-200" style={{ minHeight: '36px' }}>
                     View
                   </button>
-                  <button onClick={() => openEdit(p.id)} className="flex-1 rounded-lg border border-teal-200 bg-teal-50 py-2 text-xs font-semibold text-teal-700 active:bg-teal-100 transition-colors" style={{ minHeight: '36px' }}>
+                  <button onClick={() => openEdit(p.id)} className="flex-1 rounded-xl bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 py-2 text-xs font-semibold text-teal-700 hover:from-teal-100 hover:to-emerald-100 transition-all duration-200" style={{ minHeight: '36px' }}>
                     Edit
                   </button>
                   {p.active && (
-                    <button onClick={() => setDeleteTarget(p)} className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 active:bg-red-100 transition-colors" style={{ minHeight: '36px' }}>
+                    <button onClick={() => setDeleteTarget(p)} className="rounded-xl bg-gradient-to-r from-red-50 to-red-100 border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:from-red-100 hover:to-red-200 transition-all duration-200" style={{ minHeight: '36px' }}>
                       Off
                     </button>
                   )}
@@ -400,7 +385,7 @@ export default function ProviderPanel() {
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-sm" aria-label="Providers">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <tr className="border-b border-white/50 bg-white/40 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                 <th className="px-4 py-3">Practice</th>
                 <th className="px-4 py-3">Dentist</th>
                 <th className="px-4 py-3">City</th>
@@ -410,25 +395,25 @@ export default function ProviderPanel() {
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-white/40">
               {loading && providers.length === 0 ? (
-                <tr><td colSpan={7} className="px-4 py-10 text-center text-slate-400 text-sm">Loading…</td></tr>
+                <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-600 text-xs sm:text-sm">Loading…</td></tr>
               ) : providers.length === 0 ? (
-                <tr><td colSpan={7} className="px-4 py-10 text-center text-slate-400 text-sm">No providers yet. Add one above.</td></tr>
+                <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-600 text-xs sm:text-sm">No providers yet. Add one above.</td></tr>
               ) : (
                 providers.map((p) => (
-                  <tr key={p.id} className={`hover:bg-slate-50 transition-colors ${!p.active ? 'opacity-50' : ''}`}>
-                    <td className="px-4 py-3 font-medium text-slate-800">
+                  <tr key={p.id} className={`hover:bg-white/60 transition-colors ${!p.active ? 'opacity-50' : ''}`}>
+                    <td className="px-4 py-3 font-medium text-gray-800">
                       {p.practice_name}
-                      {!p.active && <span className="ml-1.5 text-xs text-slate-400">(inactive)</span>}
+                      {!p.active && <span className="ml-1.5 text-xs text-gray-400">(inactive)</span>}
                     </td>
-                    <td className="px-4 py-3 text-slate-600">Dr. {p.dentist_first} {p.dentist_last}</td>
-                    <td className="px-4 py-3 text-slate-600">{p.address_city}, {p.address_state}</td>
-                    <td className="px-4 py-3 text-slate-600">{p.service_radius_miles} mi</td>
+                    <td className="px-4 py-3 text-gray-600">Dr. {p.dentist_first} {p.dentist_last}</td>
+                    <td className="px-4 py-3 text-gray-600">{p.address_city}, {p.address_state}</td>
+                    <td className="px-4 py-3 text-gray-600">{p.service_radius_miles} mi</td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
                         {p.emergency_services.slice(0, 2).map((s) => (
-                          <span key={s} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{SERVICE_LABEL[s] ?? s}</span>
+                          <span key={s} className="rounded-full bg-teal-50/80 border border-teal-200 px-2 py-0.5 text-xs text-teal-700">{SERVICE_LABEL[s] ?? s}</span>
                         ))}
                         {p.emergency_services.length > 2 && (
                           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">+{p.emergency_services.length - 2}</span>
@@ -438,7 +423,7 @@ export default function ProviderPanel() {
                     <td className="px-4 py-3"><AvailabilityBadge available={p.available} stale={p.stale} /></td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2 justify-end">
-                        <button onClick={() => openView(p.id)} className="text-xs font-medium text-slate-500 hover:text-slate-700 transition">View</button>
+                        <button onClick={() => openView(p.id)} className="text-xs font-medium text-gray-500 hover:text-gray-700 transition">View</button>
                         <button onClick={() => openEdit(p.id)} className="text-xs font-medium text-teal-600 hover:text-teal-800 transition">Edit</button>
                         {p.active && (
                           <button onClick={() => setDeleteTarget(p)} className="text-xs font-medium text-red-500 hover:text-red-700 transition">Deactivate</button>
@@ -464,10 +449,10 @@ export default function ProviderPanel() {
             <DetailField label="Service Radius" value={`${viewProvider.service_radius_miles} miles`} />
             <DetailField label="Accepts New Patients" value={viewProvider.accepts_new_patients ? 'Yes' : 'No'} />
             <div>
-              <dt className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1.5">Emergency Services</dt>
+              <dt className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1.5">Emergency Services</dt>
               <div className="flex flex-wrap gap-1.5">
                 {viewProvider.emergency_services.map((s) => (
-                  <span key={s} className="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-xs text-teal-700">
+                  <span key={s} className="rounded-full bg-teal-50/80 border border-teal-200 px-2.5 py-0.5 text-xs text-teal-700">
                     {SERVICE_LABEL[s] ?? s}
                   </span>
                 ))}
@@ -479,7 +464,7 @@ export default function ProviderPanel() {
               value={viewProvider.available ? (viewProvider.stale ? 'Available (stale — not confirmed in 8h+)' : 'Available') : 'Unavailable'}
             />
             <div>
-              <dt className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Toggle URL</dt>
+              <dt className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Toggle URL</dt>
               <a href={viewProvider.availability_toggle_url} target="_blank" rel="noopener noreferrer" className="break-all text-xs font-mono text-teal-600 underline hover:text-teal-800">
                 {viewProvider.availability_toggle_url}
               </a>
@@ -505,10 +490,10 @@ export default function ProviderPanel() {
               onToggleService={toggleEditService}
             />
             <div className="flex gap-3 pt-2">
-              <button type="submit" disabled={isSavingEdit} className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60 transition">
+              <button type="submit" disabled={isSavingEdit} className="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-60">
                 {isSavingEdit ? 'Saving…' : 'Save changes'}
               </button>
-              <button type="button" onClick={() => { setEditProvider(null); setEditForm(null) }} className="rounded-lg border border-slate-200 px-5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+              <button type="button" onClick={() => { setEditProvider(null); setEditForm(null) }} className="rounded-xl bg-white/70 backdrop-blur-sm border border-white/50 px-5 py-2 text-sm font-medium text-gray-700 hover:bg-white/90 transition-all duration-200">
                 Cancel
               </button>
             </div>
@@ -518,17 +503,17 @@ export default function ProviderPanel() {
 
       {/* Delete confirmation modal */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" role="dialog" aria-modal="true" aria-labelledby="delete-title">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-            <h3 id="delete-title" className="text-base font-semibold text-slate-900 mb-2">Deactivate provider?</h3>
-            <p className="text-sm text-slate-600 mb-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px] px-4" role="dialog" aria-modal="true" aria-labelledby="delete-title">
+          <div className="w-full max-w-sm rounded-2xl bg-white/95 backdrop-blur-md border border-white/50 p-6 shadow-2xl">
+            <h3 id="delete-title" className="text-base font-semibold text-gray-900 mb-2">Deactivate provider?</h3>
+            <p className="text-sm text-gray-600 mb-5">
               <strong>{deleteTarget.practice_name}</strong> will be marked inactive and won&apos;t appear in new matches. You can re-activate it by editing.
             </p>
             <div className="flex gap-3 justify-end">
-              <button onClick={() => setDeleteTarget(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+              <button onClick={() => setDeleteTarget(null)} className="rounded-xl bg-white/70 backdrop-blur-sm border border-white/50 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-white/90 transition-all duration-200">
                 Cancel
               </button>
-              <button onClick={handleDelete} disabled={isDeleting} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60 transition">
+              <button onClick={handleDelete} disabled={isDeleting} className="rounded-xl bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-60">
                 {isDeleting ? 'Deactivating…' : 'Deactivate'}
               </button>
             </div>
@@ -610,12 +595,12 @@ function ProviderFormFields({
       </div>
 
       <fieldset>
-        <legend className="block text-sm font-medium text-slate-700 mb-2">
+        <legend className="block text-sm font-medium text-gray-700 mb-2">
           Emergency services <span className="text-red-500">*</span>
         </legend>
         <div className="flex flex-wrap gap-2">
           {EMERGENCY_SERVICE_OPTIONS.map(({ value, label }) => (
-            <label key={value} className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${services.includes(value) ? 'border-teal-500 bg-teal-50 text-teal-700' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}>
+            <label key={value} className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all duration-200 ${services.includes(value) ? 'border-teal-500 bg-teal-50/80 text-teal-700' : 'border-slate-200 bg-white/70 text-slate-600 hover:border-slate-300 backdrop-blur-sm'}`}>
               <input type="checkbox" className="sr-only" checked={services.includes(value)} onChange={() => onToggleService(value)} />
               {label}
             </label>
@@ -624,7 +609,7 @@ function ProviderFormFields({
         {errors.emergency_services && <p className="mt-1 text-sm text-red-600">{errors.emergency_services}</p>}
       </fieldset>
 
-      <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+      <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
         <input type="checkbox" checked={form.accepts_new_patients as boolean} onChange={(e) => onField('accepts_new_patients', e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500" />
         Accepts new patients
       </label>
@@ -637,11 +622,11 @@ function ProviderFormFields({
 function SlideOver({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="absolute inset-0 bg-black/30" onClick={onClose} aria-hidden="true" />
-      <div className="relative w-full max-w-md bg-white shadow-xl flex flex-col">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 shrink-0">
-          <h2 className="text-base font-semibold text-slate-900 truncate">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="rounded-lg p-1 text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+      <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} aria-hidden="true" />
+      <div className="relative w-full max-w-md bg-white/95 backdrop-blur-md shadow-2xl flex flex-col">
+        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4 shrink-0">
+          <h2 className="text-base font-semibold text-gray-900 truncate">{title}</h2>
+          <button onClick={onClose} aria-label="Close" className="rounded-lg p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition">
             <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -656,7 +641,7 @@ function SlideOver({ title, onClose, children }: { title: string; onClose: () =>
 function AvailabilityBadge({ available, stale }: { available: boolean; stale: boolean }) {
   if (!available) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500 shadow-sm">
         <span className="h-1.5 w-1.5 rounded-full bg-slate-400" aria-hidden="true" />
         Unavailable
       </span>
@@ -664,14 +649,14 @@ function AvailabilityBadge({ available, stale }: { available: boolean; stale: bo
   }
   if (stale) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-700" title="Available status not confirmed in 8+ hours">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700 shadow-sm" title="Available status not confirmed in 8+ hours">
         <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
         Available · Stale
       </span>
     )
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-medium text-teal-700">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-700 shadow-sm">
       <span className="h-1.5 w-1.5 rounded-full bg-teal-500" aria-hidden="true" />
       Available
     </span>
@@ -681,14 +666,14 @@ function AvailabilityBadge({ available, stale }: { available: boolean; stale: bo
 function DetailField({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs font-medium text-slate-500 uppercase tracking-wide">{label}</dt>
-      <dd className="mt-0.5 text-sm text-slate-800 break-words">{value}</dd>
+      <dt className="text-xs font-medium text-gray-500 uppercase tracking-wide">{label}</dt>
+      <dd className="mt-0.5 text-sm text-gray-800 break-words">{value}</dd>
     </div>
   )
 }
 
 function inputCls(hasError: boolean) {
-  return `mt-1 block w-full rounded-lg border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500 ${hasError ? 'border-red-400 bg-red-50' : 'border-slate-300 bg-white'}`
+  return `mt-1 block w-full rounded-lg border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 ${hasError ? 'border-red-400 bg-red-50' : 'border-slate-300 bg-white'}`
 }
 
 function FormField({ id, label, required, error, className, children }: {
@@ -701,7 +686,7 @@ function FormField({ id, label, required, error, className, children }: {
 }) {
   return (
     <div className={className}>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-700">
+      <label htmlFor={id} className="block text-sm font-medium text-gray-700">
         {label}{required && <span className="ml-0.5 text-red-500" aria-hidden="true">*</span>}
       </label>
       {children}

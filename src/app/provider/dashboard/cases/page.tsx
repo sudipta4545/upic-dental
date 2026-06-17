@@ -131,25 +131,25 @@ export default function ProviderCasesPage() {
   }
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
       {/* Header */}
-      <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-4 shrink-0 md:px-6">
+      <header className="flex items-center justify-between border-b border-white/50 bg-white/70 backdrop-blur-sm px-4 py-4 shrink-0 md:px-6">
         <div>
-          <h1 className="text-base font-semibold text-slate-900 md:text-lg">My Cases</h1>
-          <p className="text-xs text-slate-500">Cases you have been matched to or notified about</p>
+          <h1 className="text-lg sm:text-xl font-semibold text-gray-900">My Cases</h1>
+          <p className="text-xs sm:text-sm text-gray-600">Cases you have been matched to or notified about</p>
         </div>
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-gray-500">
           {loading ? '' : `${logs.length} total`}
         </p>
       </header>
 
       {/* Case list panel */}
-      <div className="flex-1 overflow-y-auto p-4 md:p-6">
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden animate-fade-in">
+      <div className="flex-1 overflow-y-auto p-3 sm:p-4 lg:p-6">
+        <div className="bg-white/80 backdrop-blur-sm border border-white/50 rounded-2xl shadow-xl overflow-hidden animate-fade-in">
 
           {/* Tabs */}
           <div
-            className="flex overflow-x-auto border-b border-slate-200 bg-slate-50 scrollbar-none"
+            className="flex overflow-x-auto border-b border-white/50 bg-white/60 backdrop-blur-sm scrollbar-none"
             role="tablist"
             aria-label="Outreach status filters"
             style={{ WebkitOverflowScrolling: 'touch' }}
@@ -162,7 +162,7 @@ export default function ProviderCasesPage() {
                 onClick={() => switchTab(idx)}
                 className={`shrink-0 px-4 py-3.5 text-sm font-medium transition-colors border-b-2 active:scale-100 ${
                   activeTab === idx
-                    ? 'border-teal-600 text-teal-700 bg-white'
+                    ? 'border-teal-600 text-teal-700 bg-white/80'
                     : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
                 }`}
                 style={{ minHeight: '48px' }}
@@ -186,26 +186,26 @@ export default function ProviderCasesPage() {
           )}
 
           {/* ── Mobile cards ───────────────────────────────────────────────── */}
-          <div className="divide-y divide-slate-100 md:hidden">
+          <div className="divide-y divide-white/50 md:hidden">
             {loading && filtered.length === 0 ? (
               <div className="py-12 text-center"><LoadingSpinner /></div>
             ) : filtered.length === 0 ? (
               <div className="py-12 text-center text-sm text-slate-400">No cases in this category</div>
             ) : (
               filtered.map((log) => (
-                <div key={log.id} className="border-b border-slate-100 last:border-0">
+                <div key={log.id} className="border-b border-white/50 last:border-0">
                   <button
                     onClick={() => setActiveCaseId(log.case.id)}
-                    className="w-full flex flex-col gap-2 px-4 py-4 text-left active:bg-slate-50 transition-colors"
+                    className="w-full flex flex-col gap-2 px-4 py-4 text-left bg-white/60 backdrop-blur-sm hover:bg-white/80 transition-colors"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono text-xs font-bold text-slate-700">{log.case.case_number}</span>
-                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${URGENCY_BADGE[log.case.urgency] ?? 'bg-slate-100 text-slate-500'}`}>
+                        <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${URGENCY_BADGE[log.case.urgency] ?? 'bg-slate-100 text-slate-500'}`}>
                           {URGENCY_LABEL[log.case.urgency] ?? log.case.urgency}
                         </span>
                       </div>
-                      <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium shrink-0 ${OUTREACH_BADGE[log.status] ?? 'bg-slate-100 text-slate-500'}`}>
+                      <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm shrink-0 ${OUTREACH_BADGE[log.status] ?? 'bg-slate-100 text-slate-500'}`}>
                         {log.status.charAt(0).toUpperCase() + log.status.slice(1)}
                       </span>
                     </div>
@@ -223,16 +223,16 @@ export default function ProviderCasesPage() {
                       <button
                         onClick={() => handleRespond(log, 'accept')}
                         disabled={respondingId === log.id}
-                        className="flex-1 rounded-lg bg-teal-600 py-2 text-xs font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50"
+                        className="flex-1 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-50"
                       >
-                        {respondingId === log.id ? '…' : '✓ Accept'}
+                        {respondingId === log.id ? '…' : 'Accept'}
                       </button>
                       <button
                         onClick={() => handleRespond(log, 'decline')}
                         disabled={respondingId === log.id}
-                        className="flex-1 rounded-lg border border-slate-200 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition disabled:opacity-50"
+                        className="flex-1 rounded-xl bg-white/70 backdrop-blur-sm border border-slate-200 py-2 text-xs font-semibold text-slate-600 hover:bg-white/90 transition-all duration-200 disabled:opacity-50"
                       >
-                        {respondingId === log.id ? '…' : '✕ Decline'}
+                        {respondingId === log.id ? '…' : 'Decline'}
                       </button>
                     </div>
                   )}
@@ -245,7 +245,7 @@ export default function ProviderCasesPage() {
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm" aria-label="My cases">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <tr className="border-b border-white/50 bg-white/60 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <th className="px-4 py-3">Case #</th>
                   <th className="px-4 py-3">Issue</th>
                   <th className="px-4 py-3">Urgency</th>
@@ -256,20 +256,20 @@ export default function ProviderCasesPage() {
                   <th className="px-4 py-3 sr-only">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-white/50">
                 {loading && filtered.length === 0 ? (
                   <tr><td colSpan={8} className="px-4 py-12 text-center text-slate-400"><LoadingSpinner /></td></tr>
                 ) : filtered.length === 0 ? (
                   <tr><td colSpan={8} className="px-4 py-12 text-center text-slate-400">No cases in this category</td></tr>
                 ) : (
                   filtered.map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-50 transition-colors">
+                    <tr key={log.id} className="hover:bg-white/60 transition-colors">
                       <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700">{log.case.case_number}</td>
                       <td className="px-4 py-3 text-slate-600">
                         {log.case.issue_categories.map((i) => ISSUE_LABEL[i] ?? i).join(', ')}
                       </td>
                       <td className="px-4 py-3">
-                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${URGENCY_BADGE[log.case.urgency] ?? 'bg-slate-100 text-slate-500'}`}>
+                        <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${URGENCY_BADGE[log.case.urgency] ?? 'bg-slate-100 text-slate-500'}`}>
                           {URGENCY_LABEL[log.case.urgency] ?? log.case.urgency}
                         </span>
                       </td>
@@ -277,7 +277,7 @@ export default function ProviderCasesPage() {
                       <td className="px-4 py-3 text-slate-500 uppercase text-xs">{log.channel}</td>
                       <td className="px-4 py-3 tabular-nums text-slate-500">{fmtDate(log.sent_at)}</td>
                       <td className="px-4 py-3">
-                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${OUTREACH_BADGE[log.status] ?? 'bg-slate-100 text-slate-500'}`}>
+                        <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${OUTREACH_BADGE[log.status] ?? 'bg-slate-100 text-slate-500'}`}>
                           {log.status.charAt(0).toUpperCase() + log.status.slice(1)}
                         </span>
                       </td>
@@ -288,14 +288,14 @@ export default function ProviderCasesPage() {
                               <button
                                 onClick={() => handleRespond(log, 'accept')}
                                 disabled={respondingId === log.id}
-                                className="rounded-md bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50"
+                                className="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-50"
                               >
                                 {respondingId === log.id ? '…' : 'Accept'}
                               </button>
                               <button
                                 onClick={() => handleRespond(log, 'decline')}
                                 disabled={respondingId === log.id}
-                                className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition disabled:opacity-50"
+                                className="rounded-xl bg-white/70 backdrop-blur-sm border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-white/90 transition-all duration-200 disabled:opacity-50"
                               >
                                 Decline
                               </button>

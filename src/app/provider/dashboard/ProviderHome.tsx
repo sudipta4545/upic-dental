@@ -154,23 +154,23 @@ export default function ProviderHome() {
     : null
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="max-w-3xl mx-auto space-y-4 sm:space-y-6">
 
       {/* Availability card */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-slate-500">Your Availability</h2>
+      <div className="bg-white/70 backdrop-blur-sm border border-white/50 rounded-xl p-4 sm:p-6 shadow-sm">
+        <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Your Availability</h2>
 
         {/* Current status pill */}
         <div className="my-4 flex items-center gap-3">
           <div
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold ${available ? 'bg-teal-100 text-teal-800' : 'bg-slate-100 text-slate-600'}`}
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold shadow-sm ${available ? 'bg-gradient-to-r from-teal-100 to-emerald-100 text-teal-800' : 'bg-slate-100 text-slate-600'}`}
             aria-live="polite"
           >
             <span className={`h-2 w-2 rounded-full ${available ? 'bg-teal-500' : 'bg-slate-400'}`} aria-hidden="true" />
             {available ? 'Available' : 'Unavailable'}
           </div>
           {formattedSavedAt && (
-            <span className="text-xs text-slate-400">Updated {formattedSavedAt}</span>
+            <span className="text-xs text-gray-600">Updated {formattedSavedAt}</span>
           )}
         </div>
 
@@ -209,10 +209,10 @@ export default function ProviderHome() {
             disabled={isSaving || available}
             onClick={() => handleToggle(true)}
             aria-pressed={available}
-            className={`rounded-xl px-4 py-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${
+            className={`rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${
               available
-                ? 'bg-teal-600 text-white ring-2 ring-teal-600 ring-offset-2'
-                : 'bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200'
+                ? 'bg-gradient-to-r from-teal-500 to-emerald-600 text-white ring-2 ring-teal-500 ring-offset-2'
+                : 'bg-teal-50/80 text-teal-700 hover:bg-teal-100 border border-teal-200'
             } disabled:cursor-not-allowed`}
           >
             {isSaving && !available ? 'Saving…' : '✓ Available'}
@@ -222,10 +222,10 @@ export default function ProviderHome() {
             disabled={isSaving || !available}
             onClick={() => handleToggle(false)}
             aria-pressed={!available}
-            className={`rounded-xl px-4 py-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600 ${
+            className={`rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600 ${
               !available
-                ? 'bg-slate-700 text-white ring-2 ring-slate-700 ring-offset-2'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
+                ? 'bg-gradient-to-r from-slate-600 to-slate-700 text-white ring-2 ring-slate-600 ring-offset-2'
+                : 'bg-white/70 backdrop-blur-sm border border-slate-200 text-slate-600'
             } disabled:cursor-not-allowed`}
           >
             {isSaving && available ? 'Saving…' : '✗ Unavailable'}
@@ -234,8 +234,8 @@ export default function ProviderHome() {
       </div>
 
       {/* Outreach / case activity */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-500">
+      <div className="bg-white/70 backdrop-blur-sm border border-white/50 rounded-xl p-4 sm:p-6 shadow-sm">
+        <h2 className="mb-4 text-xs font-semibold uppercase tracking-wide text-gray-500">
           Recent Case Activity
         </h2>
 
@@ -244,15 +244,15 @@ export default function ProviderHome() {
         ) : (
           <div className="space-y-3">
             {profile.outreach_logs.map((log) => (
-              <div key={log.id} className="flex items-start justify-between rounded-lg border border-slate-100 bg-slate-50 px-4 py-3 gap-3">
+              <div key={log.id} className="flex items-start justify-between bg-white/60 backdrop-blur-sm border border-white/40 rounded-lg px-4 py-3 gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono text-xs font-semibold text-slate-700">{log.case.case_number}</span>
-                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${URGENCY_BADGE[log.case.urgency] ?? 'bg-slate-100 text-slate-500'}`}>
+                    <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${URGENCY_BADGE[log.case.urgency] ?? 'bg-slate-100 text-slate-500'}`}>
                       {log.case.urgency.replace('_', '-')}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-xs text-slate-600">
+                  <p className="mt-0.5 text-xs sm:text-sm text-gray-600">
                     {log.case.issue_categories.map((i) => ISSUE_LABEL[i] ?? i).join(', ')} · ZIP {log.case.patient_zip}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-400">
@@ -260,7 +260,7 @@ export default function ProviderHome() {
                     {log.responded_at && ` · Responded ${new Date(log.responded_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}
                   </p>
                 </div>
-                <span className={`shrink-0 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${OUTREACH_BADGE[log.status] ?? 'bg-slate-100 text-slate-500'}`}>
+                <span className={`shrink-0 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${OUTREACH_BADGE[log.status] ?? 'bg-slate-100 text-slate-500'}`}>
                   {log.status.charAt(0).toUpperCase() + log.status.slice(1)}
                 </span>
               </div>
@@ -270,8 +270,8 @@ export default function ProviderHome() {
       </div>
 
       {/* Practice info */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-500">Practice Info</h2>
+      <div className="bg-white/70 backdrop-blur-sm border border-white/50 rounded-xl p-4 sm:p-6 shadow-sm">
+        <h2 className="mb-4 text-xs font-semibold uppercase tracking-wide text-gray-500">Practice Info</h2>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
           <InfoField label="Practice" value={profile.practice_name} />
           <InfoField label="Dentist" value={`Dr. ${profile.dentist_first} ${profile.dentist_last}`} />
@@ -285,7 +285,7 @@ export default function ProviderHome() {
           <dt className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1.5">Emergency Services</dt>
           <div className="flex flex-wrap gap-1.5">
             {profile.emergency_services.map((s) => (
-              <span key={s} className="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-xs text-teal-700">
+              <span key={s} className="rounded-full bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 px-2.5 py-0.5 text-xs text-teal-700">
                 {SERVICE_LABEL[s] ?? s}
               </span>
             ))}

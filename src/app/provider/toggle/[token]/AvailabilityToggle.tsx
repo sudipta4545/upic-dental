@@ -67,14 +67,14 @@ export default function AvailabilityToggle({
     : null
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div className="bg-white/80 backdrop-blur-sm border border-white/50 rounded-2xl shadow-xl p-6">
       {/* Current status */}
       <div className="mb-6 text-center">
         <p className="text-sm font-medium text-slate-500 mb-2">Current status</p>
         <div
-          className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-base font-bold ${
+          className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-base font-bold shadow-sm ${
             available
-              ? 'bg-teal-100 text-teal-800'
+              ? 'bg-gradient-to-r from-teal-100 to-emerald-100 text-teal-800'
               : 'bg-slate-100 text-slate-600'
           }`}
           aria-live="polite"
@@ -141,10 +141,10 @@ export default function AvailabilityToggle({
           disabled={isSaving || available}
           onClick={() => toggle(true)}
           aria-pressed={available}
-          className={`rounded-xl px-4 py-3.5 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${
+          className={`rounded-xl px-4 py-3.5 text-sm font-semibold transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${
             available
-              ? 'bg-teal-600 text-white ring-2 ring-teal-600 ring-offset-2'
-              : 'bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200'
+              ? 'bg-gradient-to-r from-teal-500 to-emerald-600 text-white ring-2 ring-teal-500 ring-offset-2'
+              : 'bg-teal-50/80 text-teal-700 hover:bg-teal-100 border border-teal-200 backdrop-blur-sm'
           } disabled:cursor-not-allowed`}
         >
           {isSaving && !available ? (
@@ -161,10 +161,10 @@ export default function AvailabilityToggle({
           disabled={isSaving || !available}
           onClick={() => toggle(false)}
           aria-pressed={!available}
-          className={`rounded-xl px-4 py-3.5 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600 ${
+          className={`rounded-xl px-4 py-3.5 text-sm font-semibold transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600 ${
             !available
-              ? 'bg-slate-700 text-white ring-2 ring-slate-700 ring-offset-2'
-              : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
+              ? 'bg-gradient-to-r from-slate-600 to-slate-700 text-white ring-2 ring-slate-600 ring-offset-2'
+              : 'bg-white/70 backdrop-blur-sm border border-slate-200 text-slate-600 hover:bg-white/90'
           } disabled:cursor-not-allowed`}
         >
           {isSaving && available ? (

@@ -124,10 +124,10 @@ export default function CaseQueue() {
   const totalPages = Math.ceil(total / 25)
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden animate-fade-in">
+    <div className="bg-white/80 backdrop-blur-sm border border-white/50 rounded-xl shadow-xl overflow-hidden animate-fade-in">
       {/* Status tabs — horizontally scrollable */}
       <div
-        className="flex overflow-x-auto border-b border-slate-200 bg-slate-50 scrollbar-none"
+        className="flex overflow-x-auto border-b border-white/50 bg-white/60 backdrop-blur-sm scrollbar-none"
         role="tablist"
         aria-label="Case status filters"
         style={{ WebkitOverflowScrolling: 'touch' }}
@@ -141,7 +141,7 @@ export default function CaseQueue() {
             onClick={() => switchTab(idx)}
             className={`shrink-0 px-4 py-3.5 text-sm font-medium transition-colors border-b-2 active:scale-100 ${
               activeTab === idx
-                ? 'border-teal-600 text-teal-700 bg-white'
+                ? 'border-teal-600 text-teal-700 bg-white/80'
                 : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
             }`}
             style={{ minHeight: '48px' }}
@@ -154,7 +154,7 @@ export default function CaseQueue() {
       {/* Tab panel */}
       <div id={`tabpanel-${activeTab}`} role="tabpanel" aria-label={TABS[activeTab]?.label}>
         {error && (
-          <div className="flex items-center justify-between px-4 py-3 bg-red-50 border-b border-red-200">
+          <div className="flex items-center justify-between px-4 py-3 bg-red-50/80 backdrop-blur-sm border-b border-red-200">
             <p className="text-sm text-red-700">{error}</p>
             <button onClick={refresh} className="text-sm font-medium text-red-700 underline">Retry</button>
           </div>
@@ -171,12 +171,12 @@ export default function CaseQueue() {
               <button
                 key={c.id}
                 onClick={() => setActiveCaseId(c.id)}
-                className="w-full flex flex-col gap-2 px-4 py-4 text-left active:bg-slate-50 transition-colors"
+                className="w-full flex flex-col gap-2 px-4 py-4 text-left bg-white/60 active:bg-white/80 rounded-lg transition-colors"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono text-xs font-bold text-slate-700">{c.case_number}</span>
-                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${URGENCY_BADGE[c.urgency]}`}>
+                    <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${URGENCY_BADGE[c.urgency]}`}>
                       {URGENCY_LABEL[c.urgency]}
                     </span>
                   </div>
@@ -198,7 +198,7 @@ export default function CaseQueue() {
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-sm" aria-label="Cases">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <tr className="border-b border-slate-200 bg-white/40 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <th className="px-4 py-3">Case #</th>
                 <th className="px-4 py-3">Patient</th>
                 <th className="px-4 py-3">Issue</th>
@@ -216,12 +216,12 @@ export default function CaseQueue() {
                 <tr><td colSpan={8} className="px-4 py-12 text-center text-slate-400">No cases in this queue</td></tr>
               ) : (
                 cases.map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-50 transition-colors">
+                  <tr key={c.id} className="hover:bg-white/60 transition-colors">
                     <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700">{c.case_number}</td>
                     <td className="px-4 py-3 text-slate-800">{c.patient_first}</td>
                     <td className="px-4 py-3 text-slate-600">{c.issue_categories.map((i) => ISSUE_LABEL[i] ?? i).join(', ')}</td>
                     <td className="px-4 py-3">
-                      <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${URGENCY_BADGE[c.urgency]}`}>
+                      <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${URGENCY_BADGE[c.urgency]}`}>
                         {URGENCY_LABEL[c.urgency]}
                       </span>
                     </td>
@@ -229,7 +229,10 @@ export default function CaseQueue() {
                     <td className="px-4 py-3 tabular-nums text-slate-500">{formatElapsed(c.elapsed_minutes)}</td>
                     <td className="px-4 py-3"><StatusBadge status={c.status} /></td>
                     <td className="px-4 py-3 text-right">
-                      <button onClick={() => setActiveCaseId(c.id)} className="text-xs font-medium text-teal-600 hover:text-teal-800 hover:underline transition">
+                      <button
+                        onClick={() => setActiveCaseId(c.id)}
+                        className="text-xs font-medium text-teal-600 hover:text-teal-800 underline-offset-2 hover:underline transition"
+                      >
                         View →
                       </button>
                     </td>
@@ -247,13 +250,13 @@ export default function CaseQueue() {
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-sm text-slate-600">
+          <div className="flex items-center justify-between border-t border-white/50 px-4 py-3 text-sm text-slate-600">
             <p>Showing {(page - 1) * 25 + 1}–{Math.min(page * 25, total)} of {total}</p>
             <div className="flex gap-2">
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="bg-white/70 backdrop-blur-sm border border-white/50 rounded-lg px-4 py-2 text-xs font-medium hover:bg-white/90 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{ minHeight: '40px' }}
               >
                 Previous
@@ -261,7 +264,7 @@ export default function CaseQueue() {
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="bg-white/70 backdrop-blur-sm border border-white/50 rounded-lg px-4 py-2 text-xs font-medium hover:bg-white/90 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{ minHeight: '40px' }}
               >
                 Next
@@ -301,7 +304,7 @@ function StatusBadge({ status }: { status: CaseStatus }) {
   }
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${styles[status] ?? 'bg-slate-100 text-slate-500'}`}
+      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${styles[status] ?? 'bg-slate-100 text-slate-500'}`}
     >
       {labels[status] ?? status}
     </span>

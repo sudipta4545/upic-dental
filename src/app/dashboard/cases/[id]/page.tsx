@@ -180,7 +180,7 @@ export default async function CaseDetailPage({ params }: Props) {
 
   const badge = (map: Record<string, string>, key: string, label: string) => (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${map[key] ?? 'bg-slate-100 text-slate-500'}`}
+      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${map[key] ?? 'bg-slate-100 text-slate-500'}`}
     >
       {label}
     </span>
@@ -189,7 +189,7 @@ export default async function CaseDetailPage({ params }: Props) {
   return (
     <div className="flex flex-col h-full">
       {/* Page header */}
-      <header className="flex items-center gap-3 border-b border-slate-200 bg-white px-6 py-4 shrink-0">
+      <header className="flex items-center gap-3 border-b border-white/50 bg-white/70 backdrop-blur-sm px-6 py-4 shrink-0">
         <Link
           href="/dashboard"
           className="text-sm text-slate-500 hover:text-slate-700 transition"
@@ -323,7 +323,7 @@ export default async function CaseDetailPage({ params }: Props) {
                 {c.outreachLogs.map((l) => (
                   <div
                     key={l.id}
-                    className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-4 py-3"
+                    className="flex items-center justify-between rounded-lg bg-white/60 backdrop-blur-sm border border-white/40 px-4 py-3"
                   >
                     <div>
                       <p className="text-sm font-medium text-slate-800">
@@ -338,7 +338,7 @@ export default async function CaseDetailPage({ params }: Props) {
                       </p>
                     </div>
                     <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${OUTREACH_BADGE[l.status] ?? 'bg-slate-100 text-slate-500'}`}
+                      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${OUTREACH_BADGE[l.status] ?? 'bg-slate-100 text-slate-500'}`}
                     >
                       {l.status.charAt(0).toUpperCase() + l.status.slice(1)}
                     </span>
@@ -354,8 +354,8 @@ export default async function CaseDetailPage({ params }: Props) {
               <ol className="relative ml-2 border-l border-slate-200 space-y-5">
                 {c.statusHistory.map((h) => (
                   <li key={h.id} className="ml-5">
-                    <span className="absolute -left-2 flex h-4 w-4 items-center justify-center rounded-full bg-teal-100 ring-4 ring-white">
-                      <span className="h-1.5 w-1.5 rounded-full bg-teal-600" aria-hidden="true" />
+                    <span className="absolute -left-2 flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-teal-400 to-emerald-500 ring-4 ring-white shadow-sm">
+                      <span className="h-1.5 w-1.5 rounded-full bg-white" aria-hidden="true" />
                     </span>
                     <p className="text-sm font-medium text-slate-800">
                       {h.fromStatus
@@ -381,8 +381,8 @@ export default async function CaseDetailPage({ params }: Props) {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-500">{title}</h2>
+    <div className="rounded-xl bg-white/70 backdrop-blur-sm border border-white/50 p-4 sm:p-5 shadow-sm">
+      <h2 className="mb-4 text-xs font-semibold uppercase tracking-wide text-gray-500">{title}</h2>
       {children}
     </div>
   )

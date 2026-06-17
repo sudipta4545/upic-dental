@@ -32,11 +32,11 @@ export default async function ProviderTogglePage({ params }: Props) {
   if (!provider || !provider.active) notFound()
 
   return (
-    <main className="min-h-screen bg-slate-50 flex items-center justify-center px-4 py-12">
+    <main className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm">
         {/* Header */}
         <div className="mb-6 text-center">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-teal-600 mb-3">
+          <div className="inline-flex w-14 h-14 items-center justify-center bg-gradient-to-br from-teal-500 to-emerald-600 rounded-2xl shadow-lg mb-3">
             <svg
               aria-hidden="true"
               className="h-6 w-6 text-white"
@@ -52,8 +52,8 @@ export default async function ProviderTogglePage({ params }: Props) {
               />
             </svg>
           </div>
-          <h1 className="text-xl font-bold text-slate-900">{provider.practiceName}</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-2xl font-bold text-gray-900">{provider.practiceName}</h1>
+          <p className="text-sm text-gray-500">
             Dr. {provider.dentistFirst} {provider.dentistLast}
           </p>
         </div>
@@ -66,7 +66,7 @@ export default async function ProviderTogglePage({ params }: Props) {
           lastUpdated={provider.availableUpdatedAt?.toISOString() ?? null}
         />
 
-        <p className="mt-6 text-center text-xs text-slate-400">
+        <p className="mt-6 text-center text-xs text-gray-400">
           This link is unique to your practice. Do not share it publicly.
         </p>
       </div>

@@ -45,8 +45,8 @@ export default function DashboardNav({ userName }: { userName: string }) {
                 aria-current={isActive(href, exact) ? 'page' : undefined}
                 className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                   isActive(href, exact)
-                    ? 'bg-teal-600 text-white'
-                    : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                    ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:bg-slate-800/80 hover:text-white'
                 }`}
               >
                 {icon}
@@ -59,10 +59,10 @@ export default function DashboardNav({ userName }: { userName: string }) {
 
       {/* User info + sign-out */}
       <div className="border-t border-slate-700 px-3 pt-4">
-        <p className="mb-2 truncate text-xs text-slate-500">{userName}</p>
+        <p className="mb-2 truncate text-xs text-slate-400">{userName}</p>
         <button
           onClick={() => signOut({ callbackUrl: '/login' })}
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-400 transition hover:bg-slate-800 hover:text-white"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-400 transition hover:bg-slate-800/80 hover:text-white"
         >
           <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />

@@ -40,11 +40,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-slate-100">
+    <div className="flex h-dvh overflow-hidden bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
       {/* Sidebar — desktop only */}
       <aside className="hidden w-56 shrink-0 flex-col bg-slate-900 md:flex">
         <div className="flex h-14 items-center gap-2 border-b border-slate-700 px-4">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-500">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-teal-400 to-emerald-500">
             <svg aria-hidden="true" className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
             </svg>
@@ -55,7 +55,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       </aside>
 
       {/* Main — leaves room for bottom nav on mobile */}
-      <main className="flex flex-1 flex-col overflow-y-auto pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+      <main className="flex flex-1 flex-col overflow-y-auto bg-transparent pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
         {children}
       </main>
 

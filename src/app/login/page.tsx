@@ -43,48 +43,28 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-slate-100 px-4">
+    <main className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 flex items-center justify-center px-4">
       <div className="w-full max-w-sm">
-        {/* Logo */}
         <div className="mb-8 text-center">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-teal-600 mb-3">
-            <svg
-              aria-hidden="true"
-              className="h-6 w-6 text-white"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
+          <div className="inline-flex w-14 h-14 items-center justify-center bg-gradient-to-br from-teal-500 to-emerald-600 rounded-2xl shadow-lg mb-3">
+            <svg aria-hidden="true" className="h-7 w-7 text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">UPIC Ops Dashboard</h1>
-          <p className="mt-1 text-sm text-slate-500">Sign in to your account</p>
+          <h1 className="text-3xl font-bold text-gray-900">UPIC Ops Dashboard</h1>
+          <p className="mt-1 text-sm text-gray-500">Sign in to your account</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-8 shadow-sm">
+        <div className="bg-white/80 backdrop-blur-sm border border-white/50 rounded-2xl shadow-xl px-6 py-8">
           {error && (
-            <div
-              role="alert"
-              className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-            >
+            <div role="alert" className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               {error}
             </div>
           )}
 
           <form onSubmit={handleSubmit} noValidate aria-label="Ops sign-in">
             <div className="mb-4">
-              <label
-                htmlFor={`${uid}-email`}
-                className="block text-sm font-medium text-slate-700"
-              >
-                Email address
-              </label>
+              <label htmlFor={`${uid}-email`} className="block text-sm font-medium text-slate-700">Email address</label>
               <input
                 id={`${uid}-email`}
                 type="email"
@@ -99,12 +79,7 @@ export default function LoginPage() {
             </div>
 
             <div className="mb-6">
-              <label
-                htmlFor={`${uid}-password`}
-                className="block text-sm font-medium text-slate-700"
-              >
-                Password
-              </label>
+              <label htmlFor={`${uid}-password`} className="block text-sm font-medium text-slate-700">Password</label>
               <input
                 id={`${uid}-password`}
                 type="password"
@@ -121,7 +96,7 @@ export default function LoginPage() {
               type="submit"
               disabled={isSubmitting || !email || !password}
               aria-busy={isSubmitting}
-              className="w-full rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? 'Signing in…' : 'Sign in'}
             </button>
