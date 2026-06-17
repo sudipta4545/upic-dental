@@ -12,15 +12,20 @@ export default async function ProvidersPage() {
   if (!session?.user) redirect('/login')
 
   return (
-    <div className="flex flex-col h-full">
-      <header className="flex items-center justify-between border-b border-white/50 bg-white/70 backdrop-blur-sm px-6 py-4 shrink-0">
-        <div>
-          <h1 className="text-lg sm:text-xl font-semibold text-gray-900">Provider Directory</h1>
-          <p className="text-xs sm:text-sm text-gray-500">Manage providers and monitor availability</p>
-        </div>
-      </header>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
 
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+      {/* Hero header */}
+      <div className="relative overflow-hidden bg-gradient-to-r from-slate-700 via-slate-600 to-slate-700 px-6 pt-8 pb-20 sm:px-8">
+        <div className="absolute -top-8 -right-8 h-48 w-48 rounded-full bg-white/5 blur-2xl" aria-hidden="true" />
+        <div className="absolute bottom-0 left-1/4 h-28 w-28 rounded-full bg-teal-500/10 blur-xl" aria-hidden="true" />
+        <div className="relative">
+          <p className="text-slate-400 text-xs font-semibold uppercase tracking-widest mb-1">Ops Dashboard</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white">Provider Directory</h1>
+          <p className="mt-1 text-slate-300 text-sm">Manage providers and monitor availability</p>
+        </div>
+      </div>
+
+      <div className="relative px-4 sm:px-6 -mt-12 pb-12">
         <ProviderPanel />
       </div>
     </div>
