@@ -319,11 +319,7 @@ export default function ProviderPanel() {
 
             {createdToggleUrl && (
               <div className="mb-4 rounded-xl bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 px-4 py-3">
-                <p className="text-sm font-medium text-teal-800">Provider created!</p>
-                <p className="mt-1 text-xs text-teal-700">Share this toggle URL with the provider:</p>
-                <a href={createdToggleUrl} target="_blank" rel="noopener noreferrer" className="mt-1 block break-all text-xs font-mono text-teal-600 underline hover:text-teal-800">
-                  {createdToggleUrl}
-                </a>
+                <p className="text-sm font-medium text-teal-800">Provider created successfully!</p>
               </div>
             )}
 
@@ -491,12 +487,6 @@ export default function ProviderPanel() {
               label="Availability Status"
               value={viewProvider.available ? (viewProvider.stale ? 'Available (stale — not confirmed in 8h+)' : 'Available') : 'Unavailable'}
             />
-            <div>
-              <dt className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Toggle URL</dt>
-              <a href={viewProvider.availability_toggle_url} target="_blank" rel="noopener noreferrer" className="break-all text-xs font-mono text-teal-600 underline hover:text-teal-800">
-                {viewProvider.availability_toggle_url}
-              </a>
-            </div>
             <DetailField
               label="Added"
               value={new Date(viewProvider.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
