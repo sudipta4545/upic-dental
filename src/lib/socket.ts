@@ -5,10 +5,11 @@ import type { SocketEvents } from '@/types'
 
 let io: Server | null = null
 
-export function getSocketServer(httpServer?: HTTPServer): Server {
+export function getSocketServer(httpServer?: HTTPServer): Server | null {
   if (!io) {
     if (!httpServer) {
-      throw new Error('Socket.io: httpServer required for first initialization')
+      // Called from worker process — no HTTP server available, emit is a no-op
+      return null
     }
 
     io = new Server(httpServer, {
@@ -30,7 +31,7 @@ export function getSocketServer(httpServer?: HTTPServer): Server {
     })
   }
 
-  return io
+  return io!
 }
 
 // Emit from the Next.js API routes (same process as the HTTP server)
