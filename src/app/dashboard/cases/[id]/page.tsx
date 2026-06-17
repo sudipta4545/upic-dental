@@ -178,6 +178,31 @@ export default async function CaseDetailPage({ params }: Props) {
     failed: 'bg-red-100 text-red-700',
   }
 
+  // Opaque badges for use on the dark gradient hero header
+  const STATUS_HEADER: Record<string, string> = {
+    new_unassigned: 'bg-blue-500 text-white border border-blue-400',
+    matched_outreach_pending: 'bg-violet-500 text-white border border-violet-400',
+    outreach_expired: 'bg-orange-500 text-white border border-orange-400',
+    no_match: 'bg-red-500 text-white border border-red-400',
+    no_acceptance: 'bg-red-500 text-white border border-red-400',
+    accepted: 'bg-teal-500 text-white border border-teal-400',
+    provider_accepted: 'bg-teal-500 text-white border border-teal-400',
+    handed_off: 'bg-green-500 text-white border border-green-400',
+    closed: 'bg-white/90 text-gray-700 border border-white/60',
+    duplicate: 'bg-white/90 text-gray-700 border border-white/60',
+  }
+  const URGENCY_HEADER: Record<string, string> = {
+    urgent: 'bg-red-500 text-white border border-red-400',
+    same_day: 'bg-amber-400 text-amber-900 border border-amber-300',
+    next_day: 'bg-white/90 text-gray-700 border border-white/60',
+  }
+  const RISK_HEADER: Record<string, string> = {
+    critical: 'bg-red-600 text-white border border-red-500',
+    high: 'bg-orange-500 text-white border border-orange-400',
+    medium: 'bg-amber-400 text-amber-900 border border-amber-300',
+    low: 'bg-white/90 text-gray-700 border border-white/60',
+  }
+
   const badge = (map: Record<string, string>, key: string, label: string) => (
     <span
       className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${map[key] ?? 'bg-slate-100 text-slate-500'}`}
@@ -187,27 +212,34 @@ export default async function CaseDetailPage({ params }: Props) {
   )
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Page header */}
-      <header className="flex items-center gap-3 border-b border-white/50 bg-white/70 backdrop-blur-sm px-6 py-4 shrink-0">
-        <Link
-          href="/dashboard"
-          className="text-sm text-slate-500 hover:text-slate-700 transition"
-        >
-          ← Cases
-        </Link>
-        <span className="text-slate-300">/</span>
-        <h1 className="font-mono text-sm font-bold text-slate-800">{c.caseNumber}</h1>
-
-        <div className="ml-auto flex items-center gap-2">
-          {badge(STATUS_BADGE, c.status, STATUS_LABEL[c.status] ?? c.status)}
-          {badge(URGENCY_BADGE, c.urgency, URGENCY_LABEL[c.urgency] ?? c.urgency)}
-          {badge(RISK_BADGE, c.riskLevel, `${c.riskLevel.charAt(0).toUpperCase()}${c.riskLevel.slice(1)} risk`)}
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
+      {/* Gradient hero header */}
+      <div className="relative overflow-hidden bg-gradient-to-r from-slate-700 via-slate-600 to-slate-700 px-6 pt-8 pb-20 sm:px-8">
+        <div className="absolute -top-8 -right-8 h-48 w-48 rounded-full bg-white/5 blur-2xl" aria-hidden="true" />
+        <div className="absolute bottom-0 left-1/4 h-28 w-28 rounded-full bg-teal-500/10 blur-xl" aria-hidden="true" />
+        <div className="relative">
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center gap-1 text-slate-400 hover:text-slate-200 text-xs font-medium transition mb-3"
+          >
+            ← Cases
+          </Link>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-slate-400 text-xs font-semibold uppercase tracking-widest mb-1">Ops Dashboard</p>
+              <h1 className="font-mono text-2xl sm:text-3xl font-bold text-white">{c.caseNumber}</h1>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {badge(STATUS_HEADER, c.status, STATUS_LABEL[c.status] ?? c.status)}
+              {badge(URGENCY_HEADER, c.urgency, URGENCY_LABEL[c.urgency] ?? c.urgency)}
+              {badge(RISK_HEADER, c.riskLevel, `${c.riskLevel.charAt(0).toUpperCase()}${c.riskLevel.slice(1)} risk`)}
+            </div>
+          </div>
         </div>
-      </header>
+      </div>
 
-      <div className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-4xl mx-auto space-y-6">
+      <div className="relative px-4 sm:px-6 -mt-12 pb-12">
+        <div className="space-y-4">
 
           {/* Patient info */}
           <Section title="Patient">
@@ -323,7 +355,7 @@ export default async function CaseDetailPage({ params }: Props) {
                 {c.outreachLogs.map((l) => (
                   <div
                     key={l.id}
-                    className="flex items-center justify-between rounded-lg bg-white/60 backdrop-blur-sm border border-white/40 px-4 py-3"
+                    className="flex items-center justify-between rounded-xl bg-gray-50 border border-gray-100 px-4 py-3"
                   >
                     <div>
                       <p className="text-sm font-medium text-slate-800">
@@ -381,8 +413,8 @@ export default async function CaseDetailPage({ params }: Props) {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl bg-white/70 backdrop-blur-sm border border-white/50 p-4 sm:p-5 shadow-sm">
-      <h2 className="mb-4 text-xs font-semibold uppercase tracking-wide text-gray-500">{title}</h2>
+    <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 p-4 sm:p-5 shadow-xl">
+      <h2 className="mb-4 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</h2>
       {children}
     </div>
   )
