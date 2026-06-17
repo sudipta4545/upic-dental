@@ -355,12 +355,12 @@ export default function ProviderPanel() {
                 </div>
                 <div className="flex flex-wrap gap-1 mb-3">
                   {p.emergency_services.slice(0, 3).map((s) => (
-                    <span key={s} className="rounded-full bg-teal-50/80 border border-teal-200 px-2 py-0.5 text-xs text-teal-700">
+                    <span key={s} className="rounded-full bg-teal-500 text-white border border-teal-400 px-2 py-0.5 text-xs font-medium">
                       {SERVICE_LABEL[s] ?? s}
                     </span>
                   ))}
                   {p.emergency_services.length > 3 && (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">+{p.emergency_services.length - 3}</span>
+                    <span className="rounded-full bg-slate-200 text-slate-700 border border-slate-300 px-2 py-0.5 text-xs font-medium">+{p.emergency_services.length - 3}</span>
                   )}
                 </div>
                 <div className="flex gap-3">
@@ -413,10 +413,10 @@ export default function ProviderPanel() {
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
                         {p.emergency_services.slice(0, 2).map((s) => (
-                          <span key={s} className="rounded-full bg-teal-50/80 border border-teal-200 px-2 py-0.5 text-xs text-teal-700">{SERVICE_LABEL[s] ?? s}</span>
+                          <span key={s} className="rounded-full bg-teal-500 text-white border border-teal-400 px-2 py-0.5 text-xs font-medium">{SERVICE_LABEL[s] ?? s}</span>
                         ))}
                         {p.emergency_services.length > 2 && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">+{p.emergency_services.length - 2}</span>
+                          <span className="rounded-full bg-slate-200 text-slate-700 border border-slate-300 px-2 py-0.5 text-xs font-medium">+{p.emergency_services.length - 2}</span>
                         )}
                       </div>
                     </td>
@@ -452,7 +452,7 @@ export default function ProviderPanel() {
               <dt className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1.5">Emergency Services</dt>
               <div className="flex flex-wrap gap-1.5">
                 {viewProvider.emergency_services.map((s) => (
-                  <span key={s} className="rounded-full bg-teal-50/80 border border-teal-200 px-2.5 py-0.5 text-xs text-teal-700">
+                  <span key={s} className="rounded-full bg-teal-500 text-white border border-teal-400 px-2.5 py-0.5 text-xs font-medium">
                     {SERVICE_LABEL[s] ?? s}
                   </span>
                 ))}
@@ -600,7 +600,7 @@ function ProviderFormFields({
         </legend>
         <div className="flex flex-wrap gap-2">
           {EMERGENCY_SERVICE_OPTIONS.map(({ value, label }) => (
-            <label key={value} className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all duration-200 ${services.includes(value) ? 'border-teal-500 bg-teal-50/80 text-teal-700' : 'border-slate-200 bg-white/70 text-slate-600 hover:border-slate-300 backdrop-blur-sm'}`}>
+            <label key={value} className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all duration-200 ${services.includes(value) ? 'border-teal-500 bg-teal-500 text-white' : 'border-slate-200 bg-white/70 text-slate-600 hover:border-slate-300 backdrop-blur-sm'}`}>
               <input type="checkbox" className="sr-only" checked={services.includes(value)} onChange={() => onToggleService(value)} />
               {label}
             </label>
@@ -623,10 +623,10 @@ function SlideOver({ title, onClose, children }: { title: string; onClose: () =>
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} aria-hidden="true" />
-      <div className="relative w-full max-w-md bg-white/95 backdrop-blur-md shadow-2xl flex flex-col">
-        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4 shrink-0">
-          <h2 className="text-base font-semibold text-gray-900 truncate">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="rounded-lg p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition">
+      <div className="relative w-full max-w-md bg-white shadow-2xl flex flex-col">
+        <div className="flex items-center justify-between bg-gradient-to-r from-slate-700 via-slate-600 to-slate-700 px-5 py-4 shrink-0">
+          <h2 className="text-base font-semibold text-white truncate">{title}</h2>
+          <button onClick={onClose} aria-label="Close" className="rounded-lg p-1 text-slate-300 hover:text-white hover:bg-white/10 transition">
             <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -641,23 +641,23 @@ function SlideOver({ title, onClose, children }: { title: string; onClose: () =>
 function AvailabilityBadge({ available, stale }: { available: boolean; stale: boolean }) {
   if (!available) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500 shadow-sm">
-        <span className="h-1.5 w-1.5 rounded-full bg-slate-400" aria-hidden="true" />
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-300 text-slate-700 border border-slate-400 px-3 py-1 text-xs font-semibold shadow-sm">
+        <span className="h-1.5 w-1.5 rounded-full bg-slate-500" aria-hidden="true" />
         Unavailable
       </span>
     )
   }
   if (stale) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700 shadow-sm" title="Available status not confirmed in 8+ hours">
-        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 text-amber-900 border border-amber-300 px-3 py-1 text-xs font-semibold shadow-sm" title="Available status not confirmed in 8+ hours">
+        <span className="h-1.5 w-1.5 rounded-full bg-amber-700" aria-hidden="true" />
         Available · Stale
       </span>
     )
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-700 shadow-sm">
-      <span className="h-1.5 w-1.5 rounded-full bg-teal-500" aria-hidden="true" />
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-500 text-white border border-teal-400 px-3 py-1 text-xs font-semibold shadow-sm">
+      <span className="h-1.5 w-1.5 rounded-full bg-white/70" aria-hidden="true" />
       Available
     </span>
   )
