@@ -36,7 +36,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const session = await auth()
 
   if (!session?.user || session.user.role !== 'ops') {
-    redirect('/login')
+    redirect('/admin/login')
   }
 
   return (
@@ -63,7 +63,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       </main>
 
       {/* Bottom nav — mobile only */}
-      <BottomNav items={OPS_NAV_ITEMS} signOutCallbackUrl="/login" />
+      <BottomNav items={OPS_NAV_ITEMS} signOutCallbackUrl="/admin/login" />
     </div>
   )
 }

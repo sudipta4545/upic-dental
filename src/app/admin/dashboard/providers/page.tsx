@@ -9,7 +9,7 @@ export const revalidate = 30
 
 export default async function ProvidersPage() {
   const session = await auth()
-  if (!session?.user) redirect('/login')
+  if (!session?.user) redirect('/admin/login')
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">

@@ -91,7 +91,7 @@ export default function DashboardNav({ userName }: { userName: string }) {
           </div>
         </div>
         <button
-          onClick={() => signOut({ callbackUrl: '/login' })}
+          onClick={() => signOut({ callbackUrl: '/admin/login' })}
           className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-700/60 px-3 py-2 text-xs font-medium text-slate-400 transition-all duration-200 hover:bg-slate-700 hover:text-slate-100"
         >
           <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">

@@ -11,7 +11,7 @@ export default auth(async (req: NextRequest & { auth?: unknown }) => {
   if (pathname.startsWith('/admin/dashboard')) {
     const session = (req as NextRequest & { auth: unknown | null }).auth
     if (!session) {
-      const loginUrl = new URL('/login', req.url)
+      const loginUrl = new URL('/admin/login', req.url)
       loginUrl.searchParams.set('callbackUrl', req.nextUrl.href)
       return NextResponse.redirect(loginUrl)
     }

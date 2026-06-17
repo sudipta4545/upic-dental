@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CaseDetailPage({ params }: Props) {
   const session = await auth()
-  if (!session?.user) redirect('/login')
+  if (!session?.user) redirect('/admin/login')
 
   const { id } = await params
 
