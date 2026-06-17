@@ -37,6 +37,10 @@ interface EditForm {
   dentist_last: string
   phone: string
   email: string
+  address_street: string
+  address_city: string
+  address_state: string
+  address_zip: string
   service_radius_miles: string
   emergency_services: string[]
   accepts_new_patients: boolean
@@ -44,13 +48,7 @@ interface EditForm {
   [key: string]: unknown
 }
 
-interface CreateForm extends EditForm {
-  address_street: string
-  address_city: string
-  address_state: string
-  address_zip: string
-  [key: string]: unknown
-}
+type CreateForm = EditForm
 
 const EMPTY_CREATE: CreateForm = {
   practice_name: '',
@@ -156,6 +154,10 @@ export default function ProviderPanel() {
       dentist_last: detail.dentist_last,
       phone: detail.phone,
       email: detail.email,
+      address_street: detail.address_street,
+      address_city: detail.address_city,
+      address_state: detail.address_state,
+      address_zip: detail.address_zip,
       service_radius_miles: String(detail.service_radius_miles),
       emergency_services: detail.emergency_services,
       accepts_new_patients: detail.accepts_new_patients,
@@ -500,7 +502,7 @@ export default function ProviderPanel() {
               uid={`${uid}-edit`}
               form={editForm}
               errors={editErrors}
-              showAddress={false}
+              showAddress
               onField={(k, v) => setEditField(k as keyof EditForm, v as never)}
               onToggleService={toggleEditService}
             />
