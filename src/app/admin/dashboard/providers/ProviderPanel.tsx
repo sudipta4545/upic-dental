@@ -305,44 +305,12 @@ export default function ProviderPanel() {
             {loading ? 'Loading…' : `${providers.length} provider${providers.length !== 1 ? 's' : ''}`}
           </p>
           <button
-            onClick={() => { setShowCreate((s) => !s); setCreatedToggleUrl(null) }}
+            onClick={() => { setShowCreate(true); setCreatedToggleUrl(null); setCreateErrors({}) }}
             className="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
           >
-            {showCreate ? 'Cancel' : '+ Add provider'}
+            + Add provider
           </button>
         </div>
-
-        {/* Create form */}
-        {showCreate && (
-          <div className="border-b border-gray-100 p-4 sm:p-5">
-            <h2 className="mb-4 text-lg sm:text-xl font-semibold text-gray-900">New Provider</h2>
-
-            {createdToggleUrl && (
-              <div className="mb-4 rounded-xl bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 px-4 py-3">
-                <p className="text-sm font-medium text-teal-800">Provider created successfully!</p>
-              </div>
-            )}
-
-            <form onSubmit={handleCreate} noValidate className="space-y-4">
-              <ProviderFormFields
-                uid={`${uid}-create`}
-                form={createForm}
-                errors={createErrors}
-                showAddress
-                onField={(k, v) => setCreateField(k as keyof CreateForm, v as never)}
-                onToggleService={toggleCreateService}
-              />
-              <div className="flex gap-3 pt-2">
-                <button type="submit" disabled={isCreating} className="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed">
-                  {isCreating ? 'Creating…' : 'Create provider'}
-                </button>
-                <button type="button" onClick={() => { setShowCreate(false); setCreateForm(EMPTY_CREATE); setCreateErrors({}) }} className="rounded-xl bg-white/70 backdrop-blur-sm border border-white/50 px-5 py-2 text-sm font-medium text-gray-700 hover:bg-white/90 transition-all duration-200">
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
 
         {/* Provider list (error + mobile cards + desktop table) */}
         {error && (
@@ -492,6 +460,35 @@ export default function ProviderPanel() {
               value={new Date(viewProvider.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
             />
           </dl>
+        </SlideOver>
+      )}
+
+      {/* Create slide-over */}
+      {showCreate && (
+        <SlideOver title="New Provider" onClose={() => { setShowCreate(false); setCreateForm(EMPTY_CREATE); setCreateErrors({}) }}>
+          {createdToggleUrl && (
+            <div className="mb-4 rounded-xl bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 px-4 py-3">
+              <p className="text-sm font-medium text-teal-800">Provider created successfully!</p>
+            </div>
+          )}
+          <form onSubmit={handleCreate} noValidate className="space-y-4">
+            <ProviderFormFields
+              uid={`${uid}-create`}
+              form={createForm}
+              errors={createErrors}
+              showAddress
+              onField={(k, v) => setCreateField(k as keyof CreateForm, v as never)}
+              onToggleService={toggleCreateService}
+            />
+            <div className="flex gap-3 pt-2">
+              <button type="submit" disabled={isCreating} className="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed">
+                {isCreating ? 'Creating…' : 'Create provider'}
+              </button>
+              <button type="button" onClick={() => { setShowCreate(false); setCreateForm(EMPTY_CREATE); setCreateErrors({}) }} className="rounded-xl bg-white/70 backdrop-blur-sm border border-white/50 px-5 py-2 text-sm font-medium text-gray-700 hover:bg-white/90 transition-all duration-200">
+                Cancel
+              </button>
+            </div>
+          </form>
         </SlideOver>
       )}
 
