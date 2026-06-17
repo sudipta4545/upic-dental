@@ -275,58 +275,60 @@ export default function ProviderPanel() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-5">
-      {/* Action bar */}
-      <div className="flex items-center justify-between">
-        <p className="text-xs sm:text-sm text-gray-600">
-          {loading ? 'Loading…' : `${providers.length} provider${providers.length !== 1 ? 's' : ''}`}
-        </p>
-        <button
-          onClick={() => { setShowCreate((s) => !s); setCreatedToggleUrl(null) }}
-          className="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
-        >
-          {showCreate ? 'Cancel' : '+ Add provider'}
-        </button>
-      </div>
+    <div>
+      {/* Main card */}
+      <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden">
 
-      {/* Create form */}
-      {showCreate && (
-        <div className="rounded-xl bg-white/80 backdrop-blur-sm border border-white/50 p-4 sm:p-5 shadow-sm">
-          <h2 className="mb-4 text-lg sm:text-xl font-semibold text-gray-900">New Provider</h2>
-
-          {createdToggleUrl && (
-            <div className="mb-4 rounded-xl bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 px-4 py-3">
-              <p className="text-sm font-medium text-teal-800">Provider created!</p>
-              <p className="mt-1 text-xs text-teal-700">Share this toggle URL with the provider:</p>
-              <a href={createdToggleUrl} target="_blank" rel="noopener noreferrer" className="mt-1 block break-all text-xs font-mono text-teal-600 underline hover:text-teal-800">
-                {createdToggleUrl}
-              </a>
-            </div>
-          )}
-
-          <form onSubmit={handleCreate} noValidate className="space-y-4">
-            <ProviderFormFields
-              uid={`${uid}-create`}
-              form={createForm}
-              errors={createErrors}
-              showAddress
-              onField={(k, v) => setCreateField(k as keyof CreateForm, v as never)}
-              onToggleService={toggleCreateService}
-            />
-            <div className="flex gap-3 pt-2">
-              <button type="submit" disabled={isCreating} className="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed">
-                {isCreating ? 'Creating…' : 'Create provider'}
-              </button>
-              <button type="button" onClick={() => { setShowCreate(false); setCreateForm(EMPTY_CREATE); setCreateErrors({}) }} className="rounded-xl bg-white/70 backdrop-blur-sm border border-white/50 px-5 py-2 text-sm font-medium text-gray-700 hover:bg-white/90 transition-all duration-200">
-                Cancel
-              </button>
-            </div>
-          </form>
+        {/* Card header: count + add button */}
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-gray-100">
+          <p className="text-xs sm:text-sm text-gray-600">
+            {loading ? 'Loading…' : `${providers.length} provider${providers.length !== 1 ? 's' : ''}`}
+          </p>
+          <button
+            onClick={() => { setShowCreate((s) => !s); setCreatedToggleUrl(null) }}
+            className="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+          >
+            {showCreate ? 'Cancel' : '+ Add provider'}
+          </button>
         </div>
-      )}
 
-      {/* Provider list */}
-      <div className="rounded-xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden animate-fade-in">
+        {/* Create form */}
+        {showCreate && (
+          <div className="border-b border-gray-100 p-4 sm:p-5">
+            <h2 className="mb-4 text-lg sm:text-xl font-semibold text-gray-900">New Provider</h2>
+
+            {createdToggleUrl && (
+              <div className="mb-4 rounded-xl bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 px-4 py-3">
+                <p className="text-sm font-medium text-teal-800">Provider created!</p>
+                <p className="mt-1 text-xs text-teal-700">Share this toggle URL with the provider:</p>
+                <a href={createdToggleUrl} target="_blank" rel="noopener noreferrer" className="mt-1 block break-all text-xs font-mono text-teal-600 underline hover:text-teal-800">
+                  {createdToggleUrl}
+                </a>
+              </div>
+            )}
+
+            <form onSubmit={handleCreate} noValidate className="space-y-4">
+              <ProviderFormFields
+                uid={`${uid}-create`}
+                form={createForm}
+                errors={createErrors}
+                showAddress
+                onField={(k, v) => setCreateField(k as keyof CreateForm, v as never)}
+                onToggleService={toggleCreateService}
+              />
+              <div className="flex gap-3 pt-2">
+                <button type="submit" disabled={isCreating} className="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed">
+                  {isCreating ? 'Creating…' : 'Create provider'}
+                </button>
+                <button type="button" onClick={() => { setShowCreate(false); setCreateForm(EMPTY_CREATE); setCreateErrors({}) }} className="rounded-xl bg-white/70 backdrop-blur-sm border border-white/50 px-5 py-2 text-sm font-medium text-gray-700 hover:bg-white/90 transition-all duration-200">
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Provider list (error + mobile cards + desktop table) */}
         {error && (
           <div className="flex items-center justify-between px-4 py-3 bg-red-50/80 backdrop-blur-sm border-b border-red-200">
             <p className="text-sm text-red-700">{error}</p>
