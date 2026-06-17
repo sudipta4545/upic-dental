@@ -67,4 +67,15 @@ export const followupQueue = new Queue<FollowupJobPayload>('followup', {
   },
 })
 
+export const expiryQueue = new Queue('expiry', {
+  connection,
+  defaultJobOptions: {
+    attempts: 3,
+    backoff: { type: 'fixed', delay: 30_000 },
+    removeOnComplete: { count: 100 },
+    removeOnFail: { count: 100 },
+  },
+})
+
 export const FOLLOWUP_DELAY_MS = 24 * 60 * 60 * 1000 // 24 hours
+export const EXPIRY_CRON_MS = 5 * 60 * 1000 // every 5 minutes

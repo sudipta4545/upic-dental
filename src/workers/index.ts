@@ -3,6 +3,8 @@ import { runMatcherJob } from './matcher'
 import { runOutreachJob } from './outreach'
 import { runNotifierJob } from './notifier'
 import { runFollowupJob } from './followup'
+import { runExpiryCronJob } from './expiryCron'
+import { expiryQueue, EXPIRY_CRON_MS } from '@/lib/queue'
 
 // BullMQ bundles its own ioredis — pass plain options to avoid type conflicts
 function getConnection() {
@@ -28,8 +30,20 @@ const matcherWorker = new Worker('matching', runMatcherJob, { connection, concur
 const outreachWorker = new Worker('outreach', runOutreachJob, { connection, concurrency: 5 })
 const notifierWorker = new Worker('notification', runNotifierJob, { connection, concurrency: 5 })
 const followupWorker = new Worker('followup', runFollowupJob, { connection, concurrency: 2 })
+const expiryWorker = new Worker('expiry', runExpiryCronJob, { connection, concurrency: 1 })
 
-const workers = [matcherWorker, outreachWorker, notifierWorker, followupWorker]
+const workers = [matcherWorker, outreachWorker, notifierWorker, followupWorker, expiryWorker]
+
+// Register repeatable cron — runs every EXPIRY_CRON_MS (5 min)
+expiryQueue
+  .add('expiry-scan', {}, {
+    jobId: 'expiry-cron-singleton',
+    repeat: { every: EXPIRY_CRON_MS },
+    removeOnComplete: { count: 20 },
+    removeOnFail: { count: 20 },
+  })
+  .then(() => console.warn('[workers] expiry cron scheduled'))
+  .catch((err: Error) => console.error('[workers] failed to schedule expiry cron', err.message))
 
 workers.forEach((worker) => {
   worker.on('completed', (job) => {
