@@ -17,8 +17,6 @@ export async function validateOutreachToken(
   token: string,
   type: 'accept' | 'decline'
 ): Promise<ValidatedOutreachLog | null> {
-  const field = type === 'accept' ? 'acceptToken' : 'declineToken'
-
   const whereClause =
     type === 'accept' ? { acceptToken: token } : { declineToken: token }
 

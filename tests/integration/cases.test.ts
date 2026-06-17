@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it } from 'vitest'
 
 // Full integration tests implemented in Rank 23 (End-to-End Test Suite).
 // These tests require a live PostgreSQL + Redis instance (see docker-compose.yml).
