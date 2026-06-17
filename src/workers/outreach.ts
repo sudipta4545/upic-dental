@@ -140,25 +140,33 @@ async function sendToProvider(
   issues: IssueCategory[],
   appUrl: string
 ): Promise<{ channel: string; externalMsgId: string | null; failed: boolean }> {
-  const acceptToken = generateToken()
-  const declineToken = generateToken()
-  const tokenExpiresAt = new Date(Date.now() + OUTREACH_TOKEN_TTL_MS)
+  // Reuse a pre-created log (from select-provider or cascade) if it exists and hasn't been sent yet.
+  // This ensures the tokens embedded in the SMS/email match the ones stored in the DB.
+  const preCreated = await db.outreachLog.findFirst({
+    where: { caseId, providerId, status: 'sent', externalMsgId: null },
+    select: { id: true, acceptToken: true, declineToken: true, tokenExpiresAt: true },
+  })
+
+  const acceptToken = preCreated?.acceptToken ?? generateToken()
+  const declineToken = preCreated?.declineToken ?? generateToken()
+  const tokenExpiresAt = preCreated?.tokenExpiresAt ?? new Date(Date.now() + OUTREACH_TOKEN_TTL_MS)
 
   const acceptUrl = `${appUrl}/api/outreach/accept/${acceptToken}`
   const declineUrl = `${appUrl}/api/outreach/decline/${declineToken}`
 
-  // Create the outreach log row (channel set optimistically to sms)
-  const log = await db.outreachLog.create({
-    data: {
-      caseId,
-      providerId,
-      channel: 'sms',
-      status: 'sent',
-      acceptToken,
-      declineToken,
-      tokenExpiresAt,
-    },
-  })
+  const log = preCreated
+    ? preCreated
+    : await db.outreachLog.create({
+        data: {
+          caseId,
+          providerId,
+          channel: 'sms',
+          status: 'sent',
+          acceptToken,
+          declineToken,
+          tokenExpiresAt,
+        },
+      })
 
   // ── Try SMS ──────────────────────────────────────────────────────────────
 
@@ -277,9 +285,16 @@ export async function runOutreachJob(job: Job<OutreachJobPayload>): Promise<void
   }
 
   // ── 2. Check for existing outreach (idempotency on retry) ─────────────────
+  // Only skip providers whose log has a non-null externalMsgId (actually delivered).
+  // A pre-created log (externalMsgId = null) means "reserved but not yet sent" — process it.
 
   const existing = await db.outreachLog.findMany({
-    where: { caseId, providerId: { in: providerIds }, status: { not: 'failed' } },
+    where: {
+      caseId,
+      providerId: { in: providerIds },
+      status: { not: 'failed' },
+      externalMsgId: { not: null },
+    },
     select: { providerId: true },
   })
   const alreadySent = new Set(existing.map((l) => l.providerId))

@@ -171,12 +171,17 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 interface Props {
   caseId: string
   onClose: () => void
+  // Set when opened from provider dashboard — shows Accept/Decline action bar
+  providerLogId?: string
+  onRespond?: () => void
 }
 
-export default function CaseSlideOver({ caseId, onClose }: Props) {
+export default function CaseSlideOver({ caseId, onClose, providerLogId, onRespond }: Props) {
   const [data, setData] = useState<CaseDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [responding, setResponding] = useState<'accept' | 'decline' | null>(null)
+  const [respondError, setRespondError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -208,6 +213,32 @@ export default function CaseSlideOver({ caseId, onClose }: Props) {
     document.addEventListener('keydown', handleKey)
     return () => document.removeEventListener('keydown', handleKey)
   }, [onClose])
+
+  async function handleRespond(action: 'accept' | 'decline') {
+    setResponding(action)
+    setRespondError(null)
+    try {
+      const res = await fetch(`/api/provider/cases/${caseId}/respond`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        setRespondError((body as { error?: string }).error ?? 'Failed to respond')
+        return
+      }
+      onRespond?.()
+      onClose()
+    } catch {
+      setRespondError('Network error — please try again')
+    } finally {
+      setResponding(null)
+    }
+  }
+
+  // Show action bar when this log is still pending
+  const canRespond = !!providerLogId && data?.status === 'matched_outreach_pending'
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Case details">
@@ -386,6 +417,49 @@ export default function CaseSlideOver({ caseId, onClose }: Props) {
             </div>
           )}
         </div>
+
+        {/* Provider action bar — only shown when this provider's log is still pending */}
+        {canRespond && (
+          <div className="shrink-0 border-t border-slate-200 bg-white px-5 py-4">
+            {respondError && (
+              <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                {respondError}
+              </p>
+            )}
+            <div className="flex gap-3">
+              <button
+                onClick={() => handleRespond('accept')}
+                disabled={responding !== null}
+                className="flex-1 rounded-xl bg-teal-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600"
+              >
+                {responding === 'accept' ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                    Accepting…
+                  </span>
+                ) : '✓ Accept case'}
+              </button>
+              <button
+                onClick={() => handleRespond('decline')}
+                disabled={responding !== null}
+                className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-400"
+              >
+                {responding === 'decline' ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                    Declining…
+                  </span>
+                ) : '✕ Decline'}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

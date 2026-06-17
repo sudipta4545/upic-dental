@@ -44,6 +44,10 @@ export async function checkRateLimit(
 }
 
 // Convenience wrapper for the intake form rate limit (5 req / hour / IP)
+// In development, allow unlimited submissions from loopback IPs
 export async function checkIntakeRateLimit(ip: string): Promise<RateLimitResult> {
+  if (process.env.NODE_ENV === 'development' && (ip === '127.0.0.1' || ip === '::1')) {
+    return { allowed: true, remaining: 99, resetInSeconds: 0 }
+  }
   return checkRateLimit(`intake:${ip}`, 5, 60 * 60 * 1000)
 }

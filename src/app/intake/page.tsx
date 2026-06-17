@@ -200,14 +200,22 @@ export default function IntakePage() {
         return
       }
 
-      const { case_id, case_number } = await caseRes.json()
+      const { case_id, case_number, providers } = await caseRes.json()
 
       // Step 2 — optional photo upload (best-effort, non-blocking for navigation)
       if (photoFile) {
         const fd = new FormData()
         fd.append('photo', photoFile)
         await fetch(`/api/cases/${case_id}/photo`, { method: 'POST', body: fd }).catch(
-          () => undefined // photo failure doesn't block confirmation
+          () => undefined
+        )
+      }
+
+      // Store providers for the confirm page
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem(
+          'upic_case_result',
+          JSON.stringify({ case_id, case_number, providers: providers ?? [] })
         )
       }
 
