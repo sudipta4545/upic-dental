@@ -6,7 +6,7 @@ import { signOut } from 'next-auth/react'
 
 const NAV_LINKS = [
   {
-    href: '/dashboard',
+    href: '/admin/dashboard',
     exact: true,
     label: 'Case Queue',
     icon: (
@@ -16,7 +16,7 @@ const NAV_LINKS = [
     ),
   },
   {
-    href: '/dashboard/providers',
+    href: '/admin/dashboard/providers',
     exact: false,
     label: 'Providers',
     icon: (

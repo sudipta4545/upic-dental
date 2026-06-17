@@ -219,7 +219,7 @@ export default async function CaseDetailPage({ params }: Props) {
         <div className="absolute bottom-0 left-1/4 h-28 w-28 rounded-full bg-teal-500/10 blur-xl" aria-hidden="true" />
         <div className="relative">
           <Link
-            href="/dashboard"
+            href="/admin/dashboard"
             className="inline-flex items-center gap-1 text-slate-400 hover:text-slate-200 text-xs font-medium transition mb-3"
           >
             ← Cases

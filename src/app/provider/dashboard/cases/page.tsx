@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import CaseSlideOver from '@/app/dashboard/CaseSlideOver'
+import CaseSlideOver from '@/app/admin/dashboard/CaseSlideOver'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
