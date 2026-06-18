@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import CaseSlideOver from '@/app/admin/(dashboard)/CaseSlideOver'
 import type { ProviderOutreachLog as OutreachLog } from '@/types'
+import { useLabels } from '@/lib/labelsContext'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -36,14 +37,6 @@ const CASE_STATUS: Record<string, { pill: string; label: string }> = {
   closed:                { pill: 'bg-emerald-100 text-emerald-700 border border-emerald-200', label: 'Treated' },
 }
 
-const ISSUE_LABEL: Record<string, string> = {
-  tooth_pain:        'Tooth pain',
-  swelling_infection:'Swelling',
-  broken_tooth:      'Broken tooth',
-  bleeding:          'Bleeding',
-  other:             'Other',
-}
-
 function fmtElapsed(iso: string): string {
   const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000)
   if (minutes < 1) return 'Just now'
@@ -62,6 +55,7 @@ function fmtDate(iso: string) {
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export default function ProviderCasesPage() {
+  const { issueLabels } = useLabels()
   const [logs, setLogs] = useState<OutreachLog[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -322,7 +316,7 @@ export default function ProviderCasesPage() {
 
                       {/* Issue */}
                       <p className="mt-1.5 text-sm font-medium text-gray-800">
-                        {log.case.issue_categories.map((i) => ISSUE_LABEL[i] ?? i).join(', ')}
+                        {log.case.issue_categories.map((i) => issueLabels[i] ?? i).join(', ')}
                       </p>
 
                       {/* Meta row */}

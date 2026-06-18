@@ -1,12 +1,6 @@
 import { z } from 'zod'
 
-export const IssueCategoryEnum = z.enum([
-  'tooth_pain',
-  'swelling_infection',
-  'broken_tooth',
-  'bleeding',
-  'other',
-])
+export const IssueCategoryEnum = z.string()
 
 export const UrgencyEnum = z.enum(['urgent', 'same_day', 'next_day'])
 

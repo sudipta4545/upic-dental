@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { getSettings } from '@/lib/settings'
 import type { Metadata } from 'next'
 
 export const dynamic = 'force-dynamic'
@@ -112,6 +113,10 @@ export default async function CaseDetailPage({ params }: Props) {
 
   if (!c) notFound()
 
+  const { issue_labels } = await getSettings().then((s) => ({
+    issue_labels: JSON.parse(s.issue_labels) as Record<string, string>,
+  }))
+
   const fmtDate = (d: Date | null | undefined) =>
     d
       ? d.toLocaleString('en-US', {
@@ -164,13 +169,7 @@ export default async function CaseDetailPage({ params }: Props) {
     closed: 'Closed',
     duplicate: 'Duplicate',
   }
-  const ISSUE_LABEL: Record<string, string> = {
-    tooth_pain: 'Tooth pain',
-    swelling_infection: 'Swelling / Infection',
-    broken_tooth: 'Broken tooth',
-    bleeding: 'Bleeding',
-    other: 'Other',
-  }
+  const ISSUE_LABEL = issue_labels
   const OUTREACH_BADGE: Record<string, string> = {
     sent: 'bg-blue-500 text-white',
     delivered: 'bg-violet-500 text-white',

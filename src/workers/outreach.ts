@@ -1,10 +1,11 @@
 import type { Job } from 'pg-boss'
-import type { OutreachJobPayload, IssueCategory } from '@/types'
+import type { OutreachJobPayload } from '@/types'
 import { db } from '@/lib/db'
-import { generateToken, OUTREACH_TOKEN_TTL_MS } from '@/lib/tokens'
+import { generateToken } from '@/lib/tokens'
 import { sendSMS } from '@/lib/twilio'
 import { sendEmail } from '@/lib/sendgrid'
 import { getSocketServer } from '@/lib/socket'
+import { getSettings } from '@/lib/settings'
 
 // ── Dev-mode credential check ─────────────────────────────────────────────────
 
@@ -20,14 +21,6 @@ function isPlaceholderSendGrid() {
 
 // ── Message builders ──────────────────────────────────────────────────────────
 
-const ISSUE_LABEL: Record<string, string> = {
-  tooth_pain: 'tooth pain',
-  swelling_infection: 'swelling/infection',
-  broken_tooth: 'broken tooth',
-  bleeding: 'bleeding',
-  other: 'dental emergency',
-}
-
 const URGENCY_LABEL: Record<string, string> = {
   urgent: 'URGENT',
   same_day: 'same-day',
@@ -39,15 +32,17 @@ function buildSmsBody(
   urgency: string,
   issues: string[],
   acceptUrl: string,
-  declineUrl: string
+  declineUrl: string,
+  issueLabels: Record<string, string>,
+  expiryMinutes: number
 ): string {
-  const issueText = issues.map((i) => ISSUE_LABEL[i] ?? i).join(', ')
+  const issueText = issues.map((i) => issueLabels[i] ?? i).join(', ')
   const urgencyText = URGENCY_LABEL[urgency] ?? urgency
   return (
     `UPIC Dental [${urgencyText}]: Patient in ${zip} needs ${issueText} care.\n` +
     `Accept: ${acceptUrl}\n` +
     `Decline: ${declineUrl}\n` +
-    `Expires in 60 min.`
+    `Expires in ${expiryMinutes} min.`
   )
 }
 
@@ -56,9 +51,11 @@ function buildEmailHtml(
   urgency: string,
   issues: string[],
   acceptUrl: string,
-  declineUrl: string
+  declineUrl: string,
+  issueLabels: Record<string, string>,
+  expiryMinutes: number
 ): string {
-  const issueText = issues.map((i) => ISSUE_LABEL[i] ?? i).join(', ')
+  const issueText = issues.map((i) => issueLabels[i] ?? i).join(', ')
   const urgencyText = URGENCY_LABEL[urgency] ?? urgency
   const urgencyColor =
     urgency === 'urgent' ? '#dc2626' : urgency === 'same_day' ? '#d97706' : '#4b5563'
@@ -78,7 +75,7 @@ function buildEmailHtml(
         dental care for: <strong>${issueText}</strong>.
       </p>
       <p style="margin:0 0 24px;font-size:14px;color:#64748b">
-        Can your practice see this patient? Please respond within <strong>60 minutes</strong>.
+        Can your practice see this patient? Please respond within <strong>${expiryMinutes} minutes</strong>.
       </p>
       <div style="display:flex;gap:12px;flex-wrap:wrap">
         <a href="${acceptUrl}"
@@ -91,7 +88,7 @@ function buildEmailHtml(
         </a>
       </div>
       <p style="margin:24px 0 0;font-size:12px;color:#94a3b8">
-        This offer expires in 60 minutes. Do not reply to this email — use the buttons above.
+        This offer expires in ${expiryMinutes} minutes. Do not reply to this email — use the buttons above.
         Questions? Contact <a href="mailto:ops@upic.com" style="color:#0f766e">ops@upic.com</a>.
       </p>
     </div>
@@ -105,16 +102,18 @@ function buildEmailText(
   urgency: string,
   issues: string[],
   acceptUrl: string,
-  declineUrl: string
+  declineUrl: string,
+  issueLabels: Record<string, string>,
+  expiryMinutes: number
 ): string {
-  const issueText = issues.map((i) => ISSUE_LABEL[i] ?? i).join(', ')
+  const issueText = issues.map((i) => issueLabels[i] ?? i).join(', ')
   const urgencyText = URGENCY_LABEL[urgency] ?? urgency
   return (
     `UPIC Emergency Dental Network\n\n` +
     `A patient in ZIP ${zip} needs ${urgencyText} dental care for: ${issueText}.\n\n` +
     `Accept Case: ${acceptUrl}\n` +
     `Decline:     ${declineUrl}\n\n` +
-    `This offer expires in 60 minutes.`
+    `This offer expires in ${expiryMinutes} minutes.`
   )
 }
 
@@ -137,9 +136,12 @@ async function sendToProvider(
   caseId: string,
   zip: string,
   urgency: string,
-  issues: IssueCategory[],
-  appUrl: string
+  issues: string[],
+  appUrl: string,
+  issueLabels: Record<string, string>,
+  expiryMs: number
 ): Promise<{ channel: string; externalMsgId: string | null; failed: boolean }> {
+  const expiryMinutes = Math.round(expiryMs / 60000)
   // Reuse a pre-created log (from select-provider or cascade) if it exists and hasn't been sent yet.
   // This ensures the tokens embedded in the SMS/email match the ones stored in the DB.
   const preCreated = await db.outreachLog.findFirst({
@@ -149,7 +151,7 @@ async function sendToProvider(
 
   const acceptToken = preCreated?.acceptToken ?? generateToken()
   const declineToken = preCreated?.declineToken ?? generateToken()
-  const tokenExpiresAt = preCreated?.tokenExpiresAt ?? new Date(Date.now() + OUTREACH_TOKEN_TTL_MS)
+  const tokenExpiresAt = preCreated?.tokenExpiresAt ?? new Date(Date.now() + expiryMs)
 
   const acceptUrl = `${appUrl}/api/outreach/accept/${acceptToken}`
   const declineUrl = `${appUrl}/api/outreach/decline/${declineToken}`
@@ -172,7 +174,7 @@ async function sendToProvider(
 
   if (!isPlaceholderTwilio()) {
     try {
-      const smsBody = buildSmsBody(zip, urgency, issues, acceptUrl, declineUrl)
+      const smsBody = buildSmsBody(zip, urgency, issues, acceptUrl, declineUrl, issueLabels, expiryMinutes)
       const sid = await sendSMS(providerPhone, smsBody)
       await db.outreachLog.update({
         where: { id: log.id },
@@ -192,7 +194,7 @@ async function sendToProvider(
     }
   } else {
     // Dev mode — log message instead of sending
-    const smsBody = buildSmsBody(zip, urgency, issues, acceptUrl, declineUrl)
+    const smsBody = buildSmsBody(zip, urgency, issues, acceptUrl, declineUrl, issueLabels, expiryMinutes)
     console.warn(
       JSON.stringify({
         level: 'info',
@@ -212,8 +214,8 @@ async function sendToProvider(
   if (!isPlaceholderSendGrid()) {
     try {
       const subject = `[UPIC] ${URGENCY_LABEL[urgency] ?? urgency} Dental Case — Action Required`
-      const html = buildEmailHtml(zip, urgency, issues, acceptUrl, declineUrl)
-      const text = buildEmailText(zip, urgency, issues, acceptUrl, declineUrl)
+      const html = buildEmailHtml(zip, urgency, issues, acceptUrl, declineUrl, issueLabels, expiryMinutes)
+      const text = buildEmailText(zip, urgency, issues, acceptUrl, declineUrl, issueLabels, expiryMinutes)
       const msgId = await sendEmail({ to: providerEmail, subject, html, text })
       await db.outreachLog.update({
         where: { id: log.id },
@@ -234,7 +236,7 @@ async function sendToProvider(
   } else {
     // Dev mode email fallback
     const subject = `[UPIC] ${URGENCY_LABEL[urgency] ?? urgency} Dental Case — Action Required`
-    const text = buildEmailText(zip, urgency, issues, acceptUrl, declineUrl)
+    const text = buildEmailText(zip, urgency, issues, acceptUrl, declineUrl, issueLabels, expiryMinutes)
     console.warn(
       JSON.stringify({
         level: 'info',
@@ -278,6 +280,10 @@ export async function runOutreachJob(job: Job<OutreachJobPayload>): Promise<void
   })
 
   if (!c) throw new Error(`Case ${caseId} not found`)
+
+  const settings = await getSettings().catch(() => null)
+  const issueLabels = settings ? (JSON.parse(settings.issue_labels) as Record<string, string>) : {}
+  const expiryMs = settings ? settings.outreach_expiry_minutes * 60 * 1000 : 15 * 60 * 1000
 
   if (c.status !== 'matched_outreach_pending') {
     log('outreach.skip', { status: c.status })
@@ -330,8 +336,10 @@ export async function runOutreachJob(job: Job<OutreachJobPayload>): Promise<void
         caseId,
         c.patientZip,
         c.urgency,
-        c.issueCategories as IssueCategory[],
-        appUrl
+        c.issueCategories as string[],
+        appUrl,
+        issueLabels,
+        expiryMs
       )
     )
   )

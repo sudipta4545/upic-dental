@@ -1,14 +1,6 @@
 import { z } from 'zod'
 
-export const EmergencyServiceEnum = z.enum([
-  'tooth_pain',
-  'swelling_infection',
-  'broken_tooth',
-  'bleeding',
-  'extraction',
-  'root_canal',
-  'other_emergency',
-])
+export const EmergencyServiceEnum = z.string()
 
 export const ProviderCreateSchema = z.object({
   practice_name: z.string().min(1).max(200),

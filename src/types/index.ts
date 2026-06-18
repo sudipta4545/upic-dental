@@ -17,23 +17,11 @@ export type Urgency = 'urgent' | 'same_day' | 'next_day'
 
 export type RiskLevel = 'critical' | 'high' | 'medium' | 'low'
 
-export type IssueCategory =
-  | 'tooth_pain'
-  | 'swelling_infection'
-  | 'broken_tooth'
-  | 'bleeding'
-  | 'other'
+export type IssueCategory = string
 
 // ── Provider ──────────────────────────────────────────────────────────────────
 
-export type EmergencyService =
-  | 'tooth_pain'
-  | 'swelling_infection'
-  | 'broken_tooth'
-  | 'bleeding'
-  | 'extraction'
-  | 'root_canal'
-  | 'other_emergency'
+export type EmergencyService = string
 
 // ── Outreach ──────────────────────────────────────────────────────────────────
 
@@ -240,6 +228,7 @@ export interface ProviderOutreachLog {
     patient_zip: string
     status: string
     created_at: string
+    appointment_at: string | null
     last_note: string | null
   }
 }
@@ -297,6 +286,7 @@ export interface CaseAdminDetail {
   created_at: string
   updated_at: string
   handed_off_at: string | null
+  appointment_at: string | null
   closed_at: string | null
   accepted_provider: {
     id: string

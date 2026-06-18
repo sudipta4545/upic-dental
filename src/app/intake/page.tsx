@@ -3,13 +3,14 @@
 import { useState, useEffect, useId, type ChangeEvent, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { z } from 'zod'
-import type { IssueCategory, Urgency, ProviderOption } from '@/types'
+import type { Urgency, ProviderOption } from '@/types'
+import { DEFAULT_ISSUE_LABELS, DEFAULT_SERVICE_LABELS } from '@/lib/labelDefaults'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 interface FormValues {
   zip: string
-  issue_categories: IssueCategory[]
+  issue_categories: string[]
   issue_other_text: string
   urgency: Urgency | ''
   patient_first: string
@@ -24,14 +25,6 @@ type FieldErrors = Partial<Record<keyof FormValues | 'form', string>>
 // ── Validation schema (client-side) ────────────────────────────────────────────
 // Phone accepts any reasonable US format; we normalize to E.164 before sending.
 
-const ISSUE_OPTIONS: { value: IssueCategory; label: string }[] = [
-  { value: 'tooth_pain', label: 'Tooth pain' },
-  { value: 'swelling_infection', label: 'Swelling or infection' },
-  { value: 'broken_tooth', label: 'Broken tooth' },
-  { value: 'bleeding', label: 'Bleeding' },
-  { value: 'other', label: 'Other' },
-]
-
 const URGENCY_OPTIONS: { value: Urgency; label: string; sub: string }[] = [
   { value: 'urgent', label: 'Right now', sub: 'Within 2 hours' },
   { value: 'same_day', label: 'Today', sub: 'Within 8 hours' },
@@ -40,12 +33,6 @@ const URGENCY_OPTIONS: { value: Urgency; label: string; sub: string }[] = [
 
 const CLIENT_PHOTO_MAX_BYTES = 5 * 1024 * 1024 // 5 MB
 const ACCEPTED_PHOTO_TYPES = ['image/jpeg', 'image/png']
-
-const PROVIDER_SERVICE_LABEL: Record<string, string> = {
-  tooth_pain: 'Tooth pain', swelling_infection: 'Swelling',
-  broken_tooth: 'Broken tooth', bleeding: 'Bleeding',
-  extraction: 'Extraction', root_canal: 'Root canal', other_emergency: 'Emergency',
-}
 
 function normalizePhone(raw: string): string {
   const digits = raw.replace(/\D/g, '')
@@ -82,6 +69,21 @@ const clientSchema = z
 export default function IntakePage() {
   const router = useRouter()
   const uid = useId()
+
+  const [issueOptions, setIssueOptions] = useState(
+    Object.entries(DEFAULT_ISSUE_LABELS).map(([value, label]) => ({ value, label }))
+  )
+  const [serviceLabels, setServiceLabels] = useState<Record<string, string>>(DEFAULT_SERVICE_LABELS)
+
+  useEffect(() => {
+    fetch('/api/labels')
+      .then((r) => r.json())
+      .then((d: { service_labels: Record<string,string>; issue_labels: Record<string,string> }) => {
+        setIssueOptions(Object.entries(d.issue_labels).map(([value, label]) => ({ value, label })))
+        setServiceLabels(d.service_labels)
+      })
+      .catch(() => undefined)
+  }, [])
 
   const [values, setValues] = useState<FormValues>({
     zip: '',
@@ -131,7 +133,7 @@ export default function IntakePage() {
     setErrors((prev) => ({ ...prev, [key]: undefined }))
   }
 
-  function toggleIssue(cat: IssueCategory) {
+  function toggleIssue(cat: string) {
     setValues((prev) => {
       const next = prev.issue_categories.includes(cat)
         ? prev.issue_categories.filter((c) => c !== cat)
@@ -376,7 +378,7 @@ export default function IntakePage() {
                           : 'bg-white text-gray-600 border-gray-200 hover:border-teal-300 hover:text-teal-700'
                       }`}
                     >
-                      {PROVIDER_SERVICE_LABEL[s] ?? s}
+                      {serviceLabels[s] ?? s}
                     </button>
                   ))}
                 </div>
@@ -461,7 +463,7 @@ export default function IntakePage() {
                       <div className="flex flex-wrap gap-1 mt-3">
                         {p.emergency_services.slice(0, 4).map((s) => (
                           <span key={s} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
-                            {PROVIDER_SERVICE_LABEL[s] ?? s}
+                            {serviceLabels[s] ?? s}
                           </span>
                         ))}
                         {p.emergency_services.length > 4 && (
@@ -556,7 +558,7 @@ export default function IntakePage() {
             <p className="mb-3 text-xs sm:text-sm text-gray-600">Select all that apply.</p>
 
             <div className="space-y-2">
-              {ISSUE_OPTIONS.map(({ value, label }) => (
+              {issueOptions.map(({ value, label }) => (
                 <label
                   key={value}
                   className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 px-4 py-3 hover:bg-gray-50 has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50/80"

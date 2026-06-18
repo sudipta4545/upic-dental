@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { enqueueOutreach } from '@/lib/queue'
-import { generateToken, OUTREACH_TOKEN_TTL_MS } from '@/lib/tokens'
+import { generateToken } from '@/lib/tokens'
+import { getOutreachExpiryMs } from '@/lib/settings'
 import { getSocketServer } from '@/lib/socket'
 
 const OutreachSchema = z.object({
@@ -35,7 +36,7 @@ export async function POST(
 
   const changedBy = session.user.name ?? 'ops'
   const { provider_ids } = parsed.data
-  const tokenExpiry = new Date(Date.now() + OUTREACH_TOKEN_TTL_MS)
+  const tokenExpiry = new Date(Date.now() + (await getOutreachExpiryMs()))
 
   await Promise.all(
     provider_ids.map((providerId) =>

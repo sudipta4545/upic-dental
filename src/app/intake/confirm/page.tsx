@@ -4,16 +4,7 @@ import { useState, useEffect, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import type { CaseStatusApiResponse } from '@/types'
-
-const SERVICE_LABEL: Record<string, string> = {
-  tooth_pain: 'Tooth pain',
-  swelling_infection: 'Swelling',
-  broken_tooth: 'Broken tooth',
-  bleeding: 'Bleeding',
-  extraction: 'Extraction',
-  root_canal: 'Root canal',
-  other_emergency: 'Emergency',
-}
+import { DEFAULT_SERVICE_LABELS } from '@/lib/labelDefaults'
 
 // ── Inner component ───────────────────────────────────────────────────────────
 
@@ -22,6 +13,7 @@ function ConfirmInner() {
   const caseId = searchParams.get('caseId') ?? ''
   const caseNumber = decodeURIComponent(searchParams.get('caseNumber') ?? '')
 
+  const [serviceLabels, setServiceLabels] = useState<Record<string, string>>(DEFAULT_SERVICE_LABELS)
   const [caseStatus, setCaseStatus] = useState<CaseStatusApiResponse | null>(null)
   const [statusLoading, setStatusLoading] = useState(true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -41,6 +33,13 @@ function ConfirmInner() {
       return null
     }
   }
+
+  useEffect(() => {
+    fetch('/api/labels')
+      .then((r) => r.json())
+      .then((d: { service_labels: Record<string, string> }) => setServiceLabels(d.service_labels))
+      .catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     if (!caseId) return
@@ -266,7 +265,7 @@ function ConfirmInner() {
                             : 'bg-white text-gray-600 border-gray-200 hover:border-teal-300 hover:text-teal-700'
                         }`}
                       >
-                        {SERVICE_LABEL[s] ?? s}
+                        {serviceLabels[s] ?? s}
                       </button>
                     ))}
                   </div>
@@ -331,7 +330,7 @@ function ConfirmInner() {
                         <div className="flex flex-wrap gap-1 mt-3">
                           {p.emergency_services.slice(0, 4).map((s) => (
                             <span key={s} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 shadow-sm">
-                              {SERVICE_LABEL[s] ?? s}
+                              {serviceLabels[s] ?? s}
                             </span>
                           ))}
                           {p.emergency_services.length > 4 && (

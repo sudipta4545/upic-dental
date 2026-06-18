@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { CaseAdminDetail, CaseNoteEntry } from '@/types'
+import { useLabels } from '@/lib/labelsContext'
 
 // ── Badge maps ─────────────────────────────────────────────────────────────────
 
@@ -37,10 +38,6 @@ const STATUS_LABEL: Record<string, string> = {
   provider_accepted: 'Provider Accepted', handed_off: 'Handed Off',
   contacted: 'Contacted', appointment_scheduled: 'Appointment Scheduled',
   closed: 'Closed', duplicate: 'Duplicate',
-}
-const ISSUE_LABEL: Record<string, string> = {
-  tooth_pain: 'Tooth pain', swelling_infection: 'Swelling / Infection',
-  broken_tooth: 'Broken tooth', bleeding: 'Bleeding', other: 'Other',
 }
 // Opaque variants for use on the teal gradient header
 const URGENCY_HEADER: Record<string, string> = {
@@ -126,6 +123,7 @@ const CAN_OUTREACH  = new Set(['no_match', 'outreach_expired', 'matched_outreach
 const CAN_ASSIGN    = new Set(['new_unassigned', 'matched_outreach_pending', 'outreach_expired', 'no_match', 'no_acceptance'])
 
 export default function CaseSlideOver({ caseId, onClose, showOpsActions = false, isProviderView = false, providerLogId, onRespond }: Props) {
+  const { issueLabels } = useLabels()
   const [data, setData]         = useState<CaseAdminDetail | null>(null)
   const [loading, setLoading]   = useState(true)
   const [error, setError]       = useState<string | null>(null)
@@ -432,7 +430,7 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                   <div className="flex flex-wrap gap-1.5 mb-2">
                     {data.issue_categories.map((i) => (
                       <span key={i} className="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-xs font-medium text-teal-700">
-                        {ISSUE_LABEL[i] ?? i}
+                        {issueLabels[i] ?? i}
                       </span>
                     ))}
                   </div>
@@ -476,6 +474,22 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                       <Field label="Phone" value={data.accepted_provider.phone} />
                       <Field label="Email" value={data.accepted_provider.email} />
                     </dl>
+                    {data.appointment_at && (
+                      <div className="mt-3 rounded-xl bg-violet-50 border border-violet-200 px-3 py-2 flex items-center gap-2">
+                        <svg className="h-4 w-4 shrink-0 text-violet-500" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5" />
+                        </svg>
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-violet-500">Appointment</p>
+                          <p className="text-xs font-semibold text-violet-800">
+                            {new Date(data.appointment_at).toLocaleString('en-US', {
+                              weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
+                              hour: 'numeric', minute: '2-digit',
+                            })}
+                          </p>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

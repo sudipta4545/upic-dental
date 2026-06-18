@@ -2,7 +2,7 @@ import type { Job } from 'pg-boss'
 import { db } from '@/lib/db'
 import { notifyNextProvider } from '@/lib/outreachCascade'
 import { getSocketServer } from '@/lib/socket'
-import { OUTREACH_EXPIRY_WINDOW_MS } from '@/lib/queue'
+import { getSettings } from '@/lib/settings'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -25,7 +25,8 @@ function emitOpsAlert(
 
 async function closeStalledCase(
   caseId: string,
-  toStatus: 'outreach_expired' | 'no_acceptance'
+  toStatus: 'outreach_expired' | 'no_acceptance',
+  expiryMinutes: number
 ): Promise<void> {
   // Fetch case number for the socket payload before the transaction
   const caseRow = await db.case.findUnique({
@@ -50,7 +51,7 @@ async function closeStalledCase(
         note:
           toStatus === 'no_acceptance'
             ? 'All matched providers declined'
-            : 'Outreach timed out — no provider accepted within 30 minutes',
+            : `Outreach timed out — no provider accepted within ${expiryMinutes} minutes`,
       },
     }),
   ])
@@ -88,8 +89,9 @@ async function getFinalStatus(
 // ── Main job handler ──────────────────────────────────────────────────────────
 
 export async function runExpiryCronJob(_job: Job): Promise<void> {
-  // Cut-off: any 'sent' log older than the 30-minute SLA window
-  const cutoff = new Date(Date.now() - OUTREACH_EXPIRY_WINDOW_MS)
+  const settings = await getSettings()
+  const expiryMinutes = settings.outreach_expiry_minutes
+  const cutoff = new Date(Date.now() - expiryMinutes * 60 * 1000)
 
   // ── 1. Find all sent logs whose SLA window has passed ─────────────────────
   const expiredLogs = await db.outreachLog.findMany({
@@ -142,7 +144,7 @@ export async function runExpiryCronJob(_job: Job): Promise<void> {
 
       // No more providers in the ranked list — determine final status and close
       const toStatus = await getFinalStatus(caseId)
-      await closeStalledCase(caseId, toStatus)
+      await closeStalledCase(caseId, toStatus, expiryMinutes)
     })
   )
 }

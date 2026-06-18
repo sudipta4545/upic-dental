@@ -9,7 +9,8 @@ import { CaseCreateSchema } from '@/schemas/case'
 import { getSocketServer } from '@/lib/socket'
 import { rankProviders } from '@/engines/matching'
 import type { ProviderCandidate } from '@/engines/matching'
-import { generateToken, OUTREACH_TOKEN_TTL_MS } from '@/lib/tokens'
+import { generateToken } from '@/lib/tokens'
+import { getOutreachExpiryMs } from '@/lib/settings'
 import type { IssueCategory, Urgency, EmergencyService } from '@/types'
 
 // Dev-mode ZIP fallback — used when Google Maps API key is placeholder
@@ -235,7 +236,7 @@ export async function POST(req: NextRequest) {
           status: 'sent',
           acceptToken: generateToken(),
           declineToken: generateToken(),
-          tokenExpiresAt: new Date(Date.now() + OUTREACH_TOKEN_TTL_MS),
+          tokenExpiresAt: new Date(Date.now() + (await getOutreachExpiryMs())),
         },
       })
 
