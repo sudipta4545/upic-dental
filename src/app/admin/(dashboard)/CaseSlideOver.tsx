@@ -34,7 +34,9 @@ const STATUS_BADGE: Record<string, string> = {
 const STATUS_LABEL: Record<string, string> = {
   new_unassigned: 'New', matched_outreach_pending: 'Outreach', outreach_expired: 'Expired',
   no_match: 'No Match', no_acceptance: 'No Acceptance', accepted: 'Accepted',
-  provider_accepted: 'Accepted', handed_off: 'Handed Off', closed: 'Closed', duplicate: 'Duplicate',
+  provider_accepted: 'Provider Accepted', handed_off: 'Handed Off',
+  contacted: 'Contacted', appointment_scheduled: 'Appointment Scheduled',
+  closed: 'Closed', duplicate: 'Duplicate',
 }
 const ISSUE_LABEL: Record<string, string> = {
   tooth_pain: 'Tooth pain', swelling_infection: 'Swelling / Infection',

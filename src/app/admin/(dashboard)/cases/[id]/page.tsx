@@ -157,7 +157,10 @@ export default async function CaseDetailPage({ params }: Props) {
     no_match: 'No Match',
     no_acceptance: 'No Acceptance',
     accepted: 'Accepted',
+    provider_accepted: 'Provider Accepted',
     handed_off: 'Handed Off',
+    contacted: 'Contacted',
+    appointment_scheduled: 'Appointment Scheduled',
     closed: 'Closed',
     duplicate: 'Duplicate',
   }
@@ -188,6 +191,8 @@ export default async function CaseDetailPage({ params }: Props) {
     accepted: 'bg-teal-500 text-white border border-teal-400',
     provider_accepted: 'bg-teal-500 text-white border border-teal-400',
     handed_off: 'bg-green-500 text-white border border-green-400',
+    contacted: 'bg-blue-400 text-white border border-blue-300',
+    appointment_scheduled: 'bg-violet-500 text-white border border-violet-400',
     closed: 'bg-white/90 text-gray-700 border border-white/60',
     duplicate: 'bg-white/90 text-gray-700 border border-white/60',
   }
