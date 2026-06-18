@@ -3,11 +3,11 @@ import { auth } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import UsersPanel from './UsersPanel'
 
-export const metadata: Metadata = { title: 'Settings' }
+export const metadata: Metadata = { title: 'Users' }
 
 export const dynamic = 'force-dynamic'
 
-export default async function SettingsPage() {
+export default async function UsersPage() {
   const session = await auth()
   if (!session?.user || session.user.role !== 'ops') redirect('/admin/login')
 
@@ -20,8 +20,8 @@ export default async function SettingsPage() {
         <div className="absolute bottom-0 left-1/4 h-28 w-28 rounded-full bg-teal-500/10 blur-xl" aria-hidden="true" />
         <div className="relative">
           <p className="text-slate-400 text-xs font-semibold uppercase tracking-widest mb-1">Ops Dashboard</p>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white">Settings</h1>
-          <p className="mt-1 text-slate-300 text-sm">Manage ops accounts</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white">Users</h1>
+          <p className="mt-1 text-slate-300 text-sm">Manage all user accounts</p>
         </div>
       </div>
 
