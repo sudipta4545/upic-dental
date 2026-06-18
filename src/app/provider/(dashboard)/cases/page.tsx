@@ -475,6 +475,7 @@ export default function ProviderCasesPage() {
         <CaseSlideOver
           caseId={activeCaseId}
           onClose={() => setActiveCaseId(null)}
+          isProviderView
           providerLogId={activeLog?.status === 'sent' ? activeLog.id : undefined}
           onRespond={() => { setActiveCaseId(null); refresh() }}
         />

@@ -116,6 +116,7 @@ interface Props {
   caseId: string
   onClose: () => void
   showOpsActions?: boolean
+  isProviderView?: boolean
   providerLogId?: string
   onRespond?: () => void
 }
@@ -124,7 +125,7 @@ const CAN_RETRIGGER = new Set(['no_match', 'outreach_expired', 'new_unassigned',
 const CAN_OUTREACH  = new Set(['no_match', 'outreach_expired', 'matched_outreach_pending', 'new_unassigned', 'no_acceptance'])
 const CAN_ASSIGN    = new Set(['new_unassigned', 'matched_outreach_pending', 'outreach_expired', 'no_match', 'no_acceptance'])
 
-export default function CaseSlideOver({ caseId, onClose, showOpsActions = false, providerLogId, onRespond }: Props) {
+export default function CaseSlideOver({ caseId, onClose, showOpsActions = false, isProviderView = false, providerLogId, onRespond }: Props) {
   const [data, setData]         = useState<CaseAdminDetail | null>(null)
   const [loading, setLoading]   = useState(true)
   const [error, setError]       = useState<string | null>(null)
@@ -491,7 +492,7 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
               )}
 
               {/* ── Provider matches — hidden from provider view ──────────── */}
-              {!providerLogId && data.matches.length > 0 && (
+              {!isProviderView && data.matches.length > 0 && (
                 <div className="rounded-2xl bg-white border border-gray-100 shadow-sm overflow-hidden">
                   <div className="px-4 pt-4 pb-2">
                     <SectionHeader
