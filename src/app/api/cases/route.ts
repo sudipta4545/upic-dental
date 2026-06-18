@@ -126,6 +126,18 @@ export async function POST(req: NextRequest) {
     data: { caseId: newCase.id, fromStatus: null, toStatus: 'new_unassigned', changedBy: 'system' },
   })
 
+  // ── Structured log: case.created (§16.1) ─────────────────────────────────────
+  console.log(JSON.stringify({
+    level: 'info',
+    event: 'case.created',
+    caseId: newCase.id,
+    caseNumber: newCase.caseNumber,
+    urgency: newCase.urgency,
+    riskLevel,
+    issueCategories: data.issue_categories,
+    patientZip: data.zip,
+  }))
+
   // ── Socket: case created ──────────────────────────────────────────────────────
   try {
     getSocketServer()?.to('ops').emit('case.created', {

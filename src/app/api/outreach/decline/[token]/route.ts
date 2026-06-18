@@ -35,6 +35,14 @@ export async function GET(
     data: { status: 'declined', respondedAt: new Date() },
   })
 
+  console.log(JSON.stringify({
+    level: 'info',
+    event: 'token.consumed',
+    type: 'decline',
+    caseId: log.caseId,
+    logId: log.id,
+  }))
+
   // Auto-cascade to next ranked provider
   await notifyNextProvider(log.caseId).catch(() => null)
 

@@ -88,6 +88,15 @@ export async function GET(
     { jobId: `notify-${log.caseId}` }
   )
 
+  console.log(JSON.stringify({
+    level: 'info',
+    event: 'token.consumed',
+    type: 'accept',
+    caseId: log.caseId,
+    providerId: log.providerId,
+    practice: provider?.practiceName,
+  }))
+
   return NextResponse.redirect(
     `${APP_URL}/outreach/accepted?practice=${encodeURIComponent(provider?.practiceName ?? '')}&case=${caseRow.caseNumber}`
   )

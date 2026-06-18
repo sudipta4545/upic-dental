@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/nextjs'
 import { Worker } from 'bullmq'
 import { runMatcherJob } from './matcher'
 import { runOutreachJob } from './outreach'
@@ -5,6 +6,14 @@ import { runNotifierJob } from './notifier'
 import { runFollowupJob } from './followup'
 import { runExpiryCronJob } from './expiryCron'
 import { expiryQueue, EXPIRY_CRON_MS } from '@/lib/queue'
+
+// Initialize Sentry for the worker process before any jobs run.
+// Use SENTRY_DSN (server-side) — not the public NEXT_PUBLIC_SENTRY_DSN.
+Sentry.init({
+  dsn: process.env.SENTRY_DSN,
+  tracesSampleRate: 0,
+  debug: false,
+})
 
 // BullMQ bundles its own ioredis — pass plain options to avoid type conflicts
 function getConnection() {
@@ -63,6 +72,13 @@ workers.forEach((worker) => {
         stack: err.stack,
       })
     )
+    Sentry.withScope((scope) => {
+      scope.setTag('queue', worker.name)
+      if (job?.id) scope.setTag('jobId', job.id)
+      if (job?.data?.caseId) scope.setTag('caseId', job.data.caseId as string)
+      scope.setContext('job', { id: job?.id, data: job?.data })
+      Sentry.captureException(err)
+    })
   })
 })
 
