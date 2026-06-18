@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import Select from '@/components/ui/Select'
 
 type UserRole = 'ops' | 'provider' | 'patient'
 
@@ -237,22 +238,18 @@ export default function CreateUserSlideOver({ providers, onClose, onCreated }: P
             {form.role === 'provider' && (
               <div className="rounded-2xl bg-white border border-gray-100 shadow-sm px-4 py-4">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">Linked provider</p>
-                <select
+                <Select
                   id="cu-provider"
                   value={form.providerId}
-                  onChange={e => setForm(p => ({ ...p, providerId: e.target.value }))}
+                  onChange={val => setForm(p => ({ ...p, providerId: val }))}
+                  options={providers.map(p => ({
+                    value: p.id,
+                    label: `Dr. ${p.dentistFirst} ${p.dentistLast} — ${p.practiceName}`,
+                  }))}
+                  placeholder="Select a provider…"
+                  invalid={!!fieldError('providerId')}
                   aria-describedby={fieldError('providerId') ? 'cu-provider-error' : undefined}
-                  aria-invalid={!!fieldError('providerId')}
-                  required
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 transition focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400"
-                >
-                  <option value="">Select a provider…</option>
-                  {providers.map(p => (
-                    <option key={p.id} value={p.id}>
-                      Dr. {p.dentistFirst} {p.dentistLast} — {p.practiceName}
-                    </option>
-                  ))}
-                </select>
+                />
                 {fieldError('providerId') && (
                   <p id="cu-provider-error" className="mt-1 text-xs text-red-600">{fieldError('providerId')}</p>
                 )}
