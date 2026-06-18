@@ -16,8 +16,9 @@ export async function GET(
       caseNumber: true,
       status: true,
       acceptedProvider: {
-        select: { practiceName: true, dentistFirst: true, dentistLast: true },
+        select: { practiceName: true, dentistFirst: true, dentistLast: true, phone: true },
       },
+      acceptedProviderId: true,
       matches: {
         orderBy: { rank: 'asc' },
         select: {
@@ -105,6 +106,10 @@ export async function GET(
           practice_name: c.acceptedProvider.practiceName,
           dentist_first: c.acceptedProvider.dentistFirst,
           dentist_last: c.acceptedProvider.dentistLast,
+          phone: c.acceptedProvider.phone,
+          distance_miles: c.matches.find((m) => m.providerId === c.acceptedProviderId)
+            ? Number(c.matches.find((m) => m.providerId === c.acceptedProviderId)!.distanceMiles)
+            : null,
         }
       : null,
   })
