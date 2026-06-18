@@ -220,6 +220,7 @@ export interface ProviderOutreachLog {
   status: string
   sent_at: string
   responded_at: string | null
+  token_expires_at: string | null
   case: {
     id: string
     case_number: string

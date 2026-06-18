@@ -39,6 +39,7 @@ export async function GET() {
           status: true,
           sentAt: true,
           respondedAt: true,
+          tokenExpiresAt: true,
           case: {
             select: {
               id: true,
@@ -89,6 +90,7 @@ export async function GET() {
       status: l.status,
       sent_at: l.sentAt.toISOString(),
       responded_at: l.respondedAt?.toISOString() ?? null,
+      token_expires_at: l.tokenExpiresAt?.toISOString() ?? null,
       case: {
         id: l.case.id,
         case_number: l.case.caseNumber,

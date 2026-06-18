@@ -46,6 +46,13 @@ function fmtElapsed(iso: string): string {
   return m > 0 ? `${h}h ${m}m ago` : `${h}h ago`
 }
 
+function effectiveStatus(log: { status: string; token_expires_at: string | null }): string {
+  if (log.status === 'sent' && log.token_expires_at && new Date(log.token_expires_at) <= new Date()) {
+    return 'expired'
+  }
+  return log.status
+}
+
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', {
     month: 'short', day: 'numeric', year: 'numeric',
@@ -128,15 +135,15 @@ export default function ProviderCasesPage() {
   }, [tick])
 
   const filter = TABS[activeTab]?.filter ?? null
-  const filtered = filter ? logs.filter((l) => l.status === filter) : logs
+  const filtered = filter ? logs.filter((l) => effectiveStatus(l) === filter) : logs
 
   // Per-tab counts for badges
   const counts = {
     all:      logs.length,
-    sent:     logs.filter(l => l.status === 'sent').length,
-    accepted: logs.filter(l => l.status === 'accepted').length,
-    declined: logs.filter(l => l.status === 'declined').length,
-    expired:  logs.filter(l => l.status === 'expired').length,
+    sent:     logs.filter(l => effectiveStatus(l) === 'sent').length,
+    accepted: logs.filter(l => effectiveStatus(l) === 'accepted').length,
+    declined: logs.filter(l => effectiveStatus(l) === 'declined').length,
+    expired:  logs.filter(l => effectiveStatus(l) === 'expired').length,
   }
   const pendingCount = counts.sent
 
@@ -276,8 +283,9 @@ export default function ProviderCasesPage() {
             <div className="divide-y divide-gray-100/80">
               {filtered.map((log) => {
                 const urgency = URGENCY[log.case.urgency] ?? URGENCY.next_day
-                const outreach = OUTREACH[log.status] ?? { pill: 'bg-slate-100 text-slate-500 border border-slate-200', label: log.status }
-                const isPending = log.status === 'sent'
+                const displayStatus = effectiveStatus(log)
+                const outreach = OUTREACH[displayStatus] ?? { pill: 'bg-slate-100 text-slate-500 border border-slate-200', label: displayStatus }
+                const isPending = displayStatus === 'sent'
                 const isResponding = respondingId === log.id
 
                 return (
