@@ -35,15 +35,14 @@ vi.mock('@/lib/db', () => ({
 
 // ── Queue + rate-limit mocks ──────────────────────────────────────────────────
 
-const mockMatchingAdd = vi.fn().mockResolvedValue({ id: 'job-match-test' })
-const mockOutreachAdd = vi.fn().mockResolvedValue({ id: 'job-outreach-test' })
+const mockEnqueueMatch = vi.fn().mockResolvedValue('job-match-test')
+const mockEnqueueOutreach = vi.fn().mockResolvedValue('job-outreach-test')
 
 vi.mock('@/lib/queue', () => ({
-  matchingQueue: { add: (...a: unknown[]) => mockMatchingAdd(...a), close: vi.fn() },
-  outreachQueue: { add: (...a: unknown[]) => mockOutreachAdd(...a), close: vi.fn() },
-  notificationQueue: { add: vi.fn().mockResolvedValue({ id: 'mock' }), close: vi.fn() },
-  followupQueue: { add: vi.fn().mockResolvedValue({ id: 'mock' }), close: vi.fn() },
-  expiryQueue: { add: vi.fn().mockResolvedValue({ id: 'mock' }), close: vi.fn() },
+  enqueueMatch: (...a: unknown[]) => mockEnqueueMatch(...a),
+  enqueueOutreach: (...a: unknown[]) => mockEnqueueOutreach(...a),
+  enqueueNotification: vi.fn().mockResolvedValue('mock-id'),
+  enqueueFollowup: vi.fn().mockResolvedValue('mock-id'),
   FOLLOWUP_DELAY_MS: 86_400_000,
   EXPIRY_CRON_MS: 300_000,
   OUTREACH_EXPIRY_WINDOW_MS: 1_800_000,
@@ -193,16 +192,12 @@ describe('POST /api/cases', () => {
 
   it('enqueues a matching job with the new caseId', async () => {
     const { POST } = await import('@/app/api/cases/route')
-    mockMatchingAdd.mockClear()
+    mockEnqueueMatch.mockClear()
 
     const res = await POST(makeRequest(basePayload))
     expect(res.status).toBe(201)
 
-    expect(mockMatchingAdd).toHaveBeenCalledWith(
-      'match-case',
-      { caseId: fakeCaseId },
-      expect.objectContaining({ jobId: `match-${fakeCaseId}` })
-    )
+    expect(mockEnqueueMatch).toHaveBeenCalledWith(fakeCaseId)
   })
 
   it('returns 429 when rate limit is exceeded', async () => {

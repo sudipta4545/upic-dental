@@ -4,7 +4,7 @@ import { checkIntakeRateLimit } from '@/lib/rateLimit'
 import { geocodeZip, GeocodingError } from '@/lib/geocoding'
 import { generateCaseNumber } from '@/lib/caseNumber'
 import { computeRisk } from '@/engines/risk'
-import { matchingQueue, outreachQueue } from '@/lib/queue'
+import { enqueueMatch, enqueueOutreach } from '@/lib/queue'
 import { CaseCreateSchema } from '@/schemas/case'
 import { getSocketServer } from '@/lib/socket'
 import { rankProviders } from '@/engines/matching'
@@ -240,11 +240,7 @@ export async function POST(req: NextRequest) {
       })
 
       // Enqueue outreach (sends SMS/email to the selected provider)
-      await outreachQueue.add(
-        'outreach-case',
-        { caseId: newCase.id, providerIds: [data.selected_provider_id] },
-        { jobId: `outreach-${newCase.id}`, attempts: 3, backoff: { type: 'exponential', delay: 5_000 } }
-      )
+      await enqueueOutreach(newCase.id, [data.selected_provider_id])
 
       try {
         const io = getSocketServer()
@@ -266,11 +262,7 @@ export async function POST(req: NextRequest) {
 
   // ── Enqueue async matching job (no pre-selection or no providers in range) ───
   if (lat !== null && lng !== null) {
-    await matchingQueue.add(
-      'match-case',
-      { caseId: newCase.id },
-      { jobId: `match-${newCase.id}`, attempts: 3, backoff: { type: 'exponential', delay: 5_000 } }
-    )
+    await enqueueMatch(newCase.id)
   }
 
   return NextResponse.json(

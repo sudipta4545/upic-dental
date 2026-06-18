@@ -3,7 +3,7 @@ import { withSentryConfig } from '@sentry/nextjs'
 
 const nextConfig: NextConfig = {
   // Top-level in Next.js 15+ (was experimental.serverComponentsExternalPackages in v14)
-  serverExternalPackages: ['bullmq', 'ioredis', '@prisma/client'],
+  serverExternalPackages: ['pg-boss', '@prisma/client'],
   experimental: {
     optimizePackageImports: ['socket.io-client'],
   },

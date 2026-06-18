@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { outreachQueue } from '@/lib/queue'
+import { enqueueOutreach } from '@/lib/queue'
 import { generateToken, OUTREACH_TOKEN_TTL_MS } from '@/lib/tokens'
 import { getSocketServer } from '@/lib/socket'
 
@@ -76,11 +76,7 @@ export async function POST(
     } catch { /* non-fatal */ }
   }
 
-  await outreachQueue.add(
-    'outreach-case',
-    { caseId: id, providerIds: provider_ids },
-    { jobId: `outreach-manual-${id}-${Date.now()}`, attempts: 3, backoff: { type: 'exponential', delay: 5_000 } }
-  )
+  await enqueueOutreach(id, provider_ids)
 
   return NextResponse.json({ queued: true, provider_count: provider_ids.length })
 }

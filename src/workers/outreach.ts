@@ -1,4 +1,4 @@
-import type { Job } from 'bullmq'
+import type { Job } from 'pg-boss'
 import type { OutreachJobPayload, IssueCategory } from '@/types'
 import { db } from '@/lib/db'
 import { generateToken, OUTREACH_TOKEN_TTL_MS } from '@/lib/tokens'

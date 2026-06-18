@@ -1,7 +1,7 @@
-import type { Job } from 'bullmq'
+import type { Job } from 'pg-boss'
 import type { NotificationJobPayload } from '@/types'
 import { db } from '@/lib/db'
-import { followupQueue, FOLLOWUP_DELAY_MS } from '@/lib/queue'
+import { enqueueFollowup } from '@/lib/queue'
 import { sendSMS } from '@/lib/twilio'
 import { sendEmail } from '@/lib/sendgrid'
 import { getSocketServer } from '@/lib/socket'
@@ -243,11 +243,7 @@ export async function runNotifierJob(job: Job<NotificationJobPayload>): Promise<
 
   // ── 6. Enqueue 24-hour follow-up ──────────────────────────────────────────
 
-  await followupQueue.add(
-    'followup-case',
-    { caseId },
-    { jobId: `followup-${caseId}`, delay: FOLLOWUP_DELAY_MS }
-  )
+  await enqueueFollowup(caseId)
 
   // ── 7. Socket event ───────────────────────────────────────────────────────
 

@@ -1,5 +1,5 @@
 import { db } from '@/lib/db'
-import { outreachQueue } from '@/lib/queue'
+import { enqueueOutreach } from '@/lib/queue'
 import { generateToken, OUTREACH_TOKEN_TTL_MS } from '@/lib/tokens'
 
 /**
@@ -49,11 +49,7 @@ export async function notifyNextProvider(caseId: string): Promise<string | null>
     },
   })
 
-  await outreachQueue.add(
-    'outreach-case',
-    { caseId, providerIds: [next.providerId] },
-    { jobId: `outreach-cascade-${caseId}-${next.providerId}-${Date.now()}` }
-  )
+  await enqueueOutreach(caseId, [next.providerId])
 
   return next.provider.practiceName
 }

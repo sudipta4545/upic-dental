@@ -51,11 +51,11 @@ vi.mock('@/lib/db', () => ({
 }))
 
 vi.mock('@/lib/queue', () => ({
-  matchingQueue: { add: vi.fn(), close: vi.fn() },
-  outreachQueue: { add: vi.fn(), close: vi.fn() },
-  notificationQueue: { add: vi.fn().mockResolvedValue({ id: 'mock' }), close: vi.fn() },
-  followupQueue: { add: vi.fn(), close: vi.fn() },
-  expiryQueue: { add: vi.fn(), close: vi.fn() },
+  enqueueMatch: vi.fn().mockResolvedValue('mock-id'),
+  enqueueOutreach: vi.fn().mockResolvedValue('mock-id'),
+  enqueueNotification: vi.fn().mockResolvedValue('mock-id'),
+  enqueueFollowup: vi.fn().mockResolvedValue('mock-id'),
+  
   FOLLOWUP_DELAY_MS: 86_400_000,
   EXPIRY_CRON_MS: 300_000,
   OUTREACH_EXPIRY_WINDOW_MS: 1_800_000,

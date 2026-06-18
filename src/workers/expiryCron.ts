@@ -1,4 +1,4 @@
-import type { Job } from 'bullmq'
+import type { Job } from 'pg-boss'
 import { db } from '@/lib/db'
 import { notifyNextProvider } from '@/lib/outreachCascade'
 import { getSocketServer } from '@/lib/socket'

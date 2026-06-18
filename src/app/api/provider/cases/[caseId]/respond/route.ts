@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { notifyNextProvider } from '@/lib/outreachCascade'
-import { notificationQueue } from '@/lib/queue'
+import { enqueueNotification } from '@/lib/queue'
 
 // POST /api/provider/cases/:caseId/respond — accept or decline from provider UI
 export async function POST(
@@ -78,11 +78,7 @@ export async function POST(
       }),
     ])
 
-    await notificationQueue.add(
-      'notify-patient',
-      { caseId },
-      { jobId: `notify-${caseId}` }
-    )
+    await enqueueNotification(caseId)
 
     return NextResponse.json({ success: true, action: 'accept', case_number: caseRow.caseNumber })
   }

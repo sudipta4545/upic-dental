@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { validateTwilioSignature } from '@/lib/twilio'
 import { db } from '@/lib/db'
 import { notifyNextProvider } from '@/lib/outreachCascade'
-import { notificationQueue } from '@/lib/queue'
+import { enqueueNotification } from '@/lib/queue'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -176,11 +176,7 @@ async function handleProviderReply(phone: string, body: string): Promise<boolean
       }),
     ])
 
-    await notificationQueue.add(
-      'notify-patient',
-      { caseId: log.caseId },
-      { jobId: `notify-${log.caseId}` }
-    )
+    await enqueueNotification(log.caseId)
 
     console.warn(
       JSON.stringify({

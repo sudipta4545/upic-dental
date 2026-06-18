@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { matchingQueue } from '@/lib/queue'
+import { enqueueMatch } from '@/lib/queue'
 import { getSocketServer } from '@/lib/socket'
 
 // POST /api/dashboard/cases/:id/match — re-trigger async matching, ops auth required
@@ -42,11 +42,7 @@ export async function POST(
     } catch { /* non-fatal */ }
   }
 
-  await matchingQueue.add(
-    'match-case',
-    { caseId: id },
-    { jobId: `match-${id}-retrigger`, attempts: 3, backoff: { type: 'exponential', delay: 5_000 } }
-  )
+  await enqueueMatch(id)
 
   return NextResponse.json({ queued: true })
 }

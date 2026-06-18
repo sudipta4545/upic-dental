@@ -1,50 +1,43 @@
-import { redis } from '@/lib/redis'
-
 export interface RateLimitResult {
   allowed: boolean
   remaining: number
   resetInSeconds: number
 }
 
-/**
- * Sliding window rate limiter backed by Redis.
- * Uses a sorted set keyed by `ratelimit:{key}` where members are
- * request timestamps. Entries older than `windowMs` are pruned on each call.
- */
+// In-memory sliding window — works for single-process deployments (no Redis needed).
+// Cleans up stale entries when the map grows large to prevent memory leaks.
+const windows = new Map<string, number[]>()
+
 export async function checkRateLimit(
   identifier: string,
   limit: number,
   windowMs: number
 ): Promise<RateLimitResult> {
   const now = Date.now()
-  const windowStart = now - windowMs
-  const redisKey = `ratelimit:${identifier}`
+  const key = `ratelimit:${identifier}`
+  const cutoff = now - windowMs
+  const timestamps = (windows.get(key) ?? []).filter((t) => t > cutoff)
 
-  const pipeline = redis.pipeline()
-  // Remove entries outside the current window
-  pipeline.zremrangebyscore(redisKey, '-inf', windowStart)
-  // Count remaining requests in window
-  pipeline.zcard(redisKey)
-  // Add current request timestamp
-  pipeline.zadd(redisKey, now, `${now}-${Math.random()}`)
-  // Set TTL slightly longer than the window to auto-clean up
-  pipeline.pexpire(redisKey, windowMs + 1_000)
+  if (timestamps.length >= limit) {
+    return { allowed: false, remaining: 0, resetInSeconds: Math.ceil(windowMs / 1000) }
+  }
 
-  const results = await pipeline.exec()
-  const count = (results?.[1]?.[1] as number) ?? 0
+  timestamps.push(now)
+  windows.set(key, timestamps)
 
-  const allowed = count < limit
-  const resetInSeconds = Math.ceil(windowMs / 1000)
+  if (windows.size > 10_000) {
+    for (const [k, v] of windows) {
+      if (v.every((t) => t < cutoff)) windows.delete(k)
+    }
+  }
 
   return {
-    allowed,
-    remaining: Math.max(0, limit - count - 1),
-    resetInSeconds,
+    allowed: true,
+    remaining: Math.max(0, limit - timestamps.length),
+    resetInSeconds: Math.ceil(windowMs / 1000),
   }
 }
 
-// Convenience wrapper for the intake form rate limit (5 req / hour / IP)
-// In development, allow unlimited submissions from loopback IPs
 export async function checkIntakeRateLimit(ip: string): Promise<RateLimitResult> {
   if (process.env.NODE_ENV === 'development' && (ip === '127.0.0.1' || ip === '::1')) {
     return { allowed: true, remaining: 99, resetInSeconds: 0 }

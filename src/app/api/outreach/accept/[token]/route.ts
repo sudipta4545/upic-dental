@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { validateOutreachToken } from '@/lib/tokens'
-import { notificationQueue } from '@/lib/queue'
+import { enqueueNotification } from '@/lib/queue'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3010'
 
@@ -82,11 +82,7 @@ export async function GET(
     }),
   ])
 
-  await notificationQueue.add(
-    'notify-patient',
-    { caseId: log.caseId },
-    { jobId: `notify-${log.caseId}` }
-  )
+  await enqueueNotification(log.caseId)
 
   console.log(JSON.stringify({
     level: 'info',

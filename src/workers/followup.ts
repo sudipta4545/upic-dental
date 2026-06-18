@@ -1,4 +1,4 @@
-import type { Job } from 'bullmq'
+import type { Job } from 'pg-boss'
 import type { FollowupJobPayload } from '@/types'
 import { db } from '@/lib/db'
 import { sendSMS } from '@/lib/twilio'

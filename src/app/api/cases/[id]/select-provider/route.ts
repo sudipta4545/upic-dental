@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { outreachQueue } from '@/lib/queue'
+import { enqueueOutreach } from '@/lib/queue'
 import { generateToken, OUTREACH_TOKEN_TTL_MS } from '@/lib/tokens'
 
 // POST /api/cases/:id/select-provider — patient selects a matched provider
@@ -66,11 +66,7 @@ export async function POST(
   })
 
   // ── Enqueue outreach job ─────────────────────────────────────────────────────
-  await outreachQueue.add(
-    'outreach-case',
-    { caseId, providerIds: [providerId] },
-    { jobId: `outreach-select-${caseId}-${providerId}` }
-  )
+  await enqueueOutreach(caseId, [providerId])
 
   return NextResponse.json({ success: true, provider_name: provider.practiceName })
 }

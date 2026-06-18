@@ -1,94 +1,88 @@
 import * as Sentry from '@sentry/nextjs'
-import { Worker } from 'bullmq'
+import type { Job, WorkHandler } from 'pg-boss'
+import type { MatchJobPayload, OutreachJobPayload, NotificationJobPayload, FollowupJobPayload } from '@/types'
+import { startBoss } from '@/lib/boss'
 import { runMatcherJob } from './matcher'
 import { runOutreachJob } from './outreach'
 import { runNotifierJob } from './notifier'
 import { runFollowupJob } from './followup'
 import { runExpiryCronJob } from './expiryCron'
-import { expiryQueue, EXPIRY_CRON_MS } from '@/lib/queue'
 
-// Initialize Sentry for the worker process before any jobs run.
-// Use SENTRY_DSN (server-side) — not the public NEXT_PUBLIC_SENTRY_DSN.
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
   tracesSampleRate: 0,
   debug: false,
 })
 
-// BullMQ bundles its own ioredis — pass plain options to avoid type conflicts
-function getConnection() {
-  const url = process.env.REDIS_URL ?? 'redis://localhost:6379'
-  try {
-    const { hostname, port, password, username } = new URL(url)
-    return {
-      host: hostname,
-      port: parseInt(port || '6379', 10),
-      ...(password ? { password: decodeURIComponent(password) } : {}),
-      ...(username ? { username: decodeURIComponent(username) } : {}),
-      maxRetriesPerRequest: null as null,
-      enableReadyCheck: false,
-    }
-  } catch {
-    return { host: 'localhost', port: 6379, maxRetriesPerRequest: null as null, enableReadyCheck: false }
+// pg-boss WorkHandler receives a Job[] batch. processBatch runs them concurrently
+// and captures any individual job failure to Sentry before re-throwing.
+function processBatch<T extends object>(
+  queue: string,
+  handler: (job: Job<T>) => Promise<void>
+): WorkHandler<T> {
+  return async (jobs: Job<T>[]) => {
+    await Promise.all(
+      jobs.map(async (job) => {
+        try {
+          await handler(job)
+          log('job.completed', queue, job.id)
+        } catch (err) {
+          const error = err instanceof Error ? err : new Error(String(err))
+          console.error(JSON.stringify({
+            level: 'error', event: 'job.failed', queue, jobId: job.id,
+            error: error.message, stack: error.stack,
+          }))
+          Sentry.withScope((scope) => {
+            scope.setTag('queue', queue)
+            scope.setTag('jobId', job.id)
+            if ((job.data as { caseId?: string }).caseId) {
+              scope.setTag('caseId', (job.data as { caseId: string }).caseId)
+            }
+            scope.setContext('job', { id: job.id, data: job.data })
+            Sentry.captureException(error)
+          })
+          throw error
+        }
+      })
+    )
   }
 }
 
-const connection = getConnection()
+async function startWorkers(): Promise<void> {
+  const boss = await startBoss()
 
-const matcherWorker = new Worker('matching', runMatcherJob, { connection, concurrency: 5 })
-const outreachWorker = new Worker('outreach', runOutreachJob, { connection, concurrency: 5 })
-const notifierWorker = new Worker('notification', runNotifierJob, { connection, concurrency: 5 })
-const followupWorker = new Worker('followup', runFollowupJob, { connection, concurrency: 2 })
-const expiryWorker = new Worker('expiry', runExpiryCronJob, { connection, concurrency: 1 })
+  // Register cron schedule (idempotent — pg-boss deduplicates by name)
+  await boss.schedule('expiry', '*/5 * * * *')
 
-const workers = [matcherWorker, outreachWorker, notifierWorker, followupWorker, expiryWorker]
+  await boss.work<MatchJobPayload>('matching', { localConcurrency: 5 }, processBatch('matching', runMatcherJob))
+  await boss.work<OutreachJobPayload>('outreach', { localConcurrency: 5 }, processBatch('outreach', runOutreachJob))
+  await boss.work<NotificationJobPayload>('notification', { localConcurrency: 5 }, processBatch('notification', runNotifierJob))
+  await boss.work<FollowupJobPayload>('followup', { localConcurrency: 2 }, processBatch('followup', runFollowupJob))
+  await boss.work('expiry', { localConcurrency: 1 }, processBatch('expiry', runExpiryCronJob))
 
-// Register repeatable cron — runs every EXPIRY_CRON_MS (5 min)
-expiryQueue
-  .add('expiry-scan', {}, {
-    jobId: 'expiry-cron-singleton',
-    repeat: { every: EXPIRY_CRON_MS },
-    removeOnComplete: { count: 20 },
-    removeOnFail: { count: 20 },
-  })
-  .then(() => console.warn('[workers] expiry cron scheduled'))
-  .catch((err: Error) => console.error('[workers] failed to schedule expiry cron', err.message))
-
-workers.forEach((worker) => {
-  worker.on('completed', (job) => {
-    console.warn(
-      JSON.stringify({ level: 'info', event: 'job.completed', queue: worker.name, jobId: job.id })
-    )
+  boss.on('error', (err: Error) => {
+    console.error(JSON.stringify({ level: 'error', event: 'pgboss.error', error: err.message }))
+    Sentry.captureException(err)
   })
 
-  worker.on('failed', (job, err) => {
-    console.error(
-      JSON.stringify({
-        level: 'error',
-        event: 'job.failed',
-        queue: worker.name,
-        jobId: job?.id,
-        error: err.message,
-        stack: err.stack,
-      })
-    )
-    Sentry.withScope((scope) => {
-      scope.setTag('queue', worker.name)
-      if (job?.id) scope.setTag('jobId', job.id)
-      if (job?.data?.caseId) scope.setTag('caseId', job.data.caseId as string)
-      scope.setContext('job', { id: job?.id, data: job?.data })
-      Sentry.captureException(err)
-    })
-  })
-})
+  process.on('SIGTERM', () => void gracefulShutdown('SIGTERM'))
+  process.on('SIGINT', () => void gracefulShutdown('SIGINT'))
+
+  console.warn('[workers] All workers started')
+}
+
+function log(event: string, queue: string, jobId: string): void {
+  console.warn(JSON.stringify({ level: 'info', event, queue, jobId }))
+}
 
 async function gracefulShutdown(signal: string): Promise<void> {
-  console.warn(`[workers] ${signal} received — draining queues`)
-  await Promise.all(workers.map((w) => w.close()))
+  console.warn(`[workers] ${signal} received — stopping pg-boss`)
+  const boss = await startBoss()
+  await boss.stop()
   process.exit(0)
 }
 
-process.on('SIGTERM', () => void gracefulShutdown('SIGTERM'))
-process.on('SIGINT', () => void gracefulShutdown('SIGINT'))
-
-console.warn('[workers] All workers started')
+startWorkers().catch((err: Error) => {
+  console.error('[workers] startup failed:', err.message)
+  process.exit(1)
+})

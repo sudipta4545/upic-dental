@@ -1,6 +1,5 @@
 import type { Server as HTTPServer } from 'http'
 import { Server } from 'socket.io'
-import { createAdapter } from '@socket.io/redis-adapter'
 import { getToken } from 'next-auth/jwt'
 import type { SocketEvents } from '@/types'
 
@@ -10,18 +9,7 @@ const g = globalThis as unknown as { __socketIO?: Server }
 
 export function getSocketServer(httpServer?: HTTPServer): Server | null {
   if (!g.__socketIO) {
-    const { createClient } = require('ioredis') as { createClient: (url: string) => { duplicate(): unknown } }
-    const REDIS_URL = process.env.REDIS_URL ?? 'redis://localhost:6379'
-    const pubClient = createClient(REDIS_URL)
-    const subClient = pubClient.duplicate()
-
-    if (!httpServer) {
-      // Worker process: headless relay — binds no HTTP port, emits via Redis pub/sub
-      const headless = new Server()
-      headless.adapter(createAdapter(pubClient, subClient))
-      g.__socketIO = headless
-      return headless
-    }
+    if (!httpServer) return null
 
     const io = new Server(httpServer, {
       cors: {
@@ -30,8 +18,6 @@ export function getSocketServer(httpServer?: HTTPServer): Server | null {
       },
       path: '/api/socket',
     })
-
-    io.adapter(createAdapter(pubClient, subClient))
 
     // Only ops-role sessions may connect and join the ops room
     io.use(async (socket, next) => {

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { notificationQueue } from '@/lib/queue'
+import { enqueueNotification } from '@/lib/queue'
 import { getSocketServer } from '@/lib/socket'
 
 const ActionSchema = z.discriminatedUnion('action', [
@@ -79,11 +79,7 @@ export async function PATCH(
     }),
   ])
 
-  await notificationQueue.add(
-    'notify-consumer',
-    { caseId: id },
-    { jobId: `notify-${id}-${Date.now()}`, attempts: 3, backoff: { type: 'exponential', delay: 5_000 } }
-  )
+  await enqueueNotification(id)
 
   try {
     io?.to('ops').emit('case.status_changed', { caseId: id, fromStatus: c.status, toStatus: 'provider_accepted' })
