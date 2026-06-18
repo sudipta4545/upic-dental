@@ -50,7 +50,7 @@ async function closeStalledCase(
         note:
           toStatus === 'no_acceptance'
             ? 'All matched providers declined'
-            : 'Outreach timed out — no provider accepted within 30 minutes',
+            : 'Outreach timed out — no provider accepted within 15 minutes',
       },
     }),
   ])

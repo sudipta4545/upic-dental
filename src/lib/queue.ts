@@ -3,7 +3,7 @@ import { getBoss } from './boss'
 
 export const FOLLOWUP_DELAY_MS = 24 * 60 * 60 * 1000
 export const EXPIRY_CRON_MS = 5 * 60 * 1000
-export const OUTREACH_EXPIRY_WINDOW_MS = 30 * 60 * 1000
+export const OUTREACH_EXPIRY_WINDOW_MS = 15 * 60 * 1000
 
 const RETRY_OPTS = { retryLimit: 3, retryDelay: 5, retryBackoff: true }
 

@@ -47,7 +47,7 @@ function buildSmsBody(
     `UPIC Dental [${urgencyText}]: Patient in ${zip} needs ${issueText} care.\n` +
     `Accept: ${acceptUrl}\n` +
     `Decline: ${declineUrl}\n` +
-    `Expires in 60 min.`
+    `Expires in 15 min.`
   )
 }
 
@@ -78,7 +78,7 @@ function buildEmailHtml(
         dental care for: <strong>${issueText}</strong>.
       </p>
       <p style="margin:0 0 24px;font-size:14px;color:#64748b">
-        Can your practice see this patient? Please respond within <strong>60 minutes</strong>.
+        Can your practice see this patient? Please respond within <strong>15 minutes</strong>.
       </p>
       <div style="display:flex;gap:12px;flex-wrap:wrap">
         <a href="${acceptUrl}"
@@ -91,7 +91,7 @@ function buildEmailHtml(
         </a>
       </div>
       <p style="margin:24px 0 0;font-size:12px;color:#94a3b8">
-        This offer expires in 60 minutes. Do not reply to this email — use the buttons above.
+        This offer expires in 15 minutes. Do not reply to this email — use the buttons above.
         Questions? Contact <a href="mailto:ops@upic.com" style="color:#0f766e">ops@upic.com</a>.
       </p>
     </div>
@@ -114,7 +114,7 @@ function buildEmailText(
     `A patient in ZIP ${zip} needs ${urgencyText} dental care for: ${issueText}.\n\n` +
     `Accept Case: ${acceptUrl}\n` +
     `Decline:     ${declineUrl}\n\n` +
-    `This offer expires in 60 minutes.`
+    `This offer expires in 15 minutes.`
   )
 }
 

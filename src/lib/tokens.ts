@@ -38,4 +38,4 @@ export async function validateOutreachToken(
   return log
 }
 
-export const OUTREACH_TOKEN_TTL_MS = 60 * 60 * 1000 // 60 minutes
+export const OUTREACH_TOKEN_TTL_MS = 15 * 60 * 1000 // 15 minutes
