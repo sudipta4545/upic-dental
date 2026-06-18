@@ -35,6 +35,7 @@ export async function GET(
       createdAt: true,
       updatedAt: true,
       handedOffAt: true,
+      appointmentAt: true,
       closedAt: true,
       acceptedProvider: {
         select: {
@@ -134,6 +135,7 @@ export async function GET(
     created_at: c.createdAt.toISOString(),
     updated_at: c.updatedAt.toISOString(),
     handed_off_at: c.handedOffAt?.toISOString() ?? null,
+    appointment_at: c.appointmentAt?.toISOString() ?? null,
     closed_at: c.closedAt?.toISOString() ?? null,
     accepted_provider: c.acceptedProvider
       ? {

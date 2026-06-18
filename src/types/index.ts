@@ -298,6 +298,7 @@ export interface CaseAdminDetail {
   created_at: string
   updated_at: string
   handed_off_at: string | null
+  appointment_at: string | null
   closed_at: string | null
   accepted_provider: {
     id: string
