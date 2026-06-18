@@ -33,7 +33,7 @@ function Tile({ label, value, sub, accent = 'default' }: TileProps) {
   }[accent]
 
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 px-4 py-3 first:pl-5 last:pr-5">
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-4 py-3 first:pl-5 last:pr-5">
       <span className="truncate text-[11px] font-semibold uppercase tracking-widest text-slate-400">
         {label}
       </span>
@@ -119,7 +119,7 @@ export default function StatsBar() {
     <div
       role="region"
       aria-label="Today's dashboard stats"
-      className="flex flex-wrap items-stretch divide-x divide-slate-700/50 border-b border-slate-700/50 bg-slate-900/80 backdrop-blur-sm"
+      className="flex w-full items-stretch divide-x divide-slate-700/50 border-b border-slate-700/50 bg-slate-900/80 backdrop-blur-sm overflow-x-auto"
     >
       <Tile
         label="Submitted"
