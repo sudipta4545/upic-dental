@@ -99,6 +99,15 @@ export async function GET(
           },
         },
       },
+      notes: {
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          body: true,
+          createdAt: true,
+          author: { select: { name: true } },
+        },
+      },
     },
   })
 
@@ -174,6 +183,12 @@ export async function GET(
         dentist_first: l.provider.dentistFirst,
         dentist_last: l.provider.dentistLast,
       },
+    })),
+    notes: c.notes.map((n) => ({
+      id: n.id,
+      author: n.author.name,
+      body: n.body,
+      created_at: n.createdAt.toISOString(),
     })),
   })
 }

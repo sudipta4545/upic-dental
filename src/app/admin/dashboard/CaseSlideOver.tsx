@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import type { CaseAdminDetail } from '@/types'
+import { useEffect, useRef, useState } from 'react'
+import type { CaseAdminDetail, CaseNoteEntry } from '@/types'
 
 // ── Badge maps ─────────────────────────────────────────────────────────────────
 
@@ -113,42 +113,182 @@ function SectionHeader({ icon, title, count }: { icon: React.ReactNode; title: s
 interface Props {
   caseId: string
   onClose: () => void
+  showOpsActions?: boolean
   providerLogId?: string
   onRespond?: () => void
 }
 
-export default function CaseSlideOver({ caseId, onClose, providerLogId, onRespond }: Props) {
-  const [data, setData] = useState<CaseAdminDetail | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [responding, setResponding] = useState<'accept' | 'decline' | null>(null)
+const CAN_RETRIGGER = new Set(['no_match', 'outreach_expired', 'new_unassigned', 'no_acceptance'])
+const CAN_OUTREACH  = new Set(['no_match', 'outreach_expired', 'matched_outreach_pending', 'new_unassigned', 'no_acceptance'])
+const CAN_ASSIGN    = new Set(['new_unassigned', 'matched_outreach_pending', 'outreach_expired', 'no_match', 'no_acceptance'])
+
+export default function CaseSlideOver({ caseId, onClose, showOpsActions = false, providerLogId, onRespond }: Props) {
+  const [data, setData]         = useState<CaseAdminDetail | null>(null)
+  const [loading, setLoading]   = useState(true)
+  const [error, setError]       = useState<string | null>(null)
+
+  // provider respond
+  const [responding, setResponding]   = useState<'accept' | 'decline' | null>(null)
   const [respondError, setRespondError] = useState<string | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
-    async function load() {
-      setLoading(true)
-      setError(null)
-      try {
-        const r = await fetch(`/api/cases/${caseId}`)
-        if (!r.ok) throw new Error('Failed to load')
-        const d = (await r.json()) as CaseAdminDetail
-        if (!cancelled) setData(d)
-      } catch {
-        if (!cancelled) setError('Could not load case details')
-      } finally {
-        if (!cancelled) setLoading(false)
+  // ops actions
+  const [actionBusy, setActionBusy]   = useState<string | null>(null) // action key being submitted
+  const [actionError, setActionError] = useState<string | null>(null)
+
+  // notes
+  const [notes, setNotes]         = useState<CaseNoteEntry[]>([])
+  const [noteBody, setNoteBody]   = useState('')
+  const [noteOpen, setNoteOpen]   = useState(false)
+  const [noteSubmitting, setNoteSubmitting] = useState(false)
+  const [noteError, setNoteError] = useState<string | null>(null)
+  const noteRef = useRef<HTMLTextAreaElement>(null)
+
+  let loadRef: { cancelled: boolean } = { cancelled: false }
+
+  async function load() {
+    loadRef = { cancelled: false }
+    setLoading(true)
+    setError(null)
+    try {
+      const r = await fetch(`/api/cases/${caseId}`)
+      if (!r.ok) throw new Error('Failed to load')
+      const d = (await r.json()) as CaseAdminDetail
+      if (!loadRef.cancelled) {
+        setData(d)
+        setNotes(d.notes ?? [])
       }
+    } catch {
+      if (!loadRef.cancelled) setError('Could not load case details')
+    } finally {
+      if (!loadRef.cancelled) setLoading(false)
     }
+  }
+
+  useEffect(() => {
     load()
-    return () => { cancelled = true }
+    return () => { loadRef.cancelled = true }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [caseId])
+
+  useEffect(() => {
+    if (noteOpen) noteRef.current?.focus()
+  }, [noteOpen])
 
   useEffect(() => {
     function handleKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', handleKey)
     return () => document.removeEventListener('keydown', handleKey)
   }, [onClose])
+
+  async function handleOpsAction(action: 'close' | 'duplicate') {
+    setActionBusy(action)
+    setActionError(null)
+    try {
+      const res = await fetch(`/api/dashboard/cases/${caseId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        setActionError((body as { error?: string }).error ?? 'Action failed')
+        return
+      }
+      await load()
+    } catch {
+      setActionError('Network error — please try again')
+    } finally {
+      setActionBusy(null)
+    }
+  }
+
+  async function handleAssignProvider(providerId: string) {
+    setActionBusy(`assign-${providerId}`)
+    setActionError(null)
+    try {
+      const res = await fetch(`/api/dashboard/cases/${caseId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'assign', provider_id: providerId }),
+      })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        setActionError((body as { error?: string }).error ?? 'Assign failed')
+        return
+      }
+      await load()
+    } catch {
+      setActionError('Network error — please try again')
+    } finally {
+      setActionBusy(null)
+    }
+  }
+
+  async function handleSendOutreach(providerId: string) {
+    setActionBusy(`outreach-${providerId}`)
+    setActionError(null)
+    try {
+      const res = await fetch(`/api/dashboard/cases/${caseId}/outreach`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider_ids: [providerId] }),
+      })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        setActionError((body as { error?: string }).error ?? 'Outreach failed')
+        return
+      }
+      await load()
+    } catch {
+      setActionError('Network error — please try again')
+    } finally {
+      setActionBusy(null)
+    }
+  }
+
+  async function handleRetriggerMatch() {
+    setActionBusy('match')
+    setActionError(null)
+    try {
+      const res = await fetch(`/api/dashboard/cases/${caseId}/match`, { method: 'POST' })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        setActionError((body as { error?: string }).error ?? 'Re-trigger failed')
+        return
+      }
+      await load()
+    } catch {
+      setActionError('Network error — please try again')
+    } finally {
+      setActionBusy(null)
+    }
+  }
+
+  async function handleAddNote() {
+    if (!noteBody.trim()) return
+    setNoteSubmitting(true)
+    setNoteError(null)
+    try {
+      const res = await fetch(`/api/dashboard/cases/${caseId}/notes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: noteBody.trim() }),
+      })
+      if (!res.ok) {
+        const b = await res.json().catch(() => ({}))
+        setNoteError((b as { error?: string }).error ?? 'Failed to save note')
+        return
+      }
+      const newNote = (await res.json()) as CaseNoteEntry
+      setNotes((prev) => [...prev, newNote])
+      setNoteBody('')
+      setNoteOpen(false)
+    } catch {
+      setNoteError('Network error — please try again')
+    } finally {
+      setNoteSubmitting(false)
+    }
+  }
 
   async function handleRespond(action: 'accept' | 'decline') {
     setResponding(action)
@@ -173,7 +313,11 @@ export default function CaseSlideOver({ caseId, onClose, providerLogId, onRespon
     }
   }
 
-  const canRespond = !!providerLogId && data?.status === 'matched_outreach_pending'
+  const canRespond    = !!providerLogId && data?.status === 'matched_outreach_pending'
+  const canRetrigger  = showOpsActions && !!data && CAN_RETRIGGER.has(data.status)
+  const canOutreach   = showOpsActions && !!data && CAN_OUTREACH.has(data.status)
+  const canAssign     = showOpsActions && !!data && CAN_ASSIGN.has(data.status)
+  const isTerminal    = data?.status === 'closed' || data?.status === 'duplicate' || data?.status === 'handed_off'
 
   const patientInitials = data
     ? `${data.patient_first[0] ?? ''}${data.patient_last[0] ?? ''}`.toUpperCase()
@@ -373,9 +517,29 @@ export default function CaseSlideOver({ caseId, onClose, providerLogId, onRespon
                             {' · '}<span className="font-medium text-teal-600">{m.distance_miles.toFixed(1)} mi</span>
                           </p>
                         </div>
-                        <Pill cls={m.provider.available ? 'bg-teal-500 text-white border border-teal-400' : 'bg-slate-300 text-slate-700 border border-slate-400'}>
-                          {m.provider.available ? 'Available' : 'Away'}
-                        </Pill>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Pill cls={m.provider.available ? 'bg-teal-500 text-white border border-teal-400' : 'bg-slate-300 text-slate-700 border border-slate-400'}>
+                            {m.provider.available ? 'Available' : 'Away'}
+                          </Pill>
+                          {canOutreach && (
+                            <button
+                              onClick={() => handleSendOutreach(m.provider.id)}
+                              disabled={!!actionBusy}
+                              className="rounded-lg border border-violet-200 bg-violet-50 px-2 py-1 text-[10px] font-semibold text-violet-700 hover:bg-violet-100 transition disabled:opacity-40"
+                            >
+                              {actionBusy === `outreach-${m.provider.id}` ? '…' : 'Outreach'}
+                            </button>
+                          )}
+                          {canAssign && (
+                            <button
+                              onClick={() => handleAssignProvider(m.provider.id)}
+                              disabled={!!actionBusy}
+                              className="rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[10px] font-semibold text-teal-700 hover:bg-teal-100 transition disabled:opacity-40"
+                            >
+                              {actionBusy === `assign-${m.provider.id}` ? '…' : 'Assign'}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -452,9 +616,114 @@ export default function CaseSlideOver({ caseId, onClose, providerLogId, onRespon
                 </div>
               )}
 
+              {/* ── Notes ───────────────────────────────────────────────────── */}
+              {showOpsActions && (
+                <div className="rounded-2xl bg-white border border-gray-100 shadow-sm overflow-hidden">
+                  <div className="px-4 pt-4 pb-2">
+                    <SectionHeader
+                      title="Notes"
+                      count={notes.length}
+                      icon={
+                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                        </svg>
+                      }
+                    />
+                  </div>
+                  {notes.length > 0 && (
+                    <div className="divide-y divide-gray-50">
+                      {notes.map((n) => (
+                        <div key={n.id} className="px-4 py-3">
+                          <p className="text-sm text-gray-800 whitespace-pre-wrap">{n.body}</p>
+                          <p className="mt-1 text-[10px] text-gray-400">
+                            {n.author} · {fmtDate(n.created_at)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="px-4 py-3 border-t border-gray-50">
+                    {noteOpen ? (
+                      <div className="space-y-2">
+                        <textarea
+                          ref={noteRef}
+                          value={noteBody}
+                          onChange={(e) => setNoteBody(e.target.value)}
+                          rows={3}
+                          placeholder="Add a note…"
+                          className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 placeholder-gray-400 focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400 resize-none"
+                        />
+                        {noteError && <p className="text-xs text-red-600">{noteError}</p>}
+                        <div className="flex gap-2">
+                          <button
+                            onClick={handleAddNote}
+                            disabled={noteSubmitting || !noteBody.trim()}
+                            className="rounded-lg bg-gradient-to-r from-teal-500 to-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:from-teal-600 hover:to-emerald-700 transition disabled:opacity-40"
+                          >
+                            {noteSubmitting ? 'Saving…' : 'Save note'}
+                          </button>
+                          <button
+                            onClick={() => { setNoteOpen(false); setNoteBody(''); setNoteError(null) }}
+                            className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50 transition"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setNoteOpen(true)}
+                        className="flex items-center gap-1.5 text-xs font-semibold text-teal-600 hover:text-teal-700 transition"
+                      >
+                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                        Add note
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
             </div>
           )}
         </div>
+
+        {/* ── Ops action bar ────────────────────────────────────────────────── */}
+        {showOpsActions && data && !isTerminal && (
+          <div className="shrink-0 border-t border-gray-100 bg-white px-4 py-3">
+            {actionError && (
+              <p role="alert" className="mb-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {actionError}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {canRetrigger && (
+                <button
+                  onClick={handleRetriggerMatch}
+                  disabled={!!actionBusy}
+                  className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-100 transition disabled:opacity-40"
+                >
+                  {actionBusy === 'match' ? 'Queuing…' : '↺ Re-trigger Match'}
+                </button>
+              )}
+              <button
+                onClick={() => handleOpsAction('close')}
+                disabled={!!actionBusy}
+                className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50 transition disabled:opacity-40"
+              >
+                {actionBusy === 'close' ? 'Closing…' : 'Close Case'}
+              </button>
+              <button
+                onClick={() => handleOpsAction('duplicate')}
+                disabled={!!actionBusy}
+                className="rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-700 hover:bg-orange-100 transition disabled:opacity-40"
+              >
+                {actionBusy === 'duplicate' ? 'Marking…' : 'Mark Duplicate'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* ── Provider action bar ───────────────────────────────────────────── */}
         {canRespond && (

@@ -313,7 +313,7 @@ export default function CaseQueue() {
 
       {/* Case slide-over */}
       {activeCaseId && (
-        <CaseSlideOver caseId={activeCaseId} onClose={() => setActiveCaseId(null)} />
+        <CaseSlideOver caseId={activeCaseId} onClose={() => setActiveCaseId(null)} showOpsActions />
       )}
     </div>
   )

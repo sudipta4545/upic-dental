@@ -342,6 +342,7 @@ export interface CaseAdminDetail {
       dentist_last: string
     }
   }[]
+  notes: CaseNoteEntry[]
 }
 
 export interface CasesApiResponse {

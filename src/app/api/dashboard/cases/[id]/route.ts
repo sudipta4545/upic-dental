@@ -1,0 +1,94 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+import { auth } from '@/lib/auth'
+import { db } from '@/lib/db'
+import { notificationQueue } from '@/lib/queue'
+import { getSocketServer } from '@/lib/socket'
+
+const ActionSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('close'),     note: z.string().max(500).optional() }),
+  z.object({ action: z.literal('duplicate'), note: z.string().max(500).optional() }),
+  z.object({ action: z.literal('assign'),    provider_id: z.string().uuid(), note: z.string().max(500).optional() }),
+])
+
+// PATCH /api/dashboard/cases/:id — ops auth required
+// Actions: close | duplicate | assign (directly assign a provider, bypassing outreach)
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const session = await auth()
+  if (!session?.user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
+
+  const { id } = await params
+
+  let body: unknown
+  try { body = await req.json() } catch {
+    return NextResponse.json({ error: 'invalid_json' }, { status: 400 })
+  }
+
+  const parsed = ActionSchema.safeParse(body)
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'validation_failed' }, { status: 422 })
+  }
+
+  const c = await db.case.findUnique({ where: { id }, select: { id: true, status: true } })
+  if (!c) return NextResponse.json({ error: 'not_found' }, { status: 404 })
+
+  const changedBy = session.user.name ?? 'ops'
+  const { action } = parsed.data
+  const io = getSocketServer()
+
+  if (action === 'close') {
+    await db.$transaction([
+      db.case.update({ where: { id }, data: { status: 'closed', closedAt: new Date() } }),
+      db.caseStatusHistory.create({
+        data: { caseId: id, fromStatus: c.status, toStatus: 'closed', changedBy, note: parsed.data.note ?? null },
+      }),
+    ])
+    try { io?.to('ops').emit('case.status_changed', { caseId: id, fromStatus: c.status, toStatus: 'closed' }) } catch { /* non-fatal */ }
+    return NextResponse.json({ status: 'closed' })
+  }
+
+  if (action === 'duplicate') {
+    await db.$transaction([
+      db.case.update({ where: { id }, data: { status: 'duplicate', closedAt: new Date() } }),
+      db.caseStatusHistory.create({
+        data: { caseId: id, fromStatus: c.status, toStatus: 'duplicate', changedBy, note: parsed.data.note ?? null },
+      }),
+    ])
+    try { io?.to('ops').emit('case.status_changed', { caseId: id, fromStatus: c.status, toStatus: 'duplicate' }) } catch { /* non-fatal */ }
+    return NextResponse.json({ status: 'duplicate' })
+  }
+
+  // action === 'assign': directly assign provider, skip outreach acceptance flow
+  const { provider_id } = parsed.data as { provider_id: string; note?: string; action: 'assign' }
+  const provider = await db.provider.findUnique({ where: { id: provider_id }, select: { id: true } })
+  if (!provider) return NextResponse.json({ error: 'provider_not_found' }, { status: 404 })
+
+  await db.$transaction([
+    db.case.update({ where: { id }, data: { status: 'provider_accepted', acceptedProviderId: provider_id } }),
+    db.caseStatusHistory.create({
+      data: {
+        caseId: id,
+        fromStatus: c.status,
+        toStatus: 'provider_accepted',
+        changedBy,
+        note: parsed.data.note ?? 'Manually assigned by ops',
+      },
+    }),
+  ])
+
+  await notificationQueue.add(
+    'notify-consumer',
+    { caseId: id },
+    { jobId: `notify-${id}-${Date.now()}`, attempts: 3, backoff: { type: 'exponential', delay: 5_000 } }
+  )
+
+  try {
+    io?.to('ops').emit('case.status_changed', { caseId: id, fromStatus: c.status, toStatus: 'provider_accepted' })
+    io?.to('ops').emit('case.accepted', { caseId: id, providerId: provider_id })
+  } catch { /* non-fatal */ }
+
+  return NextResponse.json({ status: 'provider_accepted' })
+}
