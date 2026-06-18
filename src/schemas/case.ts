@@ -66,6 +66,8 @@ export const CaseUpdateSchema = z.object({
       'no_acceptance',
       'provider_accepted',
       'handed_off',
+      'contacted',
+      'appointment_scheduled',
       'closed',
       'duplicate',
     ])
@@ -95,6 +97,8 @@ export const CaseListQuerySchema = z.object({
       'no_acceptance',
       'provider_accepted',
       'handed_off',
+      'contacted',
+      'appointment_scheduled',
       'closed',
       'duplicate',
     ])
