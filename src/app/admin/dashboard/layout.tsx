@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import DashboardNav from './DashboardNav'
 import BottomNav from '@/components/BottomNav'
 import { RealTimeProvider } from '@/components/dashboard/RealTimeProvider'
+import StatsBar from '@/components/dashboard/StatsBar'
 
 export const metadata: Metadata = {
   title: { default: 'Dashboard', template: '%s | UPIC Ops' },
@@ -59,8 +60,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
       </aside>
 
       {/* Main — leaves room for bottom nav on mobile */}
-      <main className="flex flex-1 flex-col overflow-y-auto bg-transparent pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
-        <RealTimeProvider>{children}</RealTimeProvider>
+      <main className="flex flex-1 flex-col overflow-hidden bg-transparent pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+        <RealTimeProvider>
+          <StatsBar />
+          <div className="flex-1 overflow-y-auto">{children}</div>
+        </RealTimeProvider>
       </main>
 
       {/* Bottom nav — mobile only */}
