@@ -1,9 +1,10 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import type { CaseStatus, Urgency, IssueCategory, CaseListItem, CasesApiResponse } from '@/types'
+import type { CaseStatus, Urgency, CaseListItem, CasesApiResponse } from '@/types'
 import CaseSlideOver from './CaseSlideOver'
 import { useRealtimeTick } from '@/components/dashboard/RealTimeProvider'
+import { useLabels } from '@/lib/labelsContext'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -38,11 +39,6 @@ const STATUS_STYLE: Record<CaseStatus, { pill: string; label: string }> = {
   duplicate:                { pill: 'bg-slate-300 text-slate-700 border border-slate-400',   label: 'Duplicate' },
 }
 
-const ISSUE_LABEL: Record<IssueCategory, string> = {
-  tooth_pain: 'Tooth pain', swelling_infection: 'Swelling',
-  broken_tooth: 'Broken tooth', bleeding: 'Bleeding', other: 'Other',
-}
-
 function formatElapsed(minutes: number): string {
   if (minutes < 1) return 'Just now'
   if (minutes < 60) return `${minutes}m ago`
@@ -56,6 +52,7 @@ function formatElapsed(minutes: number): string {
 export default function CaseQueue() {
   const [activeTab, setActiveTab] = useState(0)
   const [data, setData] = useState<CasesApiResponse | null>(null)
+  const { issueLabels } = useLabels()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
@@ -227,7 +224,7 @@ export default function CaseQueue() {
                         </div>
                         <p className="text-sm font-medium text-gray-800">{c.patient_first}</p>
                         <div className="flex items-center justify-between text-xs text-gray-500">
-                          <span>{c.issue_categories.map((i) => ISSUE_LABEL[i] ?? i).join(', ')} · ZIP {c.patient_zip}</span>
+                          <span>{c.issue_categories.map((i) => issueLabels[i] ?? i).join(', ')} · ZIP {c.patient_zip}</span>
                           <span className="tabular-nums">{formatElapsed(c.elapsed_minutes)}</span>
                         </div>
                       </button>
@@ -263,7 +260,7 @@ export default function CaseQueue() {
                             <span className="font-mono text-xs font-bold text-gray-800 bg-gray-100 rounded-md px-2 py-0.5">{c.case_number}</span>
                           </td>
                           <td className="px-4 py-3 font-medium text-gray-800">{c.patient_first}</td>
-                          <td className="px-4 py-3 text-gray-600">{c.issue_categories.map((i) => ISSUE_LABEL[i] ?? i).join(', ')}</td>
+                          <td className="px-4 py-3 text-gray-600">{c.issue_categories.map((i) => issueLabels[i] ?? i).join(', ')}</td>
                           <td className="px-4 py-3">
                             <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-sm ${urg.pill}`}>{urg.label}</span>
                           </td>

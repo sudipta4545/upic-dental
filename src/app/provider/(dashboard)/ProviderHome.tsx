@@ -2,14 +2,7 @@
 
 import { useState, useEffect, useId } from 'react'
 import type { ProviderOutreachLog as OutreachLog, ProviderProfile } from '@/types'
-
-const ISSUE_LABEL: Record<string, string> = {
-  tooth_pain: 'Tooth pain',
-  swelling_infection: 'Swelling',
-  broken_tooth: 'Broken tooth',
-  bleeding: 'Bleeding',
-  other: 'Other',
-}
+import { useLabels } from '@/lib/labelsContext'
 
 const URGENCY_COLOR: Record<string, { pill: string; dot: string }> = {
   urgent:   { pill: 'bg-red-500 text-white border border-red-400',         dot: 'bg-red-500' },
@@ -27,17 +20,8 @@ const OUTREACH_COLOR: Record<string, string> = {
   failed:    'bg-slate-300 text-slate-700 border border-slate-400',
 }
 
-const SERVICE_LABEL: Record<string, string> = {
-  tooth_pain:        'Tooth pain',
-  swelling_infection:'Swelling / infection',
-  broken_tooth:      'Broken tooth',
-  bleeding:          'Bleeding',
-  extraction:        'Extraction',
-  root_canal:        'Root canal',
-  other_emergency:   'Other emergency',
-}
-
 export default function ProviderHome() {
+  const { issueLabels, serviceLabels } = useLabels()
   const uid = useId()
   const [profile, setProfile] = useState<ProviderProfile | null>(null)
   const [loading, setLoading] = useState(true)
@@ -307,7 +291,7 @@ export default function ProviderHome() {
                           </span>
                         </div>
                         <p className="text-sm text-gray-700 font-medium">
-                          {log.case.issue_categories.map((i) => ISSUE_LABEL[i] ?? i).join(', ')}
+                          {log.case.issue_categories.map((i) => issueLabels[i] ?? i).join(', ')}
                           <span className="font-normal text-gray-500"> · ZIP {log.case.patient_zip}</span>
                         </p>
                         <p className="mt-0.5 text-xs text-gray-400">
@@ -359,7 +343,7 @@ export default function ProviderHome() {
                 <div className="flex flex-wrap gap-1.5">
                   {profile.emergency_services.map((s) => (
                     <span key={s} className="rounded-full bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 px-2.5 py-0.5 text-xs font-medium text-teal-700 shadow-sm">
-                      {SERVICE_LABEL[s] ?? s}
+                      {serviceLabels[s] ?? s}
                     </span>
                   ))}
                 </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { CaseAdminDetail, CaseNoteEntry } from '@/types'
+import { useLabels } from '@/lib/labelsContext'
 
 // ── Badge maps ─────────────────────────────────────────────────────────────────
 
@@ -37,10 +38,6 @@ const STATUS_LABEL: Record<string, string> = {
   provider_accepted: 'Provider Accepted', handed_off: 'Handed Off',
   contacted: 'Contacted', appointment_scheduled: 'Appointment Scheduled',
   closed: 'Closed', duplicate: 'Duplicate',
-}
-const ISSUE_LABEL: Record<string, string> = {
-  tooth_pain: 'Tooth pain', swelling_infection: 'Swelling / Infection',
-  broken_tooth: 'Broken tooth', bleeding: 'Bleeding', other: 'Other',
 }
 // Opaque variants for use on the teal gradient header
 const URGENCY_HEADER: Record<string, string> = {
@@ -126,6 +123,7 @@ const CAN_OUTREACH  = new Set(['no_match', 'outreach_expired', 'matched_outreach
 const CAN_ASSIGN    = new Set(['new_unassigned', 'matched_outreach_pending', 'outreach_expired', 'no_match', 'no_acceptance'])
 
 export default function CaseSlideOver({ caseId, onClose, showOpsActions = false, isProviderView = false, providerLogId, onRespond }: Props) {
+  const { issueLabels } = useLabels()
   const [data, setData]         = useState<CaseAdminDetail | null>(null)
   const [loading, setLoading]   = useState(true)
   const [error, setError]       = useState<string | null>(null)
@@ -432,7 +430,7 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                   <div className="flex flex-wrap gap-1.5 mb-2">
                     {data.issue_categories.map((i) => (
                       <span key={i} className="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-xs font-medium text-teal-700">
-                        {ISSUE_LABEL[i] ?? i}
+                        {issueLabels[i] ?? i}
                       </span>
                     ))}
                   </div>

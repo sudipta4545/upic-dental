@@ -1,4 +1,5 @@
 import { db } from './db'
+import { DEFAULT_SERVICE_LABELS, DEFAULT_ISSUE_LABELS } from './labelDefaults'
 
 export type NotifyChannel = 'both' | 'sms' | 'email' | 'none'
 export type OutreachChannel = 'both' | 'sms' | 'email'
@@ -26,22 +27,8 @@ export const SETTING_DEFAULTS: SystemSettings = {
   outreach_channels:       'both',
   outreach_expiry_minutes: 15,
   followup_delay_hours:    24,
-  service_labels: JSON.stringify({
-    tooth_pain:         'Tooth Pain',
-    swelling_infection: 'Swelling / Infection',
-    broken_tooth:       'Broken Tooth',
-    bleeding:           'Bleeding',
-    extraction:         'Extraction',
-    root_canal:         'Root Canal',
-    other_emergency:    'Other Emergency',
-  }),
-  issue_labels: JSON.stringify({
-    tooth_pain:         'Tooth Pain',
-    swelling_infection: 'Swelling / Infection',
-    broken_tooth:       'Broken Tooth',
-    bleeding:           'Bleeding',
-    other:              'Other',
-  }),
+  service_labels: JSON.stringify(DEFAULT_SERVICE_LABELS),
+  issue_labels:   JSON.stringify(DEFAULT_ISSUE_LABELS),
 }
 
 type SettingKey = keyof SystemSettings

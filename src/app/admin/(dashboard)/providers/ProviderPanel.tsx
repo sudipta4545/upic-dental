@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useId } from 'react'
 import { useRealtimeTick } from '@/components/dashboard/RealTimeProvider'
 import type { ProviderListItem, ProviderAdminDetail } from '@/types'
+import { useLabels } from '@/lib/labelsContext'
 
 interface EditForm {
   practice_name: string
@@ -39,23 +40,11 @@ const EMPTY_CREATE: CreateForm = {
   availability_notes: '',
 }
 
-const EMERGENCY_SERVICE_OPTIONS = [
-  { value: 'tooth_pain', label: 'Tooth pain' },
-  { value: 'swelling_infection', label: 'Swelling / infection' },
-  { value: 'broken_tooth', label: 'Broken tooth' },
-  { value: 'bleeding', label: 'Bleeding' },
-  { value: 'extraction', label: 'Extraction' },
-  { value: 'root_canal', label: 'Root canal' },
-  { value: 'other_emergency', label: 'Other emergency' },
-]
-
-const SERVICE_LABEL: Record<string, string> = Object.fromEntries(
-  EMERGENCY_SERVICE_OPTIONS.map(({ value, label }) => [value, label])
-)
-
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export default function ProviderPanel() {
+  const { serviceLabels } = useLabels()
+  const emergencyServiceOptions = Object.entries(serviceLabels).map(([value, label]) => ({ value, label }))
   const uid = useId()
   const [providers, setProviders] = useState<ProviderListItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -324,7 +313,7 @@ export default function ProviderPanel() {
                 <div className="flex flex-wrap gap-1 mb-3">
                   {p.emergency_services.slice(0, 3).map((s) => (
                     <span key={s} className="rounded-full bg-teal-500 text-white border border-teal-400 px-2 py-0.5 text-xs font-medium">
-                      {SERVICE_LABEL[s] ?? s}
+                      {serviceLabels[s] ?? s}
                     </span>
                   ))}
                   {p.emergency_services.length > 3 && (
@@ -386,7 +375,7 @@ export default function ProviderPanel() {
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
                         {p.emergency_services.slice(0, 2).map((s) => (
-                          <span key={s} className="rounded-full bg-teal-500 text-white border border-teal-400 px-2 py-0.5 text-xs font-medium">{SERVICE_LABEL[s] ?? s}</span>
+                          <span key={s} className="rounded-full bg-teal-500 text-white border border-teal-400 px-2 py-0.5 text-xs font-medium">{serviceLabels[s] ?? s}</span>
                         ))}
                         {p.emergency_services.length > 2 && (
                           <span className="rounded-full bg-slate-200 text-slate-700 border border-slate-300 px-2 py-0.5 text-xs font-medium">+{p.emergency_services.length - 2}</span>
@@ -431,7 +420,7 @@ export default function ProviderPanel() {
               <div className="flex flex-wrap gap-1.5">
                 {viewProvider.emergency_services.map((s) => (
                   <span key={s} className="rounded-full bg-teal-500 text-white border border-teal-400 px-2.5 py-0.5 text-xs font-medium">
-                    {SERVICE_LABEL[s] ?? s}
+                    {serviceLabels[s] ?? s}
                   </span>
                 ))}
               </div>
@@ -465,6 +454,7 @@ export default function ProviderPanel() {
               showAddress
               onField={(k, v) => setCreateField(k as keyof CreateForm, v as never)}
               onToggleService={toggleCreateService}
+              emergencyServiceOptions={emergencyServiceOptions}
             />
             <div className="flex gap-3 pt-2">
               <button type="submit" disabled={isCreating} className="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed">
@@ -489,6 +479,7 @@ export default function ProviderPanel() {
               showAddress
               onField={(k, v) => setEditField(k as keyof EditForm, v as never)}
               onToggleService={toggleEditService}
+              emergencyServiceOptions={emergencyServiceOptions}
             />
             <div className="flex gap-3 pt-2">
               <button type="submit" disabled={isSavingEdit} className="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-60">
@@ -554,6 +545,7 @@ function ProviderFormFields({
   showAddress,
   onField,
   onToggleService,
+  emergencyServiceOptions,
 }: {
   uid: string
   form: Record<string, unknown>
@@ -561,6 +553,7 @@ function ProviderFormFields({
   showAddress: boolean
   onField: (key: string, value: unknown) => void
   onToggleService: (val: string) => void
+  emergencyServiceOptions: { value: string; label: string }[]
 }) {
   const services = form.emergency_services as string[]
 
@@ -620,7 +613,7 @@ function ProviderFormFields({
           Emergency services <span className="text-red-500">*</span>
         </legend>
         <div className="flex flex-wrap gap-2">
-          {EMERGENCY_SERVICE_OPTIONS.map(({ value, label }) => (
+          {emergencyServiceOptions.map(({ value, label }) => (
             <label key={value} className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all duration-200 ${services.includes(value) ? 'border-teal-500 bg-teal-500 text-white' : 'border-slate-200 bg-white/70 text-slate-600 hover:border-slate-300 backdrop-blur-sm'}`}>
               <input type="checkbox" className="sr-only" checked={services.includes(value)} onChange={() => onToggleService(value)} />
               {label}

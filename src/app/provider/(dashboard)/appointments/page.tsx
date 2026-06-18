@@ -2,16 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import type { ProviderOutreachLog } from '@/types'
-
-// ── Constants ──────────────────────────────────────────────────────────────────
-
-const ISSUE_LABEL: Record<string, string> = {
-  tooth_pain: 'Tooth pain',
-  swelling_infection: 'Swelling / Infection',
-  broken_tooth: 'Broken tooth',
-  bleeding: 'Bleeding',
-  other: 'Other',
-}
+import { useLabels } from '@/lib/labelsContext'
 
 const URGENCY: Record<string, { pill: string; label: string }> = {
   urgent:   { pill: 'bg-red-500 text-white border border-red-400',         label: 'Urgent' },
@@ -303,12 +294,13 @@ function AppointmentCard({
   onAction: (caseId: string, caseNumber: string, action: { status: string; label: string; color: string }) => void
   onReschedule: (caseId: string, caseNumber: string, currentApptAt: string | null) => void
 }) {
+  const { issueLabels } = useLabels()
   const c = log.case
   const status = c.status
   const urgency = URGENCY[c.urgency]
   const caseStatus = CASE_STATUS[status]
   const actions = NEXT_ACTIONS[status] ?? []
-  const issues = c.issue_categories.map((i) => ISSUE_LABEL[i] ?? i)
+  const issues = c.issue_categories.map((i) => issueLabels[i] ?? i)
   const isScheduled = status === 'appointment_scheduled'
 
   return (

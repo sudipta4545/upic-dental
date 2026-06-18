@@ -2,18 +2,11 @@
 
 import { useState, useEffect } from 'react'
 import type { ProviderProfile } from '@/types'
-
-const ALL_SERVICES: { value: string; label: string }[] = [
-  { value: 'tooth_pain',         label: 'Tooth pain' },
-  { value: 'swelling_infection', label: 'Swelling / infection' },
-  { value: 'broken_tooth',       label: 'Broken tooth' },
-  { value: 'bleeding',           label: 'Bleeding' },
-  { value: 'extraction',         label: 'Extraction' },
-  { value: 'root_canal',         label: 'Root canal' },
-  { value: 'other_emergency',    label: 'Other emergency' },
-]
+import { useLabels } from '@/lib/labelsContext'
 
 export default function ProviderSettingsPage() {
+  const { serviceLabels } = useLabels()
+  const allServices = Object.entries(serviceLabels).map(([value, label]) => ({ value, label }))
   const [profile, setProfile] = useState<ProviderProfile | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -203,7 +196,7 @@ export default function ProviderSettingsPage() {
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Emergency services</p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {ALL_SERVICES.map(({ value, label }) => {
+                {allServices.map(({ value, label }) => {
                   const checked = (editForm.emergency_services ?? []).includes(value)
                   return (
                     <label key={value} className="flex items-center gap-2 cursor-pointer select-none">

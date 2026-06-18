@@ -7,6 +7,12 @@ import type { SystemSettings, NotifyChannel, OutreachChannel } from '@/lib/setti
 
 type Tab = 'notifications' | 'outreach' | 'services' | 'issues'
 
+interface AddItemState {
+  key: string
+  label: string
+  keyTouched: boolean
+}
+
 // ── Constants ──────────────────────────────────────────────────────────────────
 
 const NOTIFY_EVENTS: { key: keyof SystemSettings; label: string; description: string }[] = [
@@ -29,14 +35,9 @@ const OUTREACH_CHANNEL_OPTIONS: { value: OutreachChannel; label: string; icon: s
   { value: 'email', label: 'Email only',  icon: '✉️' },
 ]
 
-const EMERGENCY_SERVICES = [
-  'tooth_pain', 'swelling_infection', 'broken_tooth',
-  'bleeding', 'extraction', 'root_canal', 'other_emergency',
-]
-
-const ISSUE_CATEGORIES = [
-  'tooth_pain', 'swelling_infection', 'broken_tooth', 'bleeding', 'other',
-]
+function toSlugKey(label: string): string {
+  return label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
+}
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -66,6 +67,8 @@ function SaveButton({ saving, dirty, onClick }: { saving: boolean; dirty: boolea
 
 // ── Main page ──────────────────────────────────────────────────────────────────
 
+const BLANK_ADD: AddItemState = { key: '', label: '', keyTouched: false }
+
 export default function SettingsPage() {
   const [settings, setSettings] = useState<SystemSettings | null>(null)
   const [draft, setDraft] = useState<Partial<Record<keyof SystemSettings, string>>>({})
@@ -74,6 +77,8 @@ export default function SettingsPage() {
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('notifications')
+  const [addService, setAddService] = useState<AddItemState | null>(null)
+  const [addIssue, setAddIssue] = useState<AddItemState | null>(null)
 
   const fetchSettings = useCallback(async () => {
     const res = await fetch('/api/admin/settings')
@@ -126,6 +131,18 @@ export default function SettingsPage() {
   function setLabel(key: 'service_labels' | 'issue_labels', itemKey: string, value: string) {
     const labels = getLabels(key)
     labels[itemKey] = value
+    setDraftValue(key, JSON.stringify(labels))
+  }
+
+  function deleteLabel(key: 'service_labels' | 'issue_labels', itemKey: string) {
+    const labels = getLabels(key)
+    delete labels[itemKey]
+    setDraftValue(key, JSON.stringify(labels))
+  }
+
+  function addLabelItem(key: 'service_labels' | 'issue_labels', itemKey: string, label: string) {
+    const labels = getLabels(key)
+    labels[itemKey] = label
     setDraftValue(key, JSON.stringify(labels))
   }
 
@@ -347,29 +364,106 @@ export default function SettingsPage() {
             {tab === 'services' && (
               <SectionCard
                 title="Emergency Services"
-                description="Customise the display labels shown to patients and providers for each service type."
+                description="Add, rename, or remove the service types shown to patients and providers."
               >
-                <div className="space-y-3">
-                  {EMERGENCY_SERVICES.map((key) => {
-                    const labels = getLabels('service_labels')
-                    return (
-                      <div key={key} className="flex items-center gap-3">
-                        <span className="w-40 shrink-0 rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 font-mono text-[11px] text-slate-500">
-                          {key}
-                        </span>
+                <div className="space-y-2">
+                  {Object.entries(getLabels('service_labels')).map(([itemKey, itemLabel]) => (
+                    <div key={itemKey} className="flex items-center gap-2">
+                      <span className="w-40 shrink-0 rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 font-mono text-[11px] text-slate-500 truncate">
+                        {itemKey}
+                      </span>
+                      <input
+                        type="text"
+                        value={itemLabel}
+                        onChange={(e) => setLabel('service_labels', itemKey, e.target.value)}
+                        className="flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => deleteLabel('service_labels', itemKey)}
+                        title="Delete"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-500 hover:bg-red-100 transition"
+                      >
+                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Add row */}
+                {addService ? (
+                  <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50/60 p-3 space-y-2">
+                    <p className="text-xs font-semibold text-teal-700">New service</p>
+                    <div className="flex items-center gap-2">
+                      <div className="flex flex-col gap-1 w-40 shrink-0">
+                        <label className="text-[10px] font-medium text-gray-500 uppercase tracking-wide">Key (slug)</label>
                         <input
                           type="text"
-                          value={labels[key] ?? key}
-                          onChange={(e) => setLabel('service_labels', key, e.target.value)}
-                          placeholder={key}
-                          className="flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                          value={addService.key}
+                          onChange={(e) => setAddService((s) => s ? { ...s, key: e.target.value.replace(/[^a-z0-9_]/g, ''), keyTouched: true } : s)}
+                          placeholder="e.g. jaw_pain"
+                          className="rounded-lg border border-gray-200 px-2.5 py-1.5 font-mono text-[11px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500"
                         />
                       </div>
-                    )
-                  })}
-                </div>
-                <p className="mt-4 text-xs text-gray-400">
-                  These labels appear in case cards, filter chips, and notification messages. The internal key (left) is used in code and is not changeable.
+                      <div className="flex flex-col gap-1 flex-1">
+                        <label className="text-[10px] font-medium text-gray-500 uppercase tracking-wide">Display label</label>
+                        <input
+                          type="text"
+                          value={addService.label}
+                          onChange={(e) => {
+                            const label = e.target.value
+                            setAddService((s) => s ? {
+                              ...s,
+                              label,
+                              key: s.keyTouched ? s.key : toSlugKey(label),
+                            } : s)
+                          }}
+                          placeholder="e.g. Jaw Pain"
+                          className="rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        />
+                      </div>
+                    </div>
+                    {addService.key && getLabels('service_labels')[addService.key] !== undefined && (
+                      <p className="text-[11px] text-red-500">Key &quot;{addService.key}&quot; already exists.</p>
+                    )}
+                    <div className="flex gap-2 justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setAddService(null)}
+                        className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 transition"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!addService.key || !addService.label || getLabels('service_labels')[addService.key] !== undefined}
+                        onClick={() => {
+                          addLabelItem('service_labels', addService.key, addService.label)
+                          setAddService(null)
+                        }}
+                        className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-40 transition"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAddService({ ...BLANK_ADD })}
+                    className="mt-3 flex items-center gap-1.5 rounded-xl border border-dashed border-teal-300 px-3 py-2 text-xs font-semibold text-teal-600 hover:border-teal-400 hover:bg-teal-50 transition"
+                  >
+                    <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                    Add service
+                  </button>
+                )}
+
+                <p className="mt-3 text-xs text-gray-400">
+                  The key (slug) is used internally and cannot be changed after creation.
                 </p>
               </SectionCard>
             )}
@@ -378,29 +472,106 @@ export default function SettingsPage() {
             {tab === 'issues' && (
               <SectionCard
                 title="Issue Categories"
-                description="Customise the display labels shown to patients when they describe their dental issue."
+                description="Add, rename, or remove issue categories shown to patients in the intake form."
               >
-                <div className="space-y-3">
-                  {ISSUE_CATEGORIES.map((key) => {
-                    const labels = getLabels('issue_labels')
-                    return (
-                      <div key={key} className="flex items-center gap-3">
-                        <span className="w-40 shrink-0 rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 font-mono text-[11px] text-slate-500">
-                          {key}
-                        </span>
+                <div className="space-y-2">
+                  {Object.entries(getLabels('issue_labels')).map(([itemKey, itemLabel]) => (
+                    <div key={itemKey} className="flex items-center gap-2">
+                      <span className="w-40 shrink-0 rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 font-mono text-[11px] text-slate-500 truncate">
+                        {itemKey}
+                      </span>
+                      <input
+                        type="text"
+                        value={itemLabel}
+                        onChange={(e) => setLabel('issue_labels', itemKey, e.target.value)}
+                        className="flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => deleteLabel('issue_labels', itemKey)}
+                        title="Delete"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-500 hover:bg-red-100 transition"
+                      >
+                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Add row */}
+                {addIssue ? (
+                  <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50/60 p-3 space-y-2">
+                    <p className="text-xs font-semibold text-teal-700">New issue category</p>
+                    <div className="flex items-center gap-2">
+                      <div className="flex flex-col gap-1 w-40 shrink-0">
+                        <label className="text-[10px] font-medium text-gray-500 uppercase tracking-wide">Key (slug)</label>
                         <input
                           type="text"
-                          value={labels[key] ?? key}
-                          onChange={(e) => setLabel('issue_labels', key, e.target.value)}
-                          placeholder={key}
-                          className="flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                          value={addIssue.key}
+                          onChange={(e) => setAddIssue((s) => s ? { ...s, key: e.target.value.replace(/[^a-z0-9_]/g, ''), keyTouched: true } : s)}
+                          placeholder="e.g. chipped_tooth"
+                          className="rounded-lg border border-gray-200 px-2.5 py-1.5 font-mono text-[11px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500"
                         />
                       </div>
-                    )
-                  })}
-                </div>
-                <p className="mt-4 text-xs text-gray-400">
-                  These labels appear in the patient intake form, case cards, and notification messages.
+                      <div className="flex flex-col gap-1 flex-1">
+                        <label className="text-[10px] font-medium text-gray-500 uppercase tracking-wide">Display label</label>
+                        <input
+                          type="text"
+                          value={addIssue.label}
+                          onChange={(e) => {
+                            const label = e.target.value
+                            setAddIssue((s) => s ? {
+                              ...s,
+                              label,
+                              key: s.keyTouched ? s.key : toSlugKey(label),
+                            } : s)
+                          }}
+                          placeholder="e.g. Chipped Tooth"
+                          className="rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        />
+                      </div>
+                    </div>
+                    {addIssue.key && getLabels('issue_labels')[addIssue.key] !== undefined && (
+                      <p className="text-[11px] text-red-500">Key &quot;{addIssue.key}&quot; already exists.</p>
+                    )}
+                    <div className="flex gap-2 justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setAddIssue(null)}
+                        className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 transition"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!addIssue.key || !addIssue.label || getLabels('issue_labels')[addIssue.key] !== undefined}
+                        onClick={() => {
+                          addLabelItem('issue_labels', addIssue.key, addIssue.label)
+                          setAddIssue(null)
+                        }}
+                        className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-40 transition"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAddIssue({ ...BLANK_ADD })}
+                    className="mt-3 flex items-center gap-1.5 rounded-xl border border-dashed border-teal-300 px-3 py-2 text-xs font-semibold text-teal-600 hover:border-teal-400 hover:bg-teal-50 transition"
+                  >
+                    <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                    Add category
+                  </button>
+                )}
+
+                <p className="mt-3 text-xs text-gray-400">
+                  The key (slug) is used internally and cannot be changed after creation.
                 </p>
               </SectionCard>
             )}
