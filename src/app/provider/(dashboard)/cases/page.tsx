@@ -15,6 +15,7 @@ const TABS: { label: string; filter: string | null; by: 'log' | 'case' | null }[
   { label: 'Expired',         filter: 'expired',              by: 'log'  },
   { label: 'Contacted',       filter: 'contacted',            by: 'case' },
   { label: 'Appt. Scheduled', filter: 'appointment_scheduled', by: 'case' },
+  { label: 'Closed',          filter: 'closed',               by: 'case' },
 ]
 
 const URGENCY: Record<string, { pill: string; bar: string; label: string }> = {
@@ -152,6 +153,7 @@ export default function ProviderCasesPage() {
     expired:               logs.filter(l => effectiveStatus(l) === 'expired').length,
     contacted:             logs.filter(l => l.case.status === 'contacted').length,
     appointment_scheduled: logs.filter(l => l.case.status === 'appointment_scheduled').length,
+    closed:                logs.filter(l => l.case.status === 'closed').length,
   }
   const pendingCount = counts.sent
 
