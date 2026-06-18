@@ -26,6 +26,7 @@ interface ProviderGeoRow {
   dentist_last: string
   address_city: string
   address_state: string
+  phone: string
   emergency_services: string[]
   service_radius_miles: number
   available_updated_at: Date | null
@@ -92,6 +93,7 @@ export async function POST(req: NextRequest) {
       p.dentist_last,
       p.address_city,
       p.address_state,
+      p.phone,
       p.emergency_services,
       p.service_radius_miles,
       p.available_updated_at,
@@ -132,6 +134,7 @@ export async function POST(req: NextRequest) {
       dentist_last: row.dentist_last,
       address_city: row.address_city,
       address_state: row.address_state,
+      phone: row.phone,
       emergency_services: row.emergency_services,
       distance_miles: m.distanceMiles,
     }
