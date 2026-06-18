@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 const PROVIDER_NAV_ITEMS = [
   {
-    href: '/provider/dashboard',
+    href: '/provider',
     exact: true,
     label: 'Overview',
     icon: (
@@ -21,7 +21,7 @@ const PROVIDER_NAV_ITEMS = [
     ),
   },
   {
-    href: '/provider/dashboard/cases',
+    href: '/provider/cases',
     exact: false,
     label: 'My Cases',
     icon: (

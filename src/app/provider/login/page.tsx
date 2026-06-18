@@ -30,7 +30,7 @@ export default function ProviderLoginPage() {
         setError('Invalid email or password.')
         document.getElementById(`${uid}-email`)?.focus()
       } else {
-        router.push('/provider/dashboard')
+        router.push('/provider')
         router.refresh()
       }
     } catch {
