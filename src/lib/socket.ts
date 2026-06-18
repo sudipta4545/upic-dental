@@ -4,16 +4,26 @@ import { createAdapter } from '@socket.io/redis-adapter'
 import { getToken } from 'next-auth/jwt'
 import type { SocketEvents } from '@/types'
 
-let io: Server | null = null
+// Store on globalThis so the singleton is shared between server.ts (native require)
+// and Next.js API routes (webpack bundle) — same pattern as db.ts / Prisma.
+const g = globalThis as unknown as { __socketIO?: Server }
 
 export function getSocketServer(httpServer?: HTTPServer): Server | null {
-  if (!io) {
+  if (!g.__socketIO) {
+    const { createClient } = require('ioredis') as { createClient: (url: string) => { duplicate(): unknown } }
+    const REDIS_URL = process.env.REDIS_URL ?? 'redis://localhost:6379'
+    const pubClient = createClient(REDIS_URL)
+    const subClient = pubClient.duplicate()
+
     if (!httpServer) {
-      // Called from worker process — no HTTP server available, emit is a no-op
-      return null
+      // Worker process: headless relay — binds no HTTP port, emits via Redis pub/sub
+      const headless = new Server()
+      headless.adapter(createAdapter(pubClient, subClient))
+      g.__socketIO = headless
+      return headless
     }
 
-    io = new Server(httpServer, {
+    const io = new Server(httpServer, {
       cors: {
         origin: process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
         credentials: true,
@@ -21,10 +31,6 @@ export function getSocketServer(httpServer?: HTTPServer): Server | null {
       path: '/api/socket',
     })
 
-    // Redis adapter enables emitting from worker processes via pub/sub
-    const { createClient } = require('ioredis')
-    const pubClient = createClient(process.env.REDIS_URL ?? 'redis://localhost:6379')
-    const subClient = pubClient.duplicate()
     io.adapter(createAdapter(pubClient, subClient))
 
     // Only ops-role sessions may connect and join the ops room
@@ -56,16 +62,9 @@ export function getSocketServer(httpServer?: HTTPServer): Server | null {
     io.on('connection', (socket) => {
       socket.join('ops')
     })
+
+    g.__socketIO = io
   }
 
-  return io!
-}
-
-// Emit from the Next.js API routes (same process as the HTTP server)
-export function emitToOps<K extends keyof SocketEvents>(
-  event: K,
-  data: SocketEvents[K]
-): void {
-  if (!io) return
-  io.to('ops').emit(event, data)
+  return g.__socketIO ?? null
 }

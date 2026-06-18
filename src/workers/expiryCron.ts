@@ -8,15 +8,16 @@ import { OUTREACH_EXPIRY_WINDOW_MS } from '@/lib/queue'
 
 function emitOpsAlert(
   caseId: string,
-  caseNumber: string | undefined,
+  caseNumber: string,
   finalStatus: 'outreach_expired' | 'no_acceptance'
 ) {
   try {
-    getSocketServer()?.to('ops').emit('case.outreach_expired', {
-      caseId,
-      caseNumber,
-      finalStatus,
-    })
+    const io = getSocketServer()
+    if (finalStatus === 'no_acceptance') {
+      io?.to('ops').emit('case.no_acceptance', { caseId, caseNumber })
+    } else {
+      io?.to('ops').emit('case.outreach_expired', { caseId, caseNumber })
+    }
   } catch {
     // non-fatal; ops can refresh manually
   }

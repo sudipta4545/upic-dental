@@ -180,13 +180,13 @@ export interface FollowupJobPayload {
 
 export interface SocketEvents {
   'case.created': { caseId: string; caseNumber: string; urgency: Urgency; status: CaseStatus }
-  'case.status_changed': { caseId: string; fromStatus: CaseStatus | null; toStatus: CaseStatus }
+  'case.status_changed': { caseId: string; fromStatus: CaseStatus | null; toStatus: CaseStatus; alert?: string }
   'case.matched': { caseId: string; matchCount: number }
   'case.no_match': { caseId: string }
   'case.accepted': { caseId: string; providerId: string }
-  'case.handed_off': { caseId: string; handedOffAt: string }
-  'case.outreach_expired': { caseId: string }
-  'case.no_acceptance': { caseId: string }
+  'case.handed_off': { caseId: string; caseNumber: string; providerName: string }
+  'case.outreach_expired': { caseId: string; caseNumber: string }
+  'case.no_acceptance': { caseId: string; caseNumber: string }
   'provider.availability_changed': { providerId: string; available: boolean }
 }
 
