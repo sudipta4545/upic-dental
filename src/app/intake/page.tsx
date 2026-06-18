@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useId, type ChangeEvent, type FormEvent } from 'react'
+import { useState, useEffect, useId, type ChangeEvent, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { z } from 'zod'
 import type { IssueCategory, Urgency, ProviderOption } from '@/types'
@@ -95,7 +95,15 @@ export default function IntakePage() {
     insurance_text: '',
   })
   const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null)
   const [photoError, setPhotoError] = useState<string | null>(null)
+
+  // Revoke object URL on unmount to avoid memory leaks
+  useEffect(() => {
+    return () => {
+      if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl)
+    }
+  }, [photoPreviewUrl])
   const [errors, setErrors] = useState<FieldErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -134,21 +142,36 @@ export default function IntakePage() {
     setPhotoError(null)
     if (!file) {
       setPhotoFile(null)
+      if (photoPreviewUrl) { URL.revokeObjectURL(photoPreviewUrl); setPhotoPreviewUrl(null) }
       return
     }
     if (!ACCEPTED_PHOTO_TYPES.includes(file.type)) {
       setPhotoError('Only JPEG or PNG files are accepted')
       e.target.value = ''
       setPhotoFile(null)
+      if (photoPreviewUrl) { URL.revokeObjectURL(photoPreviewUrl); setPhotoPreviewUrl(null) }
       return
     }
     if (file.size > CLIENT_PHOTO_MAX_BYTES) {
       setPhotoError('Photo must be smaller than 5 MB')
       e.target.value = ''
       setPhotoFile(null)
+      if (photoPreviewUrl) { URL.revokeObjectURL(photoPreviewUrl); setPhotoPreviewUrl(null) }
       return
     }
+    if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl)
     setPhotoFile(file)
+    setPhotoPreviewUrl(URL.createObjectURL(file))
+  }
+
+  function removePhoto() {
+    if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl)
+    setPhotoFile(null)
+    setPhotoPreviewUrl(null)
+    setPhotoError(null)
+    // Reset the file input so the same file can be re-selected
+    const input = document.getElementById(fieldId('photo')) as HTMLInputElement | null
+    if (input) input.value = ''
   }
 
   // ── Step 1: validate + search for providers ──────────────────────────────────
@@ -442,7 +465,7 @@ export default function IntakePage() {
             </legend>
             <p className="mb-3 text-xs sm:text-sm text-gray-600">Select all that apply.</p>
 
-            <div className="space-y-2" role="group">
+            <div className="space-y-2">
               {ISSUE_OPTIONS.map(({ value, label }) => (
                 <label
                   key={value}
@@ -490,7 +513,10 @@ export default function IntakePage() {
                   onChange={(e) => set('issue_other_text', e.target.value)}
                   aria-required="true"
                   aria-invalid={!!errors.issue_other_text}
-                  aria-describedby={errors.issue_other_text ? errorId('issue_other_text') : undefined}
+                  aria-describedby={[
+                    errors.issue_other_text ? errorId('issue_other_text') : null,
+                    `${uid}-other-count`,
+                  ].filter(Boolean).join(' ') || undefined}
                   className={`mt-1 block w-full rounded-lg border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 ${
                     errors.issue_other_text
                       ? 'border-red-400 bg-red-50'
@@ -506,7 +532,7 @@ export default function IntakePage() {
                   ) : (
                     <span />
                   )}
-                  <span className="text-xs text-gray-400">
+                  <span id={`${uid}-other-count`} className="text-xs text-gray-400" aria-live="polite">
                     {values.issue_other_text.length}/500
                   </span>
                 </div>
@@ -730,33 +756,62 @@ export default function IntakePage() {
                 Photo of issue{' '}
                 <span className="font-normal text-gray-400">(optional)</span>
               </label>
-              <div className="mt-1">
-                <input
-                  id={fieldId('photo')}
-                  name="photo"
-                  type="file"
-                  accept="image/jpeg,image/png"
-                  onChange={handlePhotoChange}
-                  aria-describedby={
-                    photoError ? `${uid}-photo-error` : `${uid}-photo-hint`
-                  }
-                  aria-invalid={!!photoError}
-                  className="block w-full text-sm text-gray-600 file:mr-4 file:rounded-lg file:border-0 file:bg-teal-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-teal-700 hover:file:bg-teal-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
-                />
-                {photoError ? (
-                  <p
-                    id={`${uid}-photo-error`}
-                    role="alert"
-                    className="mt-1 text-sm text-red-600"
-                  >
-                    {photoError}
-                  </p>
-                ) : (
-                  <p id={`${uid}-photo-hint`} className="mt-1 text-xs text-gray-400">
-                    JPEG or PNG, max 5 MB
-                  </p>
-                )}
-              </div>
+
+              {/* Preview card — shown after a valid file is selected */}
+              {photoFile && photoPreviewUrl ? (
+                <div
+                  className="mt-2 flex items-start gap-3 rounded-xl border border-teal-200 bg-teal-50/60 p-3"
+                  role="region"
+                  aria-label="Selected photo preview"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={photoPreviewUrl}
+                    alt="Preview of uploaded dental photo"
+                    className="h-16 w-16 rounded-lg object-cover border border-teal-200 shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-gray-800">
+                      {photoFile.name}
+                    </p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {(photoFile.size / 1024).toFixed(0)} KB · {photoFile.type === 'image/jpeg' ? 'JPEG' : 'PNG'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={removePhoto}
+                      className="mt-2 text-xs font-medium text-red-600 hover:text-red-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-500 rounded"
+                      aria-label={`Remove photo ${photoFile.name}`}
+                    >
+                      Remove photo
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-1">
+                  <input
+                    id={fieldId('photo')}
+                    name="photo"
+                    type="file"
+                    accept="image/jpeg,image/png"
+                    onChange={handlePhotoChange}
+                    aria-describedby={photoError ? `${uid}-photo-error` : `${uid}-photo-hint`}
+                    aria-invalid={!!photoError}
+                    className="block w-full text-sm text-gray-600 file:mr-4 file:rounded-lg file:border-0 file:bg-teal-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-teal-700 hover:file:bg-teal-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                  />
+                </div>
+              )}
+
+
+              {photoError ? (
+                <p id={`${uid}-photo-error`} role="alert" className="mt-1 text-sm text-red-600">
+                  {photoError}
+                </p>
+              ) : (
+                <p id={`${uid}-photo-hint`} className="mt-1 text-xs text-gray-400">
+                  JPEG or PNG, max 5 MB
+                </p>
+              )}
             </div>
           </div>
 
