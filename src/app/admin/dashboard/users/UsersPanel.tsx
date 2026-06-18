@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import CreateUserSlideOver from './CreateUserSlideOver'
+import EditUserSlideOver from './EditUserSlideOver'
 
 type UserRole = 'ops' | 'provider' | 'patient'
 
@@ -39,6 +40,7 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [showCreate, setShowCreate] = useState(false)
+  const [editUser, setEditUser] = useState<OpsUser | null>(null)
 
   async function loadUsers() {
     setLoading(true)
@@ -109,6 +111,11 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
   function handleCreated(user: OpsUser) {
     setUsers(prev => [...prev, user])
     setSuccess(`Account created for ${user.name}`)
+  }
+
+  function handleUpdated(user: OpsUser) {
+    setUsers(prev => prev.map(u => u.id === user.id ? user : u))
+    setSuccess(`${user.name} updated successfully`)
   }
 
   const filtered = roleFilter === 'all' ? users : users.filter(u => u.role === roleFilter)
@@ -234,20 +241,30 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleToggle(user)}
-                    disabled={toggling === user.id || isCurrentUser}
-                    aria-label={`${user.active ? 'Deactivate' : 'Reactivate'} ${user.name}`}
-                    title={isCurrentUser ? 'Cannot deactivate your own account' : undefined}
-                    className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition disabled:opacity-40 ${
-                      user.active
-                        ? 'bg-red-50 text-red-600 hover:bg-red-100 ring-1 ring-red-200'
-                        : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 ring-1 ring-emerald-200'
-                    }`}
-                  >
-                    {toggling === user.id ? '…' : user.active ? 'Deactivate' : 'Reactivate'}
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => { setError(null); setSuccess(null); setEditUser(user) }}
+                      aria-label={`Edit ${user.name}`}
+                      className="rounded-lg bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 ring-1 ring-slate-200 transition"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggle(user)}
+                      disabled={toggling === user.id || isCurrentUser}
+                      aria-label={`${user.active ? 'Deactivate' : 'Reactivate'} ${user.name}`}
+                      title={isCurrentUser ? 'Cannot deactivate your own account' : undefined}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-medium transition disabled:opacity-40 ${
+                        user.active
+                          ? 'bg-red-50 text-red-600 hover:bg-red-100 ring-1 ring-red-200'
+                          : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 ring-1 ring-emerald-200'
+                      }`}
+                    >
+                      {toggling === user.id ? '…' : user.active ? 'Deactivate' : 'Reactivate'}
+                    </button>
+                  </div>
                 </li>
               )
             })}
@@ -260,6 +277,15 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
           providers={providers}
           onClose={() => setShowCreate(false)}
           onCreated={handleCreated}
+        />
+      )}
+
+      {editUser && (
+        <EditUserSlideOver
+          user={editUser}
+          providers={providers}
+          onClose={() => setEditUser(null)}
+          onUpdated={handleUpdated}
         />
       )}
     </>
