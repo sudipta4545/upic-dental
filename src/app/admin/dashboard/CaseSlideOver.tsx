@@ -1,77 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-
-// ── Types ──────────────────────────────────────────────────────────────────────
-
-interface CaseDetail {
-  id: string
-  case_number: string
-  status: string
-  urgency: string
-  risk_level: string
-  issue_categories: string[]
-  issue_other_text: string | null
-  patient_first: string
-  patient_last: string
-  patient_phone: string
-  patient_email: string
-  patient_zip: string
-  insurance_text: string | null
-  photo_url: string | null
-  ops_notes: string | null
-  created_at: string
-  updated_at: string
-  handed_off_at: string | null
-  closed_at: string | null
-  accepted_provider: {
-    id: string
-    practice_name: string
-    dentist_first: string
-    dentist_last: string
-    phone: string
-    email: string
-    address_city: string
-    address_state: string
-  } | null
-  status_history: {
-    id: string
-    from_status: string | null
-    to_status: string
-    changed_by: string
-    note: string | null
-    created_at: string
-  }[]
-  matches: {
-    id: string
-    rank: number
-    score: number
-    distance_miles: number
-    matched_services: string[]
-    provider: {
-      id: string
-      practice_name: string
-      dentist_first: string
-      dentist_last: string
-      address_city: string
-      address_state: string
-      available: boolean
-    }
-  }[]
-  outreach_logs: {
-    id: string
-    channel: string
-    status: string
-    sent_at: string
-    responded_at: string | null
-    provider: {
-      id: string
-      practice_name: string
-      dentist_first: string
-      dentist_last: string
-    }
-  }[]
-}
+import type { CaseAdminDetail } from '@/types'
 
 // ── Badge maps ─────────────────────────────────────────────────────────────────
 
@@ -188,7 +118,7 @@ interface Props {
 }
 
 export default function CaseSlideOver({ caseId, onClose, providerLogId, onRespond }: Props) {
-  const [data, setData] = useState<CaseDetail | null>(null)
+  const [data, setData] = useState<CaseAdminDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [responding, setResponding] = useState<'accept' | 'decline' | null>(null)
@@ -202,7 +132,7 @@ export default function CaseSlideOver({ caseId, onClose, providerLogId, onRespon
       try {
         const r = await fetch(`/api/cases/${caseId}`)
         if (!r.ok) throw new Error('Failed to load')
-        const d = (await r.json()) as CaseDetail
+        const d = (await r.json()) as CaseAdminDetail
         if (!cancelled) setData(d)
       } catch {
         if (!cancelled) setError('Could not load case details')

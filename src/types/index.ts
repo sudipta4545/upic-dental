@@ -190,6 +190,167 @@ export interface SocketEvents {
   'provider.availability_changed': { providerId: string; available: boolean }
 }
 
+// ── Intake ────────────────────────────────────────────────────────────────────
+
+export interface ProviderOption {
+  id: string
+  practice_name: string
+  dentist_first: string
+  dentist_last: string
+  address_city: string
+  address_state: string
+  phone: string
+  emergency_services: string[]
+  distance_miles: number
+}
+
+export interface CaseStatusApiResponse {
+  status: string
+  case_number: string
+  needs_selection: boolean
+  has_active_outreach: boolean
+  has_prior_decline: boolean
+  has_expired_outreach: boolean
+  selection_providers: ProviderOption[]
+  current_outreach: { practice_name: string; notified_at: string } | null
+  accepted_provider: {
+    practice_name: string
+    dentist_first: string
+    dentist_last: string
+    phone: string
+    distance_miles: number | null
+  } | null
+}
+
+// ── Provider dashboard ────────────────────────────────────────────────────────
+
+export interface ProviderOutreachLog {
+  id: string
+  channel: string
+  status: string
+  sent_at: string
+  responded_at: string | null
+  case: {
+    id: string
+    case_number: string
+    urgency: string
+    issue_categories: string[]
+    patient_zip: string
+    status: string
+    created_at: string
+  }
+}
+
+export interface ProviderProfile {
+  id: string
+  practice_name: string
+  dentist_first: string
+  dentist_last: string
+  phone: string
+  email: string
+  address_street: string
+  address_city: string
+  address_state: string
+  address_zip: string
+  service_radius_miles: number
+  emergency_services: string[]
+  availability_notes: string | null
+  accepts_new_patients: boolean
+  available: boolean
+  available_updated_at: string | null
+  outreach_logs: ProviderOutreachLog[]
+}
+
+// ── Admin panel ───────────────────────────────────────────────────────────────
+
+export interface ProviderAdminDetail extends ProviderListItem {
+  phone: string
+  email: string
+  address_street: string
+  address_zip: string
+  availability_notes: string | null
+  accepts_new_patients: boolean
+  availability_toggle_url: string
+  created_at: string
+  updated_at: string
+}
+
+export interface CaseAdminDetail {
+  id: string
+  case_number: string
+  status: string
+  urgency: string
+  risk_level: string
+  issue_categories: string[]
+  issue_other_text: string | null
+  patient_first: string
+  patient_last: string
+  patient_phone: string
+  patient_email: string
+  patient_zip: string
+  insurance_text: string | null
+  photo_url: string | null
+  ops_notes: string | null
+  created_at: string
+  updated_at: string
+  handed_off_at: string | null
+  closed_at: string | null
+  accepted_provider: {
+    id: string
+    practice_name: string
+    dentist_first: string
+    dentist_last: string
+    phone: string
+    email: string
+    address_city: string
+    address_state: string
+  } | null
+  status_history: {
+    id: string
+    from_status: string | null
+    to_status: string
+    changed_by: string
+    note: string | null
+    created_at: string
+  }[]
+  matches: {
+    id: string
+    rank: number
+    score: number
+    distance_miles: number
+    matched_services: string[]
+    provider: {
+      id: string
+      practice_name: string
+      dentist_first: string
+      dentist_last: string
+      address_city: string
+      address_state: string
+      available: boolean
+    }
+  }[]
+  outreach_logs: {
+    id: string
+    channel: string
+    status: string
+    sent_at: string
+    responded_at: string | null
+    provider: {
+      id: string
+      practice_name: string
+      dentist_first: string
+      dentist_last: string
+    }
+  }[]
+}
+
+export interface CasesApiResponse {
+  cases: CaseListItem[]
+  total: number
+  page: number
+  per_page: number
+}
+
 // ── Dashboard stats ───────────────────────────────────────────────────────────
 
 export interface DashboardStats {

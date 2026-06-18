@@ -2,35 +2,7 @@
 
 import { useState, useEffect, useCallback, useId } from 'react'
 import { useRealtimeTick } from '@/components/dashboard/RealTimeProvider'
-
-// ── Types ──────────────────────────────────────────────────────────────────────
-
-interface ProviderRow {
-  id: string
-  practice_name: string
-  dentist_first: string
-  dentist_last: string
-  address_city: string
-  address_state: string
-  service_radius_miles: number
-  emergency_services: string[]
-  available: boolean
-  stale: boolean
-  available_updated_at: string | null
-  active: boolean
-}
-
-interface ProviderDetail extends ProviderRow {
-  phone: string
-  email: string
-  address_street: string
-  address_zip: string
-  availability_notes: string | null
-  accepts_new_patients: boolean
-  availability_toggle_url: string
-  created_at: string
-  updated_at: string
-}
+import type { ProviderListItem, ProviderAdminDetail } from '@/types'
 
 interface EditForm {
   practice_name: string
@@ -85,15 +57,15 @@ const SERVICE_LABEL: Record<string, string> = Object.fromEntries(
 
 export default function ProviderPanel() {
   const uid = useId()
-  const [providers, setProviders] = useState<ProviderRow[]>([])
+  const [providers, setProviders] = useState<ProviderListItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
 
   const [showCreate, setShowCreate] = useState(false)
-  const [viewProvider, setViewProvider] = useState<ProviderDetail | null>(null)
-  const [editProvider, setEditProvider] = useState<ProviderDetail | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<ProviderRow | null>(null)
+  const [viewProvider, setViewProvider] = useState<ProviderAdminDetail | null>(null)
+  const [editProvider, setEditProvider] = useState<ProviderAdminDetail | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<ProviderListItem | null>(null)
 
   const [createForm, setCreateForm] = useState<CreateForm>(EMPTY_CREATE)
   const [createErrors, setCreateErrors] = useState<Record<string, string>>({})
@@ -105,7 +77,7 @@ export default function ProviderPanel() {
   const [isSavingEdit, setIsSavingEdit] = useState(false)
 
   const [isDeleting, setIsDeleting] = useState(false)
-  const [reactivateTarget, setReactivateTarget] = useState<ProviderRow | null>(null)
+  const [reactivateTarget, setReactivateTarget] = useState<ProviderListItem | null>(null)
   const [isReactivating, setIsReactivating] = useState(false)
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
@@ -135,7 +107,7 @@ export default function ProviderPanel() {
     }
   }, [tick, providerEventTick])
 
-  async function fetchDetail(id: string): Promise<ProviderDetail | null> {
+  async function fetchDetail(id: string): Promise<ProviderAdminDetail | null> {
     const res = await fetch(`/api/dashboard/providers/${id}`)
     if (!res.ok) return null
     return res.json()

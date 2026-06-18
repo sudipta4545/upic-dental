@@ -1,31 +1,9 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import type { CaseStatus, Urgency, IssueCategory } from '@/types'
+import type { CaseStatus, Urgency, IssueCategory, CaseListItem, CasesApiResponse } from '@/types'
 import CaseSlideOver from './CaseSlideOver'
 import { useRealtimeTick } from '@/components/dashboard/RealTimeProvider'
-
-// ── Types ──────────────────────────────────────────────────────────────────────
-
-interface CaseRow {
-  id: string
-  case_number: string
-  status: CaseStatus
-  urgency: Urgency
-  risk_level: string
-  issue_categories: IssueCategory[]
-  patient_first: string
-  patient_zip: string
-  elapsed_minutes: number
-  created_at: string
-}
-
-interface CasesResponse {
-  cases: CaseRow[]
-  total: number
-  page: number
-  per_page: number
-}
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -73,7 +51,7 @@ function formatElapsed(minutes: number): string {
 
 export default function CaseQueue() {
   const [activeTab, setActiveTab] = useState(0)
-  const [data, setData] = useState<CasesResponse | null>(null)
+  const [data, setData] = useState<CasesApiResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
@@ -94,7 +72,7 @@ export default function CaseQueue() {
         if (currentStatus) params.set('status', currentStatus)
         const res = await fetch(`/api/dashboard/cases?${params}`)
         if (!res.ok) throw new Error('Failed to load cases')
-        const json: CasesResponse = await res.json()
+        const json: CasesApiResponse = await res.json()
         if (!cancelled) setData(json)
       } catch {
         if (!cancelled) setError('Could not load cases. Retrying…')

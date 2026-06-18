@@ -3,29 +3,9 @@
 import { useState, useId, type ChangeEvent, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { z } from 'zod'
+import type { IssueCategory, Urgency, ProviderOption } from '@/types'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
-
-type IssueCategory =
-  | 'tooth_pain'
-  | 'swelling_infection'
-  | 'broken_tooth'
-  | 'bleeding'
-  | 'other'
-
-type Urgency = 'urgent' | 'same_day' | 'next_day'
-
-interface ProviderOption {
-  id: string
-  practice_name: string
-  dentist_first: string
-  dentist_last: string
-  address_city: string
-  address_state: string
-  phone: string
-  emergency_services: string[]
-  distance_miles: number
-}
 
 interface FormValues {
   zip: string

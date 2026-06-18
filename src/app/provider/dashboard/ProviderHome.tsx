@@ -1,45 +1,7 @@
 'use client'
 
 import { useState, useEffect, useId } from 'react'
-
-// ── Types ──────────────────────────────────────────────────────────────────────
-
-interface OutreachLog {
-  id: string
-  channel: string
-  status: string
-  sent_at: string
-  responded_at: string | null
-  case: {
-    id: string
-    case_number: string
-    urgency: string
-    issue_categories: string[]
-    patient_zip: string
-    status: string
-    created_at: string
-  }
-}
-
-interface ProviderProfile {
-  id: string
-  practice_name: string
-  dentist_first: string
-  dentist_last: string
-  phone: string
-  email: string
-  address_street: string
-  address_city: string
-  address_state: string
-  address_zip: string
-  service_radius_miles: number
-  emergency_services: string[]
-  availability_notes: string | null
-  accepts_new_patients: boolean
-  available: boolean
-  available_updated_at: string | null
-  outreach_logs: OutreachLog[]
-}
+import type { ProviderOutreachLog as OutreachLog, ProviderProfile } from '@/types'
 
 const ISSUE_LABEL: Record<string, string> = {
   tooth_pain: 'Tooth pain',

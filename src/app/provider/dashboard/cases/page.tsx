@@ -2,25 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import CaseSlideOver from '@/app/admin/dashboard/CaseSlideOver'
-
-// ── Types ──────────────────────────────────────────────────────────────────────
-
-interface OutreachLog {
-  id: string
-  channel: string
-  status: string
-  sent_at: string
-  responded_at: string | null
-  case: {
-    id: string
-    case_number: string
-    urgency: string
-    issue_categories: string[]
-    patient_zip: string
-    status: string
-    created_at: string
-  }
-}
+import type { ProviderOutreachLog as OutreachLog } from '@/types'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 

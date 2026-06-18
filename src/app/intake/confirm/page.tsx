@@ -3,37 +3,7 @@
 import { useState, useEffect, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-
-// ── Types ──────────────────────────────────────────────────────────────────────
-
-interface ProviderOption {
-  id: string
-  practice_name: string
-  dentist_first: string
-  dentist_last: string
-  address_city: string
-  address_state: string
-  emergency_services: string[]
-  distance_miles: number
-}
-
-interface CaseStatus {
-  status: string
-  case_number: string
-  needs_selection: boolean
-  has_active_outreach: boolean
-  has_prior_decline: boolean
-  has_expired_outreach: boolean
-  selection_providers: ProviderOption[]
-  current_outreach: { practice_name: string; notified_at: string } | null
-  accepted_provider: {
-    practice_name: string
-    dentist_first: string
-    dentist_last: string
-    phone: string
-    distance_miles: number | null
-  } | null
-}
+import type { CaseStatusApiResponse } from '@/types'
 
 const SERVICE_LABEL: Record<string, string> = {
   tooth_pain: 'Tooth pain',
@@ -52,17 +22,17 @@ function ConfirmInner() {
   const caseId = searchParams.get('caseId') ?? ''
   const caseNumber = decodeURIComponent(searchParams.get('caseNumber') ?? '')
 
-  const [caseStatus, setCaseStatus] = useState<CaseStatus | null>(null)
+  const [caseStatus, setCaseStatus] = useState<CaseStatusApiResponse | null>(null)
   const [statusLoading, setStatusLoading] = useState(true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
-  async function fetchStatus(): Promise<CaseStatus | null> {
+  async function fetchStatus(): Promise<CaseStatusApiResponse | null> {
     try {
       const res = await fetch(`/api/cases/${caseId}/status`)
       if (!res.ok) return null
-      return (await res.json()) as CaseStatus
+      return (await res.json()) as CaseStatusApiResponse
     } catch {
       return null
     }
