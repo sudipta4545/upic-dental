@@ -5,7 +5,7 @@ import CaseQueue from './CaseQueue'
 
 export const metadata: Metadata = { title: 'Case Queue' }
 
-export const revalidate = 30
+export const dynamic = 'force-dynamic'
 
 export default async function DashboardPage() {
   const session = await auth()

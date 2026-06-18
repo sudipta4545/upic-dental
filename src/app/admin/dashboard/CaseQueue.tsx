@@ -70,12 +70,15 @@ export default function CaseQueue() {
       try {
         const params = new URLSearchParams({ page: String(page), per_page: '25' })
         if (currentStatus) params.set('status', currentStatus)
-        const res = await fetch(`/api/dashboard/cases?${params}`)
-        if (!res.ok) throw new Error('Failed to load cases')
+        const res = await fetch(`/api/dashboard/cases?${params}`, { cache: 'no-store' })
+        if (!res.ok) throw new Error(`${res.status}`)
         const json: CasesApiResponse = await res.json()
         if (!cancelled) setData(json)
       } catch {
-        if (!cancelled) setError('Could not load cases. Retrying…')
+        if (!cancelled) {
+          setData(null)
+          setError('Could not load cases. Retrying…')
+        }
       } finally {
         if (!cancelled) setLoading(false)
       }

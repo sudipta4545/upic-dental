@@ -80,5 +80,8 @@ export async function GET(req: NextRequest) {
     created_at: c.createdAt.toISOString(),
   }))
 
-  return NextResponse.json({ cases: response, total, page, per_page })
+  return NextResponse.json(
+    { cases: response, total, page, per_page },
+    { headers: { 'Cache-Control': 'no-store' } }
+  )
 }
