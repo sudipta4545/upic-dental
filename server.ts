@@ -23,4 +23,13 @@ app.prepare().then(() => {
   httpServer.listen(port, () => {
     console.warn(`> Ready on http://${hostname}:${port} [${dev ? 'dev' : 'prod'}]`)
   })
+
+  // In development, start workers in-process so `npm run dev` is the only
+  // terminal needed. In production, workers run as a dedicated process via
+  // `npm run workers:prod` to allow independent scaling.
+  if (dev) {
+    import('./src/workers/index').catch((err: Error) => {
+      console.error('[server] worker startup failed:', err.message)
+    })
+  }
 })
