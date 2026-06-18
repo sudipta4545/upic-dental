@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { notifyPatientAppointmentScheduled, notifyPatientContacted, notifyPatientCaseClosed } from '@/lib/patientNotify'
+import { getSettings } from '@/lib/settings'
 
 type ProviderUpdatableStatus = 'contacted' | 'appointment_scheduled' | 'closed'
 
@@ -116,50 +117,45 @@ export async function POST(
       : []),
   ])
 
-  // Fire-and-forget: notify patient when case is closed
-  if (newStatus === 'closed' && caseContact && provider) {
-    notifyPatientCaseClosed({
-      caseNumber:    caseRow.caseNumber,
-      patientPhone:  caseContact.patientPhone,
-      patientEmail:  caseContact.patientEmail,
-      providerName:  provider.practiceName,
-      dentistName:   `Dr. ${provider.dentistFirst} ${provider.dentistLast}`,
-      providerPhone: provider.phone,
-      providerEmail: provider.email,
-    }).catch((err: Error) => console.error(JSON.stringify({
-      level: 'error', event: 'update_status.closed_notify_failed', caseId, error: err.message,
-    })))
-  }
-
-  // Fire-and-forget: notify patient when provider marks them as contacted
-  if (newStatus === 'contacted' && caseContact && provider) {
-    notifyPatientContacted({
-      caseNumber:    caseRow.caseNumber,
-      patientPhone:  caseContact.patientPhone,
-      patientEmail:  caseContact.patientEmail,
-      providerName:  provider.practiceName,
-      dentistName:   `Dr. ${provider.dentistFirst} ${provider.dentistLast}`,
-      providerPhone: provider.phone,
-      providerEmail: provider.email,
-    }).catch((err: Error) => console.error(JSON.stringify({
-      level: 'error', event: 'update_status.contacted_notify_failed', caseId, error: err.message,
-    })))
-  }
-
-  // Fire-and-forget patient notification when appointment is first scheduled
-  if (
-    newStatus === 'appointment_scheduled' &&
-    typeof appointment_at === 'string' && appointment_at &&
-    caseContact && provider
-  ) {
-    notifyPatientAppointmentScheduled({
-      caseNumber:    caseRow.caseNumber,
-      patientPhone:  caseContact.patientPhone,
-      patientEmail:  caseContact.patientEmail,
-      providerName:  provider.practiceName,
-      dentistName:   `Dr. ${provider.dentistFirst} ${provider.dentistLast}`,
-      providerPhone: provider.phone,
-      appointmentAt: appointment_at,
+  // Fire-and-forget notifications (fetch settings once, run in background)
+  if (caseContact && provider) {
+    getSettings().then((cfg) => {
+      if (newStatus === 'closed') {
+        return notifyPatientCaseClosed({
+          caseNumber:    caseRow.caseNumber,
+          patientPhone:  caseContact.patientPhone,
+          patientEmail:  caseContact.patientEmail,
+          providerName:  provider.practiceName,
+          dentistName:   `Dr. ${provider.dentistFirst} ${provider.dentistLast}`,
+          providerPhone: provider.phone,
+          providerEmail: provider.email,
+          channels:      cfg.notify_case_closed_channels,
+        })
+      }
+      if (newStatus === 'contacted') {
+        return notifyPatientContacted({
+          caseNumber:    caseRow.caseNumber,
+          patientPhone:  caseContact.patientPhone,
+          patientEmail:  caseContact.patientEmail,
+          providerName:  provider.practiceName,
+          dentistName:   `Dr. ${provider.dentistFirst} ${provider.dentistLast}`,
+          providerPhone: provider.phone,
+          providerEmail: provider.email,
+          channels:      cfg.notify_contacted_channels,
+        })
+      }
+      if (newStatus === 'appointment_scheduled' && typeof appointment_at === 'string' && appointment_at) {
+        return notifyPatientAppointmentScheduled({
+          caseNumber:    caseRow.caseNumber,
+          patientPhone:  caseContact.patientPhone,
+          patientEmail:  caseContact.patientEmail,
+          providerName:  provider.practiceName,
+          dentistName:   `Dr. ${provider.dentistFirst} ${provider.dentistLast}`,
+          providerPhone: provider.phone,
+          appointmentAt: appointment_at,
+          channels:      cfg.notify_appointment_scheduled_channels,
+        })
+      }
     }).catch((err: Error) => console.error(JSON.stringify({
       level: 'error', event: 'update_status.notify_failed', caseId, error: err.message,
     })))

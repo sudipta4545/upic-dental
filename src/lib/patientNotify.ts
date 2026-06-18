@@ -1,5 +1,6 @@
 import { sendSMS } from './twilio'
 import { sendEmail } from './sendgrid'
+import type { NotifyChannel } from './settings'
 
 function isPlaceholderTwilio() {
   const sid = process.env.TWILIO_ACCOUNT_SID ?? ''
@@ -294,12 +295,15 @@ export interface ContactedNotifyParams {
   dentistName: string
   providerPhone: string
   providerEmail: string
+  channels?: NotifyChannel
 }
 
 export async function notifyPatientContacted(p: ContactedNotifyParams): Promise<void> {
+  const ch = p.channels ?? 'both'
+  if (ch === 'none') return
   const sends: Promise<void>[] = []
 
-  if (!isPlaceholderTwilio()) {
+  if ((ch === 'both' || ch === 'sms') && !isPlaceholderTwilio()) {
     sends.push(
       sendSMS(p.patientPhone, contactedSms(p.providerName, p.providerPhone))
         .then(() => undefined)
@@ -307,14 +311,14 @@ export async function notifyPatientContacted(p: ContactedNotifyParams): Promise<
           level: 'error', event: 'contacted_notify.sms_failed', caseNumber: p.caseNumber, error: err.message,
         })))
     )
-  } else {
+  } else if (ch === 'both' || ch === 'sms') {
     console.warn(JSON.stringify({
       level: 'info', event: 'contacted_notify.sms_dev',
       body: contactedSms(p.providerName, p.providerPhone),
     }))
   }
 
-  if (!isPlaceholderSendGrid()) {
+  if ((ch === 'both' || ch === 'email') && !isPlaceholderSendGrid()) {
     sends.push(
       sendEmail({
         to: p.patientEmail,
@@ -327,7 +331,7 @@ export async function notifyPatientContacted(p: ContactedNotifyParams): Promise<
           level: 'error', event: 'contacted_notify.email_failed', caseNumber: p.caseNumber, error: err.message,
         })))
     )
-  } else {
+  } else if (ch === 'both' || ch === 'email') {
     console.warn(JSON.stringify({
       level: 'info', event: 'contacted_notify.email_dev',
       body: contactedEmailText(p.caseNumber, p.providerName, p.dentistName, p.providerPhone, p.providerEmail),
@@ -346,12 +350,15 @@ export interface AppointmentNotifyParams {
   providerPhone: string
   appointmentAt: string
   oldAppointmentAt?: string | null
+  channels?: NotifyChannel
 }
 
 export async function notifyPatientAppointmentScheduled(p: AppointmentNotifyParams): Promise<void> {
+  const ch = p.channels ?? 'both'
+  if (ch === 'none') return
   const sends: Promise<void>[] = []
 
-  if (!isPlaceholderTwilio()) {
+  if ((ch === 'both' || ch === 'sms') && !isPlaceholderTwilio()) {
     sends.push(
       sendSMS(p.patientPhone, apptScheduledSms(p.providerName, p.providerPhone, p.appointmentAt))
         .then(() => undefined)
@@ -359,14 +366,11 @@ export async function notifyPatientAppointmentScheduled(p: AppointmentNotifyPara
           level: 'error', event: 'appt_notify.sms_failed', caseNumber: p.caseNumber, error: err.message,
         })))
     )
-  } else {
-    console.warn(JSON.stringify({
-      level: 'info', event: 'appt_notify.sms_dev',
-      body: apptScheduledSms(p.providerName, p.providerPhone, p.appointmentAt),
-    }))
+  } else if (ch === 'both' || ch === 'sms') {
+    console.warn(JSON.stringify({ level: 'info', event: 'appt_notify.sms_dev', body: apptScheduledSms(p.providerName, p.providerPhone, p.appointmentAt) }))
   }
 
-  if (!isPlaceholderSendGrid()) {
+  if ((ch === 'both' || ch === 'email') && !isPlaceholderSendGrid()) {
     sends.push(
       sendEmail({
         to: p.patientEmail,
@@ -379,20 +383,19 @@ export async function notifyPatientAppointmentScheduled(p: AppointmentNotifyPara
           level: 'error', event: 'appt_notify.email_failed', caseNumber: p.caseNumber, error: err.message,
         })))
     )
-  } else {
-    console.warn(JSON.stringify({
-      level: 'info', event: 'appt_notify.email_dev',
-      body: apptScheduledEmailText(p.caseNumber, p.providerName, p.dentistName, p.providerPhone, p.appointmentAt),
-    }))
+  } else if (ch === 'both' || ch === 'email') {
+    console.warn(JSON.stringify({ level: 'info', event: 'appt_notify.email_dev', body: apptScheduledEmailText(p.caseNumber, p.providerName, p.dentistName, p.providerPhone, p.appointmentAt) }))
   }
 
   await Promise.allSettled(sends)
 }
 
 export async function notifyPatientAppointmentRescheduled(p: AppointmentNotifyParams): Promise<void> {
+  const ch = p.channels ?? 'both'
+  if (ch === 'none') return
   const sends: Promise<void>[] = []
 
-  if (!isPlaceholderTwilio()) {
+  if ((ch === 'both' || ch === 'sms') && !isPlaceholderTwilio()) {
     sends.push(
       sendSMS(p.patientPhone, apptRescheduledSms(p.providerName, p.providerPhone, p.appointmentAt))
         .then(() => undefined)
@@ -400,14 +403,11 @@ export async function notifyPatientAppointmentRescheduled(p: AppointmentNotifyPa
           level: 'error', event: 'appt_reschedule_notify.sms_failed', caseNumber: p.caseNumber, error: err.message,
         })))
     )
-  } else {
-    console.warn(JSON.stringify({
-      level: 'info', event: 'appt_reschedule_notify.sms_dev',
-      body: apptRescheduledSms(p.providerName, p.providerPhone, p.appointmentAt),
-    }))
+  } else if (ch === 'both' || ch === 'sms') {
+    console.warn(JSON.stringify({ level: 'info', event: 'appt_reschedule_notify.sms_dev', body: apptRescheduledSms(p.providerName, p.providerPhone, p.appointmentAt) }))
   }
 
-  if (!isPlaceholderSendGrid()) {
+  if ((ch === 'both' || ch === 'email') && !isPlaceholderSendGrid()) {
     sends.push(
       sendEmail({
         to: p.patientEmail,
@@ -420,11 +420,8 @@ export async function notifyPatientAppointmentRescheduled(p: AppointmentNotifyPa
           level: 'error', event: 'appt_reschedule_notify.email_failed', caseNumber: p.caseNumber, error: err.message,
         })))
     )
-  } else {
-    console.warn(JSON.stringify({
-      level: 'info', event: 'appt_reschedule_notify.email_dev',
-      body: apptRescheduledEmailText(p.caseNumber, p.providerName, p.dentistName, p.providerPhone, p.oldAppointmentAt ?? null, p.appointmentAt),
-    }))
+  } else if (ch === 'both' || ch === 'email') {
+    console.warn(JSON.stringify({ level: 'info', event: 'appt_reschedule_notify.email_dev', body: apptRescheduledEmailText(p.caseNumber, p.providerName, p.dentistName, p.providerPhone, p.oldAppointmentAt ?? null, p.appointmentAt) }))
   }
 
   await Promise.allSettled(sends)
@@ -438,12 +435,15 @@ export interface ClosedNotifyParams {
   dentistName: string
   providerPhone: string
   providerEmail: string
+  channels?: NotifyChannel
 }
 
 export async function notifyPatientCaseClosed(p: ClosedNotifyParams): Promise<void> {
+  const ch = p.channels ?? 'both'
+  if (ch === 'none') return
   const sends: Promise<void>[] = []
 
-  if (!isPlaceholderTwilio()) {
+  if ((ch === 'both' || ch === 'sms') && !isPlaceholderTwilio()) {
     sends.push(
       sendSMS(p.patientPhone, closedSms(p.providerName))
         .then(() => undefined)
@@ -451,14 +451,11 @@ export async function notifyPatientCaseClosed(p: ClosedNotifyParams): Promise<vo
           level: 'error', event: 'closed_notify.sms_failed', caseNumber: p.caseNumber, error: err.message,
         })))
     )
-  } else {
-    console.warn(JSON.stringify({
-      level: 'info', event: 'closed_notify.sms_dev',
-      body: closedSms(p.providerName),
-    }))
+  } else if (ch === 'both' || ch === 'sms') {
+    console.warn(JSON.stringify({ level: 'info', event: 'closed_notify.sms_dev', body: closedSms(p.providerName) }))
   }
 
-  if (!isPlaceholderSendGrid()) {
+  if ((ch === 'both' || ch === 'email') && !isPlaceholderSendGrid()) {
     sends.push(
       sendEmail({
         to: p.patientEmail,
@@ -471,7 +468,7 @@ export async function notifyPatientCaseClosed(p: ClosedNotifyParams): Promise<vo
           level: 'error', event: 'closed_notify.email_failed', caseNumber: p.caseNumber, error: err.message,
         })))
     )
-  } else {
+  } else if (ch === 'both' || ch === 'email') {
     console.warn(JSON.stringify({
       level: 'info', event: 'closed_notify.email_dev',
       body: closedEmailText(p.caseNumber, p.providerName, p.dentistName, p.providerPhone, p.providerEmail),

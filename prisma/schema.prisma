@@ -208,6 +208,16 @@ model User {
   @@map("users")
 }
 
+// ── System Settings ───────────────────────────────────────────────────────────
+
+model SystemSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}
+
 // ── Case Notes ────────────────────────────────────────────────────────────────
 
 model CaseNote {

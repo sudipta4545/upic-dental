@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { notifyPatientAppointmentRescheduled } from '@/lib/patientNotify'
+import { getSettings } from '@/lib/settings'
 
 // PATCH /api/provider/cases/:caseId/reschedule
 // Updates appointment_at on an already-scheduled case (no status change).
@@ -92,16 +93,19 @@ export async function PATCH(
 
   // Fire-and-forget patient notification
   if (provider) {
-    notifyPatientAppointmentRescheduled({
-      caseNumber:       caseRow.caseNumber,
-      patientPhone:     caseRow.patientPhone,
-      patientEmail:     caseRow.patientEmail,
-      providerName:     provider.practiceName,
-      dentistName:      `Dr. ${provider.dentistFirst} ${provider.dentistLast}`,
-      providerPhone:    provider.phone,
-      appointmentAt:    apptDate.toISOString(),
-      oldAppointmentAt: caseRow.appointmentAt?.toISOString() ?? null,
-    }).catch((err: Error) => console.error(JSON.stringify({
+    getSettings().then((cfg) =>
+      notifyPatientAppointmentRescheduled({
+        caseNumber:       caseRow.caseNumber,
+        patientPhone:     caseRow.patientPhone,
+        patientEmail:     caseRow.patientEmail,
+        providerName:     provider.practiceName,
+        dentistName:      `Dr. ${provider.dentistFirst} ${provider.dentistLast}`,
+        providerPhone:    provider.phone,
+        appointmentAt:    apptDate.toISOString(),
+        oldAppointmentAt: caseRow.appointmentAt?.toISOString() ?? null,
+        channels:         cfg.notify_appointment_rescheduled_channels,
+      })
+    ).catch((err: Error) => console.error(JSON.stringify({
       level: 'error', event: 'reschedule.notify_failed', caseId, error: err.message,
     })))
   }
