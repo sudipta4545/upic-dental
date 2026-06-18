@@ -4,11 +4,27 @@ import bcrypt from 'bcryptjs'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 
-const createSchema = z.object({
-  email: z.string().email(),
-  name: z.string().min(1).max(100),
-  password: z.string().min(8).max(128),
-})
+const createSchema = z.discriminatedUnion('role', [
+  z.object({
+    role: z.literal('ops'),
+    email: z.string().email(),
+    name: z.string().min(1).max(100),
+    password: z.string().min(8).max(128),
+  }),
+  z.object({
+    role: z.literal('provider'),
+    email: z.string().email(),
+    name: z.string().min(1).max(100),
+    password: z.string().min(8).max(128),
+    providerId: z.string().uuid(),
+  }),
+  z.object({
+    role: z.literal('patient'),
+    email: z.string().email(),
+    name: z.string().min(1).max(100),
+    password: z.string().min(8).max(128),
+  }),
+])
 
 export async function GET() {
   const session = await auth()
@@ -17,9 +33,16 @@ export async function GET() {
   }
 
   const users = await db.user.findMany({
-    where: { role: 'ops' },
-    select: { id: true, email: true, name: true, active: true, createdAt: true },
-    orderBy: { createdAt: 'asc' },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      active: true,
+      createdAt: true,
+      provider: { select: { id: true, practiceName: true, dentistFirst: true, dentistLast: true } },
+    },
+    orderBy: [{ role: 'asc' }, { createdAt: 'asc' }],
   })
 
   return NextResponse.json(users)
@@ -37,18 +60,38 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 422 })
   }
 
-  const { email, name, password } = parsed.data
-
-  const existing = await db.user.findUnique({ where: { email }, select: { id: true } })
+  const existing = await db.user.findUnique({ where: { email: parsed.data.email }, select: { id: true } })
   if (existing) {
     return NextResponse.json({ error: 'Email already in use' }, { status: 409 })
   }
 
-  const passwordHash = await bcrypt.hash(password, 12)
+  if (parsed.data.role === 'provider') {
+    const provider = await db.provider.findUnique({ where: { id: parsed.data.providerId }, select: { id: true } })
+    if (!provider) {
+      return NextResponse.json({ error: 'Provider not found' }, { status: 422 })
+    }
+  }
+
+  const passwordHash = await bcrypt.hash(parsed.data.password, 12)
 
   const user = await db.user.create({
-    data: { email, name, passwordHash, role: 'ops', active: true },
-    select: { id: true, email: true, name: true, active: true, createdAt: true },
+    data: {
+      email: parsed.data.email,
+      name: parsed.data.name,
+      passwordHash,
+      role: parsed.data.role,
+      active: true,
+      ...(parsed.data.role === 'provider' ? { providerId: parsed.data.providerId } : {}),
+    },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      active: true,
+      createdAt: true,
+      provider: { select: { id: true, practiceName: true, dentistFirst: true, dentistLast: true } },
+    },
   })
 
   return NextResponse.json(user, { status: 201 })
