@@ -620,7 +620,7 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
               )}
 
               {/* ── Notes ───────────────────────────────────────────────────── */}
-              {showOpsActions && (
+              {(showOpsActions || (isProviderView && notes.length > 0)) && (
                 <div className="rounded-2xl bg-white border border-gray-100 shadow-sm overflow-hidden">
                   <div className="px-4 pt-4 pb-2">
                     <SectionHeader
@@ -645,7 +645,7 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                       ))}
                     </div>
                   )}
-                  <div className="px-4 py-3 border-t border-gray-50">
+                  {showOpsActions && <div className="px-4 py-3 border-t border-gray-50">
                     {noteOpen ? (
                       <div className="space-y-2">
                         <textarea
@@ -684,7 +684,7 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                         Add note
                       </button>
                     )}
-                  </div>
+                  </div>}
                 </div>
               )}
 
