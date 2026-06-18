@@ -47,6 +47,11 @@ export async function GET() {
               patientZip: true,
               status: true,
               createdAt: true,
+              statusHistory: {
+                orderBy: { createdAt: 'desc' },
+                take: 1,
+                select: { note: true, toStatus: true, createdAt: true },
+              },
             },
           },
         },
@@ -90,6 +95,7 @@ export async function GET() {
         patient_zip: l.case.patientZip,
         status: l.case.status,
         created_at: l.case.createdAt.toISOString(),
+        last_note: l.case.statusHistory[0]?.note ?? null,
       },
     })),
   })

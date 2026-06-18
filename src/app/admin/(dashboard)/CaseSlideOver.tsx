@@ -490,8 +490,8 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                 </div>
               )}
 
-              {/* ── Provider matches ──────────────────────────────────────── */}
-              {data.matches.length > 0 && (
+              {/* ── Provider matches — hidden from provider view ──────────── */}
+              {!providerLogId && data.matches.length > 0 && (
                 <div className="rounded-2xl bg-white border border-gray-100 shadow-sm overflow-hidden">
                   <div className="px-4 pt-4 pb-2">
                     <SectionHeader

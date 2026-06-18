@@ -240,6 +240,7 @@ export interface ProviderOutreachLog {
     patient_zip: string
     status: string
     created_at: string
+    last_note: string | null
   }
 }
 
