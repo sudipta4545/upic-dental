@@ -79,3 +79,4 @@ export const expiryQueue = new Queue('expiry', {
 
 export const FOLLOWUP_DELAY_MS = 24 * 60 * 60 * 1000 // 24 hours
 export const EXPIRY_CRON_MS = 5 * 60 * 1000 // every 5 minutes
+export const OUTREACH_EXPIRY_WINDOW_MS = 30 * 60 * 1000 // 30-min SLA window before case expires

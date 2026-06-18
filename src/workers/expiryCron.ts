@@ -2,12 +2,39 @@ import type { Job } from 'bullmq'
 import { db } from '@/lib/db'
 import { notifyNextProvider } from '@/lib/outreachCascade'
 import { getSocketServer } from '@/lib/socket'
+import { OUTREACH_EXPIRY_WINDOW_MS } from '@/lib/queue'
 
-async function closeCase(
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function emitOpsAlert(
   caseId: string,
-  fromStatus: string,
+  caseNumber: string | undefined,
+  finalStatus: 'outreach_expired' | 'no_acceptance'
+) {
+  try {
+    getSocketServer()?.to('ops').emit('case.outreach_expired', {
+      caseId,
+      caseNumber,
+      finalStatus,
+    })
+  } catch {
+    // non-fatal; ops can refresh manually
+  }
+}
+
+async function closeStalledCase(
+  caseId: string,
   toStatus: 'outreach_expired' | 'no_acceptance'
 ): Promise<void> {
+  // Fetch case number for the socket payload before the transaction
+  const caseRow = await db.case.findUnique({
+    where: { id: caseId },
+    select: { caseNumber: true, status: true },
+  })
+
+  // Guard: only act on cases still waiting for a provider response
+  if (caseRow?.status !== 'matched_outreach_pending') return
+
   await db.$transaction([
     db.case.update({
       where: { id: caseId },
@@ -16,38 +43,56 @@ async function closeCase(
     db.caseStatusHistory.create({
       data: {
         caseId,
-        fromStatus,
+        fromStatus: 'matched_outreach_pending',
         toStatus,
         changedBy: 'system',
         note:
           toStatus === 'no_acceptance'
             ? 'All matched providers declined'
-            : 'Outreach timed out with no acceptance',
+            : 'Outreach timed out — no provider accepted within 30 minutes',
       },
     }),
   ])
 
-  try {
-    const caseRow = await db.case.findUnique({
-      where: { id: caseId },
-      select: { caseNumber: true },
-    })
-    getSocketServer()?.to('ops').emit('case.outreach_expired', {
+  console.warn(
+    JSON.stringify({
+      level: 'info',
+      event: 'expiry_cron.case_closed',
       caseId,
-      caseNumber: caseRow?.caseNumber,
-      finalStatus: toStatus,
+      caseNumber: caseRow.caseNumber,
+      toStatus,
     })
-  } catch {
-    // non-fatal
-  }
+  )
+
+  emitOpsAlert(caseId, caseRow.caseNumber, toStatus)
 }
 
-export async function runExpiryCronJob(_job: Job): Promise<void> {
-  const now = new Date()
+// ── Determine final status for a stalled case ─────────────────────────────────
+//
+// `no_acceptance` requires every non-failed outreach log for the case to have
+// been an explicit decline. If any log expired without a response (timed out),
+// the case is `outreach_expired`.
 
-  // ── 1. Find all sent logs whose token window has passed ───────────────────
+async function getFinalStatus(
+  caseId: string
+): Promise<'outreach_expired' | 'no_acceptance'> {
+  const [totalCount, declinedCount] = await Promise.all([
+    db.outreachLog.count({ where: { caseId, status: { not: 'failed' } } }),
+    db.outreachLog.count({ where: { caseId, status: 'declined' } }),
+  ])
+
+  return totalCount > 0 && declinedCount === totalCount ? 'no_acceptance' : 'outreach_expired'
+}
+
+// ── Main job handler ──────────────────────────────────────────────────────────
+
+export async function runExpiryCronJob(_job: Job): Promise<void> {
+  // Cut-off: any 'sent' log older than the 30-minute SLA window
+  const cutoff = new Date(Date.now() - OUTREACH_EXPIRY_WINDOW_MS)
+
+  // ── 1. Find all sent logs whose SLA window has passed ─────────────────────
   const expiredLogs = await db.outreachLog.findMany({
-    where: { status: 'sent', tokenExpiresAt: { lt: now } },
+    where: { status: 'sent', sentAt: { lt: cutoff } },
     select: { id: true, caseId: true },
   })
 
@@ -63,28 +108,28 @@ export async function runExpiryCronJob(_job: Job): Promise<void> {
     JSON.stringify({
       level: 'info',
       event: 'expiry_cron.found',
-      count: logIds.length,
-      cases: caseIds.length,
+      logCount: logIds.length,
+      caseCount: caseIds.length,
     })
   )
 
   // ── 2. Mark all found logs as expired ─────────────────────────────────────
   await db.outreachLog.updateMany({
     where: { id: { in: logIds } },
-    data: { status: 'expired', respondedAt: now },
+    data: { status: 'expired', respondedAt: new Date() },
   })
 
-  // ── 3. Per case: cascade or close ─────────────────────────────────────────
+  // ── 3. Per case: attempt cascade, then close if no more providers ──────────
   await Promise.all(
     caseIds.map(async (caseId) => {
+      // Re-fetch status — case may have been accepted/closed between the query above and now
       const caseRow = await db.case.findUnique({
         where: { id: caseId },
         select: { status: true },
       })
-
-      // Only act on cases still awaiting a provider
       if (caseRow?.status !== 'matched_outreach_pending') return
 
+      // Try to cascade to the next ranked provider that hasn't been contacted yet
       const next = await notifyNextProvider(caseId)
 
       if (next) {
@@ -94,17 +139,9 @@ export async function runExpiryCronJob(_job: Job): Promise<void> {
         return
       }
 
-      // No more providers — check if any were active declines (vs pure timeouts)
-      const declinedCount = await db.outreachLog.count({
-        where: { caseId, status: 'declined' },
-      })
-
-      const toStatus = declinedCount > 0 ? 'no_acceptance' : 'outreach_expired'
-      await closeCase(caseId, 'matched_outreach_pending', toStatus)
-
-      console.warn(
-        JSON.stringify({ level: 'info', event: 'expiry_cron.case_closed', caseId, toStatus })
-      )
+      // No more providers in the ranked list — determine final status and close
+      const toStatus = await getFinalStatus(caseId)
+      await closeStalledCase(caseId, toStatus)
     })
   )
 }
