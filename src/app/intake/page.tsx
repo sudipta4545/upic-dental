@@ -113,6 +113,10 @@ export default function IntakePage() {
   const [selectedProviderId, setSelectedProviderId] = useState<string | null>(null)
   const [validatedPayload, setValidatedPayload] = useState<Record<string, unknown> | null>(null)
 
+  // Provider list filters
+  const [filterDist, setFilterDist]       = useState<number | null>(null)
+  const [filterService, setFilterService] = useState<string | null>(null)
+
   // ── Helpers ──────────────────────────────────────────────────────────────────
 
   function fieldId(name: string) {
@@ -288,6 +292,21 @@ export default function IntakePage() {
 
   // ── Step 2: provider selection ────────────────────────────────────────────────
   if (step === 'providers') {
+    const DIST_OPTS: { label: string; value: number | null }[] = [
+      { label: 'All', value: null },
+      { label: '≤5 mi', value: 5 },
+      { label: '≤10 mi', value: 10 },
+      { label: '≤20 mi', value: 20 },
+    ]
+    const allServices = Array.from(
+      new Set(matchedProviders.flatMap((p) => p.emergency_services))
+    ).sort()
+    const filtered = matchedProviders.filter((p) => {
+      if (filterDist !== null && p.distance_miles > filterDist) return false
+      if (filterService !== null && !p.emergency_services.includes(filterService)) return false
+      return true
+    })
+
     return (
       <main className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 py-8 px-4">
         <div className="mx-auto max-w-xl">
@@ -308,83 +327,154 @@ export default function IntakePage() {
             </div>
           )}
 
+          {/* ── Filters ────────────────────────────────────────────────── */}
+          <div className="mb-4 rounded-xl bg-white/70 backdrop-blur-sm border border-white/50 px-4 py-3 shadow-sm space-y-2.5">
+            {/* Distance filter */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide w-16 shrink-0">Distance</span>
+              <div className="flex gap-1.5 flex-wrap">
+                {DIST_OPTS.map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => setFilterDist(opt.value)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold border transition-all ${
+                      filterDist === opt.value
+                        ? 'bg-teal-500 text-white border-teal-400 shadow-sm'
+                        : 'bg-white text-gray-600 border-gray-200 hover:border-teal-300 hover:text-teal-700'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {/* Service filter */}
+            {allServices.length > 0 && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide w-16 shrink-0">Service</span>
+                <div className="flex gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setFilterService(null)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold border transition-all ${
+                      filterService === null
+                        ? 'bg-teal-500 text-white border-teal-400 shadow-sm'
+                        : 'bg-white text-gray-600 border-gray-200 hover:border-teal-300 hover:text-teal-700'
+                    }`}
+                  >
+                    All
+                  </button>
+                  {allServices.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setFilterService(filterService === s ? null : s)}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold border transition-all ${
+                        filterService === s
+                          ? 'bg-teal-500 text-white border-teal-400 shadow-sm'
+                          : 'bg-white text-gray-600 border-gray-200 hover:border-teal-300 hover:text-teal-700'
+                      }`}
+                    >
+                      {PROVIDER_SERVICE_LABEL[s] ?? s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="space-y-3 mb-6">
-            {matchedProviders.map((p) => {
-              const isSelected = selectedProviderId === p.id
-              return (
+            {filtered.length === 0 ? (
+              <div className="rounded-xl bg-white/70 backdrop-blur-sm border border-white/50 px-5 py-6 text-center text-sm text-gray-500 shadow-sm">
+                No providers match your filters.{' '}
                 <button
-                  key={p.id}
-                  onClick={() => setSelectedProviderId(p.id)}
-                  className={`w-full text-left rounded-xl border bg-white/80 backdrop-blur-sm p-4 transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600 hover:shadow-lg hover:-translate-y-0.5 ${
-                    isSelected ? 'border-teal-500 ring-2 ring-teal-200 shadow-md' : 'border-white/50 hover:border-slate-300'
-                  }`}
+                  type="button"
+                  onClick={() => { setFilterDist(null); setFilterService(null) }}
+                  className="font-medium text-teal-600 underline underline-offset-2"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="font-semibold text-gray-900 text-sm">{p.practice_name}</p>
-                        {isSelected && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2 py-0.5 text-xs font-medium text-teal-700">
-                            <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden="true">
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                  Clear filters
+                </button>
+              </div>
+            ) : (
+              filtered.map((p) => {
+                const isSelected = selectedProviderId === p.id
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setSelectedProviderId(p.id)}
+                    className={`w-full text-left rounded-xl border bg-white/80 backdrop-blur-sm p-4 transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600 hover:shadow-lg hover:-translate-y-0.5 ${
+                      isSelected ? 'border-teal-500 ring-2 ring-teal-200 shadow-md' : 'border-white/50 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="font-semibold text-gray-900 text-sm">{p.practice_name}</p>
+                          {isSelected && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2 py-0.5 text-xs font-medium text-teal-700">
+                              <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                              </svg>
+                              Selected
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-gray-600 mt-0.5">
+                          Dr. {p.dentist_first} {p.dentist_last} · {p.address_city}, {p.address_state}
+                        </p>
+                        <div className="flex items-center gap-3 mt-1.5 flex-wrap">
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-teal-600">
+                            <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
                             </svg>
-                            Selected
+                            {p.distance_miles} mi away
+                          </span>
+                          <a
+                            href={`tel:${p.phone}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-gray-500 hover:text-teal-600 transition-colors"
+                          >
+                            <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
+                            </svg>
+                            {p.phone}
+                          </a>
+                        </div>
+                      </div>
+                      <div
+                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                          isSelected ? 'border-teal-600 bg-teal-600' : 'border-slate-300 bg-white'
+                        }`}
+                        aria-hidden="true"
+                      >
+                        {isSelected && (
+                          <svg className="h-3 w-3 text-white" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                          </svg>
+                        )}
+                      </div>
+                    </div>
+                    {p.emergency_services.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-3">
+                        {p.emergency_services.slice(0, 4).map((s) => (
+                          <span key={s} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                            {PROVIDER_SERVICE_LABEL[s] ?? s}
+                          </span>
+                        ))}
+                        {p.emergency_services.length > 4 && (
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">
+                            +{p.emergency_services.length - 4} more
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-gray-600 mt-0.5">
-                        Dr. {p.dentist_first} {p.dentist_last} · {p.address_city}, {p.address_state}
-                      </p>
-                      <div className="flex items-center gap-3 mt-1.5 flex-wrap">
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-teal-600">
-                          <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
-                          </svg>
-                          {p.distance_miles} mi away
-                        </span>
-                        <a
-                          href={`tel:${p.phone}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-gray-500 hover:text-teal-600 transition-colors"
-                        >
-                          <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
-                          </svg>
-                          {p.phone}
-                        </a>
-                      </div>
-                    </div>
-                    <div
-                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                        isSelected ? 'border-teal-600 bg-teal-600' : 'border-slate-300 bg-white'
-                      }`}
-                      aria-hidden="true"
-                    >
-                      {isSelected && (
-                        <svg className="h-3 w-3 text-white" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                        </svg>
-                      )}
-                    </div>
-                  </div>
-                  {p.emergency_services.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-3">
-                      {p.emergency_services.slice(0, 4).map((s) => (
-                        <span key={s} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
-                          {PROVIDER_SERVICE_LABEL[s] ?? s}
-                        </span>
-                      ))}
-                      {p.emergency_services.length > 4 && (
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">
-                          +{p.emergency_services.length - 4} more
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </button>
-              )
-            })}
+                    )}
+                  </button>
+                )
+              })
+            )}
           </div>
 
           <p className="mb-4 text-center text-xs text-gray-500">
