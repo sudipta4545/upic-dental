@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { enqueueOutreach } from '@/lib/queue'
-import { generateToken, OUTREACH_TOKEN_TTL_MS } from '@/lib/tokens'
+import { generateToken } from '@/lib/tokens'
+import { getOutreachExpiryMs } from '@/lib/settings'
 
 // POST /api/cases/:id/select-provider — patient selects a matched provider
 export async function POST(
@@ -61,7 +62,7 @@ export async function POST(
       status: 'sent',
       acceptToken: generateToken(),
       declineToken: generateToken(),
-      tokenExpiresAt: new Date(Date.now() + OUTREACH_TOKEN_TTL_MS),
+      tokenExpiresAt: new Date(Date.now() + (await getOutreachExpiryMs())),
     },
   })
 

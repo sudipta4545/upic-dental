@@ -50,6 +50,16 @@ export async function getSettings(): Promise<SystemSettings> {
   }
 }
 
+export async function getOutreachExpiryMs(): Promise<number> {
+  const s = await getSettings()
+  return s.outreach_expiry_minutes * 60 * 1000
+}
+
+export async function getFollowupDelayMs(): Promise<number> {
+  const s = await getSettings()
+  return s.followup_delay_hours * 60 * 60 * 1000
+}
+
 export async function updateSettings(updates: Partial<Record<SettingKey, string>>): Promise<void> {
   await Promise.all(
     Object.entries(updates).map(([key, value]) =>

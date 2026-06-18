@@ -1,6 +1,7 @@
 import { db } from '@/lib/db'
 import { enqueueOutreach } from '@/lib/queue'
-import { generateToken, OUTREACH_TOKEN_TTL_MS } from '@/lib/tokens'
+import { generateToken } from '@/lib/tokens'
+import { getOutreachExpiryMs } from '@/lib/settings'
 
 /**
  * Find the next uncontacted ranked match for a case and create an outreach log
@@ -45,7 +46,7 @@ export async function notifyNextProvider(caseId: string): Promise<string | null>
       status: 'sent',
       acceptToken: generateToken(),
       declineToken: generateToken(),
-      tokenExpiresAt: new Date(Date.now() + OUTREACH_TOKEN_TTL_MS),
+      tokenExpiresAt: new Date(Date.now() + (await getOutreachExpiryMs())),
     },
   })
 
