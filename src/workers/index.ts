@@ -1,4 +1,3 @@
-import * as Sentry from '@sentry/nextjs'
 import type { Job, WorkHandler } from 'pg-boss'
 import type { MatchJobPayload, OutreachJobPayload, NotificationJobPayload, FollowupJobPayload } from '@/types'
 import { startBoss } from '@/lib/boss'
@@ -8,14 +7,8 @@ import { runNotifierJob } from './notifier'
 import { runFollowupJob } from './followup'
 import { runExpiryCronJob } from './expiryCron'
 
-Sentry.init({
-  dsn: process.env.SENTRY_DSN,
-  tracesSampleRate: 0,
-  debug: false,
-})
-
 // pg-boss WorkHandler receives a Job[] batch. processBatch runs them concurrently
-// and captures any individual job failure to Sentry before re-throwing.
+// and logs any individual job failure before re-throwing so pg-boss retries it.
 function processBatch<T extends object>(
   queue: string,
   handler: (job: Job<T>) => Promise<void>
@@ -30,17 +23,9 @@ function processBatch<T extends object>(
           const error = err instanceof Error ? err : new Error(String(err))
           console.error(JSON.stringify({
             level: 'error', event: 'job.failed', queue, jobId: job.id,
+            caseId: (job.data as { caseId?: string }).caseId ?? null,
             error: error.message, stack: error.stack,
           }))
-          Sentry.withScope((scope) => {
-            scope.setTag('queue', queue)
-            scope.setTag('jobId', job.id)
-            if ((job.data as { caseId?: string }).caseId) {
-              scope.setTag('caseId', (job.data as { caseId: string }).caseId)
-            }
-            scope.setContext('job', { id: job.id, data: job.data })
-            Sentry.captureException(error)
-          })
           throw error
         }
       })
@@ -62,7 +47,6 @@ async function startWorkers(): Promise<void> {
 
   boss.on('error', (err: Error) => {
     console.error(JSON.stringify({ level: 'error', event: 'pgboss.error', error: err.message }))
-    Sentry.captureException(err)
   })
 
   process.on('SIGTERM', () => void gracefulShutdown('SIGTERM'))
