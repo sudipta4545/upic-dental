@@ -15,14 +15,14 @@ async function login(page: import('@playwright/test').Page) {
   await page.getByLabel(/email/i).fill('admin@upic.com')
   await page.getByLabel(/password/i).fill('upic-admin-2026')
   await page.locator('button[type="submit"]').click()
-  await page.waitForURL(/\/admin\/dashboard/, { timeout: 10_000 })
+  await page.waitForURL(/\/admin/, { timeout: 10_000 })
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 test.describe('Ops Dashboard', () => {
   test('redirects unauthenticated users to /login', async ({ page }) => {
-    await page.goto('/admin/dashboard')
+    await page.goto('/admin')
     await expect(page).toHaveURL(/\/login/, { timeout: 8000 })
   })
 

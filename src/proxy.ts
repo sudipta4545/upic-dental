@@ -8,7 +8,7 @@ export default auth(async (req: NextRequest & { auth?: unknown }) => {
   const { pathname } = req.nextUrl
 
   // ── Dashboard auth guard ────────────────────────────────────────────────────
-  if (pathname.startsWith('/admin/dashboard')) {
+  if (pathname.startsWith('/admin') && !pathname.startsWith('/admin/login')) {
     const session = (req as NextRequest & { auth: unknown | null }).auth
     if (!session) {
       const loginUrl = new URL('/admin/login', req.url)
@@ -63,7 +63,7 @@ export default auth(async (req: NextRequest & { auth?: unknown }) => {
 
 export const config = {
   matcher: [
-    '/admin/dashboard/:path*',
+    '/admin/:path*',
     '/api/cases',
     '/api/webhooks/twilio',
   ],

@@ -14,7 +14,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const callbackUrl = searchParams.get('callbackUrl') ?? '/admin/dashboard'
+  const callbackUrl = searchParams.get('callbackUrl') ?? '/admin'
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()

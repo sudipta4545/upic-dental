@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 const OPS_NAV_ITEMS = [
   {
-    href: '/admin/dashboard',
+    href: '/admin',
     exact: true,
     label: 'Cases',
     icon: (
@@ -23,7 +23,7 @@ const OPS_NAV_ITEMS = [
     ),
   },
   {
-    href: '/admin/dashboard/providers',
+    href: '/admin/providers',
     exact: false,
     label: 'Providers',
     icon: (
@@ -33,7 +33,7 @@ const OPS_NAV_ITEMS = [
     ),
   },
   {
-    href: '/admin/dashboard/users',
+    href: '/admin/users',
     exact: false,
     label: 'Users',
     icon: (

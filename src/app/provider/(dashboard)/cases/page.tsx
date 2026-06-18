@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import CaseSlideOver from '@/app/admin/dashboard/CaseSlideOver'
+import CaseSlideOver from '@/app/admin/(dashboard)/CaseSlideOver'
 import type { ProviderOutreachLog as OutreachLog } from '@/types'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
