@@ -4,6 +4,12 @@ import next from 'next'
 import { getSocketServer } from './src/lib/socket'
 import { decode } from 'next-auth/jwt'
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const express = require('express') as () => {
+  use(path: string, handler: unknown): void
+  (req: IncomingMessage, res: ServerResponse): void
+}
+
 const dev = process.env.NODE_ENV !== 'production'
 const hostname = process.env.HOSTNAME ?? 'localhost'
 const port = parseInt(process.env.PORT ?? '3010', 10)
@@ -53,7 +59,8 @@ createBullBoard({
   serverAdapter: boardAdapter,
 })
 
-const bullBoardRouter = boardAdapter.getRouter()
+const expressApp = express()
+expressApp.use('/admin/queues', boardAdapter.getRouter())
 
 // ── Ops-session guard for /admin/queues ───────────────────────────────────────
 // Decodes the NextAuth JWT directly from the cookie — no internal HTTP call.
@@ -96,10 +103,7 @@ app.prepare().then(() => {
             res.end()
             return
           }
-          bullBoardRouter(req, res, () => {
-            res.writeHead(404)
-            res.end('Not found')
-          })
+          expressApp(req, res)
         })
         .catch(() => {
           res.writeHead(302, { Location: '/admin/login' })
