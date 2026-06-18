@@ -8,6 +8,7 @@ import { getSocketServer } from '@/lib/socket'
 const ActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('close'),     note: z.string().max(500).optional() }),
   z.object({ action: z.literal('duplicate'), note: z.string().max(500).optional() }),
+  z.object({ action: z.literal('reopen'),    note: z.string().max(500).optional() }),
   z.object({ action: z.literal('assign'),    provider_id: z.string().uuid(), note: z.string().max(500).optional() }),
 ])
 
@@ -32,7 +33,7 @@ export async function PATCH(
     return NextResponse.json({ error: 'validation_failed' }, { status: 422 })
   }
 
-  const c = await db.case.findUnique({ where: { id }, select: { id: true, status: true } })
+  const c = await db.case.findUnique({ where: { id }, select: { id: true, status: true, acceptedProviderId: true } })
   if (!c) return NextResponse.json({ error: 'not_found' }, { status: 404 })
 
   const changedBy = session.user.name ?? 'ops'
@@ -59,6 +60,27 @@ export async function PATCH(
     ])
     try { io?.to('ops').emit('case.status_changed', { caseId: id, fromStatus: c.status, toStatus: 'duplicate' }) } catch { /* non-fatal */ }
     return NextResponse.json({ status: 'duplicate' })
+  }
+
+  if (action === 'reopen') {
+    if (c.status !== 'closed') {
+      return NextResponse.json({ error: 'only_closed_cases_can_be_reopened' }, { status: 409 })
+    }
+    const reopenStatus = c.acceptedProviderId ? 'provider_accepted' : 'new_unassigned'
+    await db.$transaction([
+      db.case.update({ where: { id }, data: { status: reopenStatus, closedAt: null } }),
+      db.caseStatusHistory.create({
+        data: {
+          caseId: id,
+          fromStatus: 'closed',
+          toStatus: reopenStatus,
+          changedBy,
+          note: parsed.data.note ?? 'Reopened by ops',
+        },
+      }),
+    ])
+    try { io?.to('ops').emit('case.status_changed', { caseId: id, fromStatus: 'closed', toStatus: reopenStatus }) } catch { /* non-fatal */ }
+    return NextResponse.json({ status: reopenStatus })
   }
 
   // action === 'assign': directly assign provider, skip outreach acceptance flow

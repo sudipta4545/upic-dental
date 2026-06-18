@@ -183,7 +183,7 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
     return () => document.removeEventListener('keydown', handleKey)
   }, [onClose])
 
-  async function handleOpsAction(action: 'close' | 'duplicate') {
+  async function handleOpsAction(action: 'close' | 'duplicate' | 'reopen') {
     setActionBusy(action)
     setActionError(null)
     try {
@@ -691,6 +691,27 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
             </div>
           )}
         </div>
+
+        {/* ── Reopen bar — closed cases only ───────────────────────────────── */}
+        {showOpsActions && data?.status === 'closed' && (
+          <div className="shrink-0 border-t border-gray-100 bg-white px-4 py-3">
+            {actionError && (
+              <p role="alert" className="mb-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {actionError}
+              </p>
+            )}
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => handleOpsAction('reopen')}
+                disabled={!!actionBusy}
+                className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100 transition disabled:opacity-40"
+              >
+                {actionBusy === 'reopen' ? 'Reopening…' : '↩ Reopen Case'}
+              </button>
+              <p className="text-xs text-gray-400">Moves case back to active status</p>
+            </div>
+          </div>
+        )}
 
         {/* ── Ops action bar ────────────────────────────────────────────────── */}
         {showOpsActions && data && !isTerminal && (
