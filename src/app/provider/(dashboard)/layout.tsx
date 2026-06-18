@@ -46,7 +46,7 @@ export default async function ProviderDashboardLayout({ children }: { children: 
   const issueLabels = JSON.parse(settings.issue_labels) as Record<string, string>
 
   return (
-    <LabelsProvider serviceLabels={serviceLabels} issueLabels={issueLabels}>
+    <LabelsProvider serviceLabels={serviceLabels} issueLabels={issueLabels} outreachExpiryMinutes={settings.outreach_expiry_minutes}>
     <div className="flex h-dvh overflow-hidden bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
       {/* Sidebar — desktop only */}
       <aside className="hidden w-60 shrink-0 flex-col md:flex" style={{ background: 'linear-gradient(180deg, #0f172a 0%, #111827 100%)' }}>

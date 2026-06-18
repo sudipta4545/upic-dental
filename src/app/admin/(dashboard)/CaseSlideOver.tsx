@@ -185,6 +185,30 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
     return () => document.removeEventListener('keydown', handleKey)
   }, [onClose])
 
+  async function handleFollowup() {
+    setActionBusy('followup')
+    setActionError(null)
+    try {
+      const res = isProviderView
+        ? await fetch(`/api/provider/cases/${caseId}/followup`, { method: 'POST' })
+        : await fetch(`/api/dashboard/cases/${caseId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'followup' }),
+          })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        setActionError((body as { error?: string }).error ?? 'Failed to send follow-up')
+        return
+      }
+      await load()
+    } catch {
+      setActionError('Network error — please try again')
+    } finally {
+      setActionBusy(null)
+    }
+  }
+
   async function handleOpsAction(action: 'close' | 'duplicate' | 'reopen') {
     setActionBusy(action)
     setActionError(null)
@@ -758,26 +782,73 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
           )}
         </div>
 
-        {/* ── Reopen bar — closed cases only ───────────────────────────────── */}
-        {showOpsActions && data?.status === 'closed' && (
-          <div className="shrink-0 border-t border-gray-100 bg-white px-4 py-3">
-            {actionError && (
-              <p role="alert" className="mb-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                {actionError}
-              </p>
-            )}
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => handleOpsAction('reopen')}
-                disabled={!!actionBusy}
-                className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100 transition disabled:opacity-40"
-              >
-                {actionBusy === 'reopen' ? 'Reopening…' : '↩ Reopen Case'}
-              </button>
-              <p className="text-xs text-gray-400">Moves case back to active status</p>
+        {/* ── Reopen + Follow-up bar — closed cases only ───────────────────── */}
+        {(showOpsActions || isProviderView) && data?.status === 'closed' && (() => {
+          const FOLLOWUP_WINDOW_DAYS = 7
+          const closedAt = data.closed_at ? new Date(data.closed_at) : null
+          const daysSinceClosed = closedAt ? (Date.now() - closedAt.getTime()) / 86_400_000 : Infinity
+          const daysLeft = Math.max(0, Math.ceil(FOLLOWUP_WINDOW_DAYS - daysSinceClosed))
+          const withinWindow = daysLeft > 0
+          const alreadySent = (data.follow_up_responses?.length ?? 0) > 0
+          const firstSent = data.follow_up_responses?.[0]
+
+          return (
+            <div className="shrink-0 border-t border-gray-100 bg-white px-4 py-3 space-y-3">
+              {actionError && (
+                <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  {actionError}
+                </p>
+              )}
+
+              {/* Follow-up row */}
+              <div className="rounded-xl border border-teal-100 bg-teal-50/60 px-3 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-teal-800">Patient Follow-up</p>
+                    {alreadySent ? (
+                      <p className="text-xs text-teal-600 mt-0.5">
+                        Sent via {firstSent!.channel} on{' '}
+                        {new Date(firstSent!.received_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                        {firstSent!.received_care === true && ' · Patient received care ✓'}
+                        {firstSent!.received_care === false && ' · Patient did not receive care'}
+                        {firstSent!.received_care === null && ' · Awaiting reply'}
+                      </p>
+                    ) : withinWindow ? (
+                      <p className="text-xs text-teal-600 mt-0.5">
+                        Window closes in <span className="font-semibold">{daysLeft} day{daysLeft !== 1 ? 's' : ''}</span>
+                      </p>
+                    ) : (
+                      <p className="text-xs text-red-500 mt-0.5">Follow-up window has expired</p>
+                    )}
+                  </div>
+                  {!alreadySent && (
+                    <button
+                      onClick={handleFollowup}
+                      disabled={!!actionBusy || !withinWindow}
+                      className="shrink-0 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {actionBusy === 'followup' ? 'Sending…' : 'Send Follow-up'}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Reopen row — ops only */}
+              {showOpsActions && (
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => handleOpsAction('reopen')}
+                    disabled={!!actionBusy}
+                    className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100 transition disabled:opacity-40"
+                  >
+                    {actionBusy === 'reopen' ? 'Reopening…' : '↩ Reopen Case'}
+                  </button>
+                  <p className="text-xs text-gray-400">Moves case back to active status</p>
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          )
+        })()}
 
         {/* ── Ops action bar ────────────────────────────────────────────────── */}
         {showOpsActions && data && !isTerminal && (

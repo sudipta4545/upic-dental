@@ -4,11 +4,15 @@ import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { enqueueNotification } from '@/lib/queue'
 import { getSocketServer } from '@/lib/socket'
+import { sendFollowupMessages } from '@/lib/sendFollowup'
+
+const FOLLOWUP_WINDOW_DAYS = 7
 
 const ActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('close'),     note: z.string().max(500).optional() }),
   z.object({ action: z.literal('duplicate'), note: z.string().max(500).optional() }),
   z.object({ action: z.literal('reopen'),    note: z.string().max(500).optional() }),
+  z.object({ action: z.literal('followup') }),
   z.object({ action: z.literal('assign'),    provider_id: z.string().uuid(), note: z.string().max(500).optional() }),
 ])
 
@@ -60,6 +64,30 @@ export async function PATCH(
     ])
     try { io?.to('ops').emit('case.status_changed', { caseId: id, fromStatus: c.status, toStatus: 'duplicate' }) } catch { /* non-fatal */ }
     return NextResponse.json({ status: 'duplicate' })
+  }
+
+  if (action === 'followup') {
+    const caseData = await db.case.findUnique({
+      where: { id },
+      select: { status: true, closedAt: true },
+    })
+    if (!caseData) return NextResponse.json({ error: 'not_found' }, { status: 404 })
+    if (caseData.status !== 'closed') {
+      return NextResponse.json({ error: 'case_not_closed' }, { status: 409 })
+    }
+    if (!caseData.closedAt) {
+      return NextResponse.json({ error: 'case_not_closed' }, { status: 409 })
+    }
+    const daysSinceClosed = (Date.now() - caseData.closedAt.getTime()) / 86_400_000
+    if (daysSinceClosed > FOLLOWUP_WINDOW_DAYS) {
+      return NextResponse.json({ error: 'followup_window_expired' }, { status: 409 })
+    }
+    const existing = await db.followUpResponse.findFirst({ where: { caseId: id }, select: { id: true } })
+    if (existing) {
+      return NextResponse.json({ error: 'followup_already_sent' }, { status: 409 })
+    }
+    await sendFollowupMessages(id)
+    return NextResponse.json({ success: true })
   }
 
   if (action === 'reopen') {

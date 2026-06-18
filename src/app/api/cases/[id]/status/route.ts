@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { notifyNextProvider } from '@/lib/outreachCascade'
 
 // GET /api/cases/:id/status — public, no auth, no PII
 // Used by the patient confirm page to poll case status
@@ -84,6 +85,18 @@ export async function GET(
           distance_miles: Number(m.distanceMiles),
         }))
     : []
+
+  // When the token has expired but the cron hasn't run yet, trigger the cascade immediately.
+  // The updateMany is atomic — only the first concurrent caller gets count > 0 and cascades.
+  if (hasExpiredOutreach && c.status === 'matched_outreach_pending') {
+    void db.outreachLog
+      .updateMany({
+        where: { caseId: id, status: 'sent', tokenExpiresAt: { lte: now } },
+        data: { status: 'expired', respondedAt: now },
+      })
+      .then((r) => { if (r.count > 0) return notifyNextProvider(id) })
+      .catch(() => undefined)
+  }
 
   return NextResponse.json({
     status: c.status,

@@ -14,6 +14,7 @@ function ConfirmInner() {
   const caseNumber = decodeURIComponent(searchParams.get('caseNumber') ?? '')
 
   const [serviceLabels, setServiceLabels] = useState<Record<string, string>>(DEFAULT_SERVICE_LABELS)
+  const [outreachExpiryMinutes, setOutreachExpiryMinutes] = useState(15)
   const [caseStatus, setCaseStatus] = useState<CaseStatusApiResponse | null>(null)
   const [statusLoading, setStatusLoading] = useState(true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -37,7 +38,10 @@ function ConfirmInner() {
   useEffect(() => {
     fetch('/api/labels')
       .then((r) => r.json())
-      .then((d: { service_labels: Record<string, string> }) => setServiceLabels(d.service_labels))
+      .then((d: { service_labels: Record<string, string>; outreach_expiry_minutes?: number }) => {
+        setServiceLabels(d.service_labels)
+        if (d.outreach_expiry_minutes) setOutreachExpiryMinutes(d.outreach_expiry_minutes)
+      })
       .catch(() => undefined)
   }, [])
 
@@ -404,7 +408,7 @@ function ConfirmInner() {
                 <p className="text-xs font-semibold uppercase tracking-widest text-teal-600">Currently notifying</p>
                 <p className="mt-1 text-lg font-bold text-teal-800">{current_outreach.practice_name}</p>
                 <p className="mt-0.5 text-xs text-gray-600">
-                  Notified {fmtElapsed(current_outreach.notified_at)} · up to 60 min to respond
+                  Notified {fmtElapsed(current_outreach.notified_at)} · up to {outreachExpiryMinutes} min to respond
                 </p>
               </div>
             ) : (

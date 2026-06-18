@@ -7,7 +7,9 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { NextRequest } from 'next/server'
-import { generateToken, validateOutreachToken, OUTREACH_TOKEN_TTL_MS } from '@/lib/tokens'
+import { generateToken, validateOutreachToken } from '@/lib/tokens'
+
+const OUTREACH_TOKEN_TTL_MS = 15 * 60 * 1000 // test fixture default
 
 // ── DB mock ───────────────────────────────────────────────────────────────────
 

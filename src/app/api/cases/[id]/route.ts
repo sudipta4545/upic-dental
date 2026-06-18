@@ -109,6 +109,10 @@ export async function GET(
           author: { select: { name: true } },
         },
       },
+      followUpResponses: {
+        orderBy: { receivedAt: 'desc' },
+        select: { id: true, channel: true, receivedCare: true, receivedAt: true },
+      },
     },
   })
 
@@ -191,6 +195,12 @@ export async function GET(
       author: n.author.name,
       body: n.body,
       created_at: n.createdAt.toISOString(),
+    })),
+    follow_up_responses: c.followUpResponses.map((r) => ({
+      id: r.id,
+      channel: r.channel,
+      received_care: r.receivedCare,
+      received_at: r.receivedAt.toISOString(),
     })),
   })
 }

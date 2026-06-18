@@ -7,12 +7,15 @@ import { useLabels } from '@/lib/labelsContext'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
-const TABS = [
-  { label: 'All',      filter: null,       icon: '◎' },
-  { label: 'Pending',  filter: 'sent',     icon: '◷' },
-  { label: 'Accepted', filter: 'accepted', icon: '✓' },
-  { label: 'Declined', filter: 'declined', icon: '✕' },
-  { label: 'Expired',  filter: 'expired',  icon: '⌛' },
+const TABS: { label: string; filter: string | null; by: 'log' | 'case' | null }[] = [
+  { label: 'All',             filter: null,                   by: null   },
+  { label: 'Pending',         filter: 'sent',                 by: 'log'  },
+  { label: 'Accepted',        filter: 'accepted',             by: 'log'  },
+  { label: 'Declined',        filter: 'declined',             by: 'log'  },
+  { label: 'Expired',         filter: 'expired',              by: 'log'  },
+  { label: 'Contacted',       filter: 'contacted',            by: 'case' },
+  { label: 'Appt. Scheduled', filter: 'appointment_scheduled', by: 'case' },
+  { label: 'Closed',          filter: 'closed',               by: 'case' },
 ]
 
 const URGENCY: Record<string, { pill: string; bar: string; label: string }> = {
@@ -46,6 +49,13 @@ function fmtElapsed(iso: string): string {
   return m > 0 ? `${h}h ${m}m ago` : `${h}h ago`
 }
 
+function effectiveStatus(log: { status: string; token_expires_at: string | null }): string {
+  if (log.status === 'sent' && log.token_expires_at && new Date(log.token_expires_at) <= new Date()) {
+    return 'expired'
+  }
+  return log.status
+}
+
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', {
     month: 'short', day: 'numeric', year: 'numeric',
@@ -55,7 +65,7 @@ function fmtDate(iso: string) {
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export default function ProviderCasesPage() {
-  const { issueLabels } = useLabels()
+  const { issueLabels, outreachExpiryMinutes } = useLabels()
   const [logs, setLogs] = useState<OutreachLog[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -127,16 +137,23 @@ export default function ProviderCasesPage() {
     return () => { cancelled = true; clearInterval(timer) }
   }, [tick])
 
-  const filter = TABS[activeTab]?.filter ?? null
-  const filtered = filter ? logs.filter((l) => l.status === filter) : logs
+  const activeTabDef = TABS[activeTab]
+  const filtered = activeTabDef?.filter == null
+    ? logs
+    : activeTabDef.by === 'case'
+      ? logs.filter((l) => l.case.status === activeTabDef.filter)
+      : logs.filter((l) => effectiveStatus(l) === activeTabDef.filter)
 
   // Per-tab counts for badges
-  const counts = {
-    all:      logs.length,
-    sent:     logs.filter(l => l.status === 'sent').length,
-    accepted: logs.filter(l => l.status === 'accepted').length,
-    declined: logs.filter(l => l.status === 'declined').length,
-    expired:  logs.filter(l => l.status === 'expired').length,
+  const counts: Record<string, number> = {
+    all:                   logs.length,
+    sent:                  logs.filter(l => effectiveStatus(l) === 'sent').length,
+    accepted:              logs.filter(l => effectiveStatus(l) === 'accepted').length,
+    declined:              logs.filter(l => effectiveStatus(l) === 'declined').length,
+    expired:               logs.filter(l => effectiveStatus(l) === 'expired').length,
+    contacted:             logs.filter(l => l.case.status === 'contacted').length,
+    appointment_scheduled: logs.filter(l => l.case.status === 'appointment_scheduled').length,
+    closed:                logs.filter(l => l.case.status === 'closed').length,
   }
   const pendingCount = counts.sent
 
@@ -185,7 +202,7 @@ export default function ProviderCasesPage() {
               <p className="text-sm font-semibold text-amber-900">
                 {pendingCount} pending case{pendingCount !== 1 ? 's' : ''} need{pendingCount === 1 ? 's' : ''} your response
               </p>
-              <p className="text-xs text-amber-700 mt-0.5">Respond quickly — cases are reassigned after 60 minutes</p>
+              <p className="text-xs text-amber-700 mt-0.5">Respond quickly — cases are reassigned after {outreachExpiryMinutes} minutes</p>
             </div>
             <button
               onClick={() => setActiveTab(1)}
@@ -207,7 +224,7 @@ export default function ProviderCasesPage() {
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
             {TABS.map(({ label, filter: f }, idx) => {
-              const count = f === null ? counts.all : f === 'sent' ? counts.sent : f === 'accepted' ? counts.accepted : f === 'declined' ? counts.declined : counts.expired
+              const count = f === null ? counts.all : (counts[f] ?? 0)
               const isActive = activeTab === idx
               return (
                 <button
@@ -276,8 +293,9 @@ export default function ProviderCasesPage() {
             <div className="divide-y divide-gray-100/80">
               {filtered.map((log) => {
                 const urgency = URGENCY[log.case.urgency] ?? URGENCY.next_day
-                const outreach = OUTREACH[log.status] ?? { pill: 'bg-slate-100 text-slate-500 border border-slate-200', label: log.status }
-                const isPending = log.status === 'sent'
+                const displayStatus = effectiveStatus(log)
+                const outreach = OUTREACH[displayStatus] ?? { pill: 'bg-slate-100 text-slate-500 border border-slate-200', label: displayStatus }
+                const isPending = displayStatus === 'sent'
                 const isResponding = respondingId === log.id
 
                 return (
