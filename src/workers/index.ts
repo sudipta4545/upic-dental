@@ -36,6 +36,15 @@ function processBatch<T extends object>(
 async function startWorkers(): Promise<void> {
   const boss = await startBoss()
 
+  // Create queues (idempotent — pg-boss ignores if already exists)
+  await Promise.all([
+    boss.createQueue('matching'),
+    boss.createQueue('outreach'),
+    boss.createQueue('notification'),
+    boss.createQueue('followup'),
+    boss.createQueue('expiry'),
+  ])
+
   // Register cron schedule (idempotent — pg-boss deduplicates by name)
   await boss.schedule('expiry', '*/5 * * * *')
 
