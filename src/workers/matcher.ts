@@ -1,7 +1,6 @@
 import type { Job } from 'bullmq'
 import type { MatchJobPayload, IssueCategory } from '@/types'
 import { db } from '@/lib/db'
-import { outreachQueue } from '@/lib/queue'
 import { geocodeZip, GeocodingError } from '@/lib/geocoding'
 import { rankProviders } from '@/engines/matching'
 import type { ProviderCandidate } from '@/engines/matching'
@@ -237,14 +236,8 @@ export async function runMatcherJob(job: Job<MatchJobPayload>): Promise<void> {
     toStatus: 'matched_outreach_pending',
   })
 
-  // ── 9. Enqueue outreach for top 3 ─────────────────────────────────────────
+  // Outreach is initiated by the patient on the confirm page once they select
+  // a provider. The /api/cases/:id/select-provider endpoint handles enqueueing.
 
-  const top3 = ranked.slice(0, 3).map((m) => m.providerId)
-  await outreachQueue.add(
-    'outreach-case',
-    { caseId, providerIds: top3 },
-    { jobId: `outreach-${caseId}` } // deduplicate key
-  )
-
-  log('matcher.done', { matched: ranked.length, top3: top3.join(',') })
+  log('matcher.done', { matched: ranked.length })
 }
