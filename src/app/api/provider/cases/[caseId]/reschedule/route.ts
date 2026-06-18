@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { notifyPatientAppointmentRescheduled } from '@/lib/patientNotify'
 
 // PATCH /api/provider/cases/:caseId/reschedule
 // Updates appointment_at on an already-scheduled case (no status change).
@@ -41,20 +42,21 @@ export async function PATCH(
     return NextResponse.json({ error: 'no_accepted_outreach' }, { status: 409 })
   }
 
-  const caseRow = await db.case.findUnique({
-    where: { id: caseId },
-    select: { status: true, caseNumber: true },
-  })
+  const [caseRow, provider] = await Promise.all([
+    db.case.findUnique({
+      where: { id: caseId },
+      select: { status: true, caseNumber: true, appointmentAt: true, patientPhone: true, patientEmail: true },
+    }),
+    db.provider.findUnique({
+      where: { id: providerId },
+      select: { practiceName: true, dentistFirst: true, dentistLast: true, phone: true },
+    }),
+  ])
   if (!caseRow) return NextResponse.json({ error: 'not_found' }, { status: 404 })
 
   if (caseRow.status !== 'appointment_scheduled') {
     return NextResponse.json({ error: 'not_scheduled', status: caseRow.status }, { status: 409 })
   }
-
-  const provider = await db.provider.findUnique({
-    where: { id: providerId },
-    select: { practiceName: true },
-  })
 
   const fmtDate = apptDate.toLocaleString('en-US', {
     month: 'short', day: 'numeric', year: 'numeric',
@@ -87,6 +89,22 @@ export async function PATCH(
       },
     }),
   ])
+
+  // Fire-and-forget patient notification
+  if (provider) {
+    notifyPatientAppointmentRescheduled({
+      caseNumber:       caseRow.caseNumber,
+      patientPhone:     caseRow.patientPhone,
+      patientEmail:     caseRow.patientEmail,
+      providerName:     provider.practiceName,
+      dentistName:      `Dr. ${provider.dentistFirst} ${provider.dentistLast}`,
+      providerPhone:    provider.phone,
+      appointmentAt:    apptDate.toISOString(),
+      oldAppointmentAt: caseRow.appointmentAt?.toISOString() ?? null,
+    }).catch((err: Error) => console.error(JSON.stringify({
+      level: 'error', event: 'reschedule.notify_failed', caseId, error: err.message,
+    })))
+  }
 
   return NextResponse.json({ success: true, appointment_at: apptDate.toISOString() })
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { notifyPatientAppointmentScheduled } from '@/lib/patientNotify'
 
 type ProviderUpdatableStatus = 'contacted' | 'appointment_scheduled' | 'closed'
 
@@ -67,10 +68,16 @@ export async function POST(
     )
   }
 
-  const provider = await db.provider.findUnique({
-    where: { id: providerId },
-    select: { practiceName: true },
-  })
+  const [caseContact, provider] = await Promise.all([
+    db.case.findUnique({
+      where: { id: caseId },
+      select: { patientPhone: true, patientEmail: true },
+    }),
+    db.provider.findUnique({
+      where: { id: providerId },
+      select: { practiceName: true, dentistFirst: true, dentistLast: true, phone: true },
+    }),
+  ])
 
   const noteText = typeof note === 'string' && note.trim()
     ? note.trim().slice(0, 500)
@@ -108,6 +115,25 @@ export async function POST(
         })]
       : []),
   ])
+
+  // Fire-and-forget patient notification when appointment is first scheduled
+  if (
+    newStatus === 'appointment_scheduled' &&
+    typeof appointment_at === 'string' && appointment_at &&
+    caseContact && provider
+  ) {
+    notifyPatientAppointmentScheduled({
+      caseNumber:    caseRow.caseNumber,
+      patientPhone:  caseContact.patientPhone,
+      patientEmail:  caseContact.patientEmail,
+      providerName:  provider.practiceName,
+      dentistName:   `Dr. ${provider.dentistFirst} ${provider.dentistLast}`,
+      providerPhone: provider.phone,
+      appointmentAt: appointment_at,
+    }).catch((err: Error) => console.error(JSON.stringify({
+      level: 'error', event: 'update_status.notify_failed', caseId, error: err.message,
+    })))
+  }
 
   return NextResponse.json({ success: true, status: newStatus, case_number: caseRow.caseNumber })
 }
