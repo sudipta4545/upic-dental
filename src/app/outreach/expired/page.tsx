@@ -1,8 +1,10 @@
 import type { Metadata } from 'next'
+import { getSettings } from '@/lib/settings'
 
 export const metadata: Metadata = { title: 'Link Expired — UPIC Dental' }
 
-export default function ExpiredPage() {
+export default async function ExpiredPage() {
+  const { outreach_expiry_minutes } = await getSettings()
   return (
     <main className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 flex items-center justify-center px-4 py-12">
       <div className="mx-auto w-full max-w-md">
@@ -17,7 +19,7 @@ export default function ExpiredPage() {
 
           <h1 className="text-2xl font-bold text-gray-900">This link has expired</h1>
           <p className="mt-2 text-xs sm:text-sm text-gray-600">
-            The accept/decline link is only valid for 60 minutes. This case may have already been filled by another provider, or the link was previously used.
+            The accept/decline link is only valid for {outreach_expiry_minutes} minutes. This case may have already been filled by another provider, or the link was previously used.
           </p>
 
           <div className="mt-6 bg-white/60 backdrop-blur-sm border border-white/50 rounded-xl px-4 py-4 text-left">

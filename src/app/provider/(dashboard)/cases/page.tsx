@@ -55,7 +55,7 @@ function fmtDate(iso: string) {
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export default function ProviderCasesPage() {
-  const { issueLabels } = useLabels()
+  const { issueLabels, outreachExpiryMinutes } = useLabels()
   const [logs, setLogs] = useState<OutreachLog[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -185,7 +185,7 @@ export default function ProviderCasesPage() {
               <p className="text-sm font-semibold text-amber-900">
                 {pendingCount} pending case{pendingCount !== 1 ? 's' : ''} need{pendingCount === 1 ? 's' : ''} your response
               </p>
-              <p className="text-xs text-amber-700 mt-0.5">Respond quickly — cases are reassigned after 60 minutes</p>
+              <p className="text-xs text-amber-700 mt-0.5">Respond quickly — cases are reassigned after {outreachExpiryMinutes} minutes</p>
             </div>
             <button
               onClick={() => setActiveTab(1)}
