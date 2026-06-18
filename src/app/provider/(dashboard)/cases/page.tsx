@@ -7,12 +7,14 @@ import { useLabels } from '@/lib/labelsContext'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
-const TABS = [
-  { label: 'All',      filter: null,       icon: '◎' },
-  { label: 'Pending',  filter: 'sent',     icon: '◷' },
-  { label: 'Accepted', filter: 'accepted', icon: '✓' },
-  { label: 'Declined', filter: 'declined', icon: '✕' },
-  { label: 'Expired',  filter: 'expired',  icon: '⌛' },
+const TABS: { label: string; filter: string | null; by: 'log' | 'case' | null }[] = [
+  { label: 'All',             filter: null,                   by: null   },
+  { label: 'Pending',         filter: 'sent',                 by: 'log'  },
+  { label: 'Accepted',        filter: 'accepted',             by: 'log'  },
+  { label: 'Declined',        filter: 'declined',             by: 'log'  },
+  { label: 'Expired',         filter: 'expired',              by: 'log'  },
+  { label: 'Contacted',       filter: 'contacted',            by: 'case' },
+  { label: 'Appt. Scheduled', filter: 'appointment_scheduled', by: 'case' },
 ]
 
 const URGENCY: Record<string, { pill: string; bar: string; label: string }> = {
@@ -134,16 +136,22 @@ export default function ProviderCasesPage() {
     return () => { cancelled = true; clearInterval(timer) }
   }, [tick])
 
-  const filter = TABS[activeTab]?.filter ?? null
-  const filtered = filter ? logs.filter((l) => effectiveStatus(l) === filter) : logs
+  const activeTabDef = TABS[activeTab]
+  const filtered = activeTabDef?.filter == null
+    ? logs
+    : activeTabDef.by === 'case'
+      ? logs.filter((l) => l.case.status === activeTabDef.filter)
+      : logs.filter((l) => effectiveStatus(l) === activeTabDef.filter)
 
   // Per-tab counts for badges
-  const counts = {
-    all:      logs.length,
-    sent:     logs.filter(l => effectiveStatus(l) === 'sent').length,
-    accepted: logs.filter(l => effectiveStatus(l) === 'accepted').length,
-    declined: logs.filter(l => effectiveStatus(l) === 'declined').length,
-    expired:  logs.filter(l => effectiveStatus(l) === 'expired').length,
+  const counts: Record<string, number> = {
+    all:                   logs.length,
+    sent:                  logs.filter(l => effectiveStatus(l) === 'sent').length,
+    accepted:              logs.filter(l => effectiveStatus(l) === 'accepted').length,
+    declined:              logs.filter(l => effectiveStatus(l) === 'declined').length,
+    expired:               logs.filter(l => effectiveStatus(l) === 'expired').length,
+    contacted:             logs.filter(l => l.case.status === 'contacted').length,
+    appointment_scheduled: logs.filter(l => l.case.status === 'appointment_scheduled').length,
   }
   const pendingCount = counts.sent
 
@@ -214,7 +222,7 @@ export default function ProviderCasesPage() {
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
             {TABS.map(({ label, filter: f }, idx) => {
-              const count = f === null ? counts.all : f === 'sent' ? counts.sent : f === 'accepted' ? counts.accepted : f === 'declined' ? counts.declined : counts.expired
+              const count = f === null ? counts.all : (counts[f] ?? 0)
               const isActive = activeTab === idx
               return (
                 <button

@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { signOut } from 'next-auth/react'
 
-const NAV_LINKS = [
+const NAV_LINKS: { href: string; exact: boolean; external: boolean; label: string; icon: React.ReactNode }[] = [
   {
     href: '/admin',
     exact: true,
@@ -39,6 +39,18 @@ const NAV_LINKS = [
     ),
   },
   {
+    href: '/admin/contact',
+    exact: false,
+    external: false,
+    label: 'Contact',
+    icon: (
+      <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+        <polyline strokeLinecap="round" strokeLinejoin="round" points="22,6 12,13 2,6" />
+      </svg>
+    ),
+  },
+  {
     href: '/admin/settings',
     exact: false,
     external: false,
@@ -50,10 +62,9 @@ const NAV_LINKS = [
       </svg>
     ),
   },
-  
 ]
 
-export default function DashboardNav({ userName }: { userName: string }) {
+export default function DashboardNav({ userName, unreadContactCount = 0 }: { userName: string; unreadContactCount?: number }) {
   const pathname = usePathname()
 
   function isActive(href: string, exact: boolean) {
@@ -110,6 +121,11 @@ export default function DashboardNav({ userName }: { userName: string }) {
                   >
                     <span className={iconClass}>{icon}</span>
                     {label}
+                    {href === '/admin/contact' && unreadContactCount > 0 && !active && (
+                      <span className="ml-auto inline-flex items-center justify-center rounded-full bg-teal-500 px-1.5 py-0.5 text-[10px] font-bold text-white min-w-[18px]">
+                        {unreadContactCount}
+                      </span>
+                    )}
                     {active && (
                       <span className="ml-auto h-1.5 w-1.5 rounded-full bg-teal-400" aria-hidden="true" />
                     )}

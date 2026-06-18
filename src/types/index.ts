@@ -337,6 +337,7 @@ export interface CaseAdminDetail {
     }
   }[]
   notes: CaseNoteEntry[]
+  follow_up_responses: { id: string; channel: string; received_care: boolean | null; received_at: string }[]
 }
 
 export interface CasesApiResponse {

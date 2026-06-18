@@ -7,6 +7,7 @@ import { RealTimeProvider } from '@/components/dashboard/RealTimeProvider'
 import StatsBar from '@/components/dashboard/StatsBar'
 import { getSettings } from '@/lib/settings'
 import { LabelsProvider } from '@/lib/labelsContext'
+import { db } from '@/lib/db'
 
 export const metadata: Metadata = {
   title: { default: 'Dashboard', template: '%s | UPIC Ops' },
@@ -45,6 +46,17 @@ const OPS_NAV_ITEMS = [
       </svg>
     ),
   },
+  {
+    href: '/admin/contact',
+    exact: false,
+    label: 'Contact',
+    icon: (
+      <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+        <polyline strokeLinecap="round" strokeLinejoin="round" points="22,6 12,13 2,6" />
+      </svg>
+    ),
+  },
 ]
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -54,7 +66,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
     redirect('/admin/login')
   }
 
-  const settings = await getSettings()
+  const [settings, unreadContactCount] = await Promise.all([
+    getSettings(),
+    db.contactMessage.count({ where: { read: false } }),
+  ])
   const serviceLabels = JSON.parse(settings.service_labels) as Record<string, string>
   const issueLabels = JSON.parse(settings.issue_labels) as Record<string, string>
 
@@ -74,7 +89,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <p className="text-[10px] font-medium text-teal-400 tracking-wide">Ops Dashboard</p>
           </div>
         </div>
-        <DashboardNav userName={session.user.name ?? session.user.email ?? 'Ops'} />
+        <DashboardNav userName={session.user.name ?? session.user.email ?? 'Ops'} unreadContactCount={unreadContactCount} />
       </aside>
 
       {/* Main — leaves room for bottom nav on mobile */}
