@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import CreateUserSlideOver from './CreateUserSlideOver'
 
 type UserRole = 'ops' | 'provider' | 'patient'
 
@@ -21,16 +22,6 @@ interface OpsUser {
   provider: ProviderOption | null
 }
 
-interface FormState {
-  role: UserRole
-  email: string
-  name: string
-  password: string
-  providerId: string
-}
-
-const EMPTY_FORM: FormState = { role: 'ops', email: '', name: '', password: '', providerId: '' }
-
 const ROLE_LABELS: Record<UserRole, string> = { ops: 'Ops', provider: 'Provider', patient: 'Patient' }
 
 const ROLE_COLORS: Record<UserRole, string> = {
@@ -44,13 +35,10 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
   const [providers, setProviders] = useState<ProviderOption[]>([])
   const [loading, setLoading] = useState(true)
   const [roleFilter, setRoleFilter] = useState<UserRole | 'all'>('all')
-  const [form, setForm] = useState<FormState>(EMPTY_FORM)
-  const [submitting, setSubmitting] = useState(false)
   const [toggling, setToggling] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof FormState, string[]>>>({})
   const [success, setSuccess] = useState<string | null>(null)
-  const emailRef = useRef<HTMLInputElement>(null)
+  const [showCreate, setShowCreate] = useState(false)
 
   async function loadUsers() {
     setLoading(true)
@@ -67,7 +55,6 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
       const res = await fetch('/api/dashboard/providers')
       if (res.ok) {
         const data = await res.json()
-        // API returns snake_case; map to camelCase for the dropdown
         const raw = (data.providers ?? data) as Array<{
           id: string
           practice_name: string
@@ -82,7 +69,7 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
         })))
       }
     } catch {
-      // non-fatal — provider dropdown will be empty
+      // non-fatal
     }
   }
 
@@ -90,50 +77,6 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
     void loadUsers()
     void loadProviders()
   }, [])
-
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setFieldErrors({})
-    setSuccess(null)
-    setSubmitting(true)
-
-    try {
-      const payload: Record<string, string> = {
-        role: form.role,
-        email: form.email,
-        name: form.name,
-        password: form.password,
-      }
-      if (form.role === 'provider') payload.providerId = form.providerId
-
-      const res = await fetch('/api/dashboard/users', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-
-      const data = await res.json()
-
-      if (!res.ok) {
-        if (res.status === 422 && typeof data.error === 'object') {
-          setFieldErrors(data.error as Partial<Record<keyof FormState, string[]>>)
-        } else {
-          setError(typeof data.error === 'string' ? data.error : 'Failed to create user')
-        }
-        return
-      }
-
-      setUsers(prev => [...prev, data as OpsUser])
-      setForm(EMPTY_FORM)
-      setSuccess(`Account created for ${(data as OpsUser).name}`)
-      emailRef.current?.focus()
-    } catch {
-      setError('Network error — please try again')
-    } finally {
-      setSubmitting(false)
-    }
-  }
 
   async function handleToggle(user: OpsUser) {
     setToggling(user.id)
@@ -163,28 +106,28 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
     }
   }
 
-  function fieldError(field: keyof FormState): string | undefined {
-    return fieldErrors[field]?.[0]
+  function handleCreated(user: OpsUser) {
+    setUsers(prev => [...prev, user])
+    setSuccess(`Account created for ${user.name}`)
   }
 
   const filtered = roleFilter === 'all' ? users : users.filter(u => u.role === roleFilter)
 
   const counts: Record<UserRole | 'all', number> = {
-    all: users.length,
-    ops: users.filter(u => u.role === 'ops').length,
+    all:      users.length,
+    ops:      users.filter(u => u.role === 'ops').length,
     provider: users.filter(u => u.role === 'provider').length,
-    patient: users.filter(u => u.role === 'patient').length,
+    patient:  users.filter(u => u.role === 'patient').length,
   }
 
   return (
-    <div className="space-y-6">
-
+    <>
       {/* Status banner */}
       {(error || success) && (
         <div
           role="alert"
           aria-live="polite"
-          className={`rounded-xl px-4 py-3 text-sm font-medium ${
+          className={`mb-4 rounded-xl px-4 py-3 text-sm font-medium ${
             error
               ? 'bg-red-50 text-red-700 ring-1 ring-red-200'
               : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
@@ -194,191 +137,45 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
         </div>
       )}
 
-      {/* Create user form */}
-      <section
-        aria-labelledby="create-user-heading"
-        className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/80 overflow-hidden"
-      >
-        <div className="border-b border-slate-100 px-5 py-4">
-          <h2 id="create-user-heading" className="text-base font-semibold text-slate-800">
-            Create account
-          </h2>
-          <p className="mt-0.5 text-sm text-slate-500">Create ops, provider, or patient accounts.</p>
-        </div>
-
-        <form onSubmit={handleCreate} noValidate className="px-5 py-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-
-            {/* Role selector */}
-            <div className="sm:col-span-2">
-              <fieldset>
-                <legend className="block text-sm font-medium text-slate-700 mb-2">Role</legend>
-                <div className="flex gap-2 flex-wrap">
-                  {(['ops', 'provider', 'patient'] as UserRole[]).map(r => (
-                    <label
-                      key={r}
-                      className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition ${
-                        form.role === r
-                          ? 'border-teal-400 bg-teal-50 text-teal-800 ring-2 ring-teal-400/30'
-                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="user-role"
-                        value={r}
-                        checked={form.role === r}
-                        onChange={() => setForm(p => ({ ...p, role: r, providerId: '' }))}
-                        className="sr-only"
-                      />
-                      {ROLE_LABELS[r]}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            </div>
-
-            <div>
-              <label htmlFor="user-name" className="block text-sm font-medium text-slate-700 mb-1">
-                Full name
-              </label>
-              <input
-                id="user-name"
-                type="text"
-                autoComplete="name"
-                value={form.name}
-                onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
-                aria-describedby={fieldError('name') ? 'user-name-error' : undefined}
-                aria-invalid={!!fieldError('name')}
-                required
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 placeholder-slate-400 transition focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
-                placeholder="Jane Smith"
-              />
-              {fieldError('name') && (
-                <p id="user-name-error" className="mt-1 text-xs text-red-600">{fieldError('name')}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="user-email" className="block text-sm font-medium text-slate-700 mb-1">
-                Email address
-              </label>
-              <input
-                id="user-email"
-                ref={emailRef}
-                type="email"
-                autoComplete="email"
-                value={form.email}
-                onChange={e => setForm(p => ({ ...p, email: e.target.value }))}
-                aria-describedby={fieldError('email') ? 'user-email-error' : undefined}
-                aria-invalid={!!fieldError('email')}
-                required
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 placeholder-slate-400 transition focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
-                placeholder="jane@clinic.com"
-              />
-              {fieldError('email') && (
-                <p id="user-email-error" className="mt-1 text-xs text-red-600">{fieldError('email')}</p>
-              )}
-            </div>
-
-            <div className={form.role === 'provider' ? '' : 'sm:col-span-2'}>
-              <label htmlFor="user-password" className="block text-sm font-medium text-slate-700 mb-1">
-                Temporary password
-              </label>
-              <input
-                id="user-password"
-                type="password"
-                autoComplete="new-password"
-                value={form.password}
-                onChange={e => setForm(p => ({ ...p, password: e.target.value }))}
-                aria-describedby={fieldError('password') ? 'user-password-error' : 'user-password-hint'}
-                aria-invalid={!!fieldError('password')}
-                required
-                minLength={8}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 placeholder-slate-400 transition focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
-                placeholder="Min. 8 characters"
-              />
-              <p id="user-password-hint" className="mt-1 text-xs text-slate-500">
-                Share securely — user should change this after first login.
-              </p>
-              {fieldError('password') && (
-                <p id="user-password-error" className="mt-1 text-xs text-red-600">{fieldError('password')}</p>
-              )}
-            </div>
-
-            {/* Provider link — shown only for provider role */}
-            {form.role === 'provider' && (
-              <div>
-                <label htmlFor="user-provider" className="block text-sm font-medium text-slate-700 mb-1">
-                  Linked provider
-                </label>
-                <select
-                  id="user-provider"
-                  value={form.providerId}
-                  onChange={e => setForm(p => ({ ...p, providerId: e.target.value }))}
-                  aria-describedby={fieldError('providerId') ? 'user-provider-error' : undefined}
-                  aria-invalid={!!fieldError('providerId')}
-                  required
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 transition focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
-                >
-                  <option value="">Select a provider…</option>
-                  {providers.map(p => (
-                    <option key={p.id} value={p.id}>
-                      Dr. {p.dentistFirst} {p.dentistLast} — {p.practiceName}
-                    </option>
-                  ))}
-                </select>
-                {fieldError('providerId') && (
-                  <p id="user-provider-error" className="mt-1 text-xs text-red-600">{fieldError('providerId')}</p>
-                )}
-              </div>
-            )}
-
-          </div>
-
-          <div className="mt-5 flex justify-end">
-            <button
-              type="submit"
-              disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-teal-500 to-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:from-teal-400 hover:to-emerald-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-500 disabled:opacity-60"
-            >
-              {submitting ? (
-                <>
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
-                  Creating…
-                </>
-              ) : 'Create account'}
-            </button>
-          </div>
-        </form>
-      </section>
-
       {/* User list */}
       <section aria-labelledby="users-list-heading" className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/80 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-          <h2 id="users-list-heading" className="text-base font-semibold text-slate-800">
-            All accounts
-          </h2>
+          <div className="flex items-center gap-3 flex-wrap">
+            <h2 id="users-list-heading" className="text-base font-semibold text-slate-800">
+              All accounts
+            </h2>
 
-          {/* Role filter tabs */}
-          <div className="flex gap-1" role="tablist" aria-label="Filter by role">
-            {(['all', 'ops', 'provider', 'patient'] as const).map(r => (
-              <button
-                key={r}
-                role="tab"
-                aria-selected={roleFilter === r}
-                onClick={() => setRoleFilter(r)}
-                className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                  roleFilter === r
-                    ? 'bg-slate-800 text-white'
-                    : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700'
-                }`}
-              >
-                {r === 'all' ? 'All' : ROLE_LABELS[r]}
-                <span className="ml-1.5 tabular-nums opacity-60">{counts[r]}</span>
-              </button>
-            ))}
+            {/* Role filter tabs */}
+            <div className="flex gap-1" role="tablist" aria-label="Filter by role">
+              {(['all', 'ops', 'provider', 'patient'] as const).map(r => (
+                <button
+                  key={r}
+                  role="tab"
+                  aria-selected={roleFilter === r}
+                  onClick={() => setRoleFilter(r)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                    roleFilter === r
+                      ? 'bg-slate-800 text-white'
+                      : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700'
+                  }`}
+                >
+                  {r === 'all' ? 'All' : ROLE_LABELS[r]}
+                  <span className="ml-1.5 tabular-nums opacity-60">{counts[r]}</span>
+                </button>
+              ))}
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => { setError(null); setSuccess(null); setShowCreate(true) }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-teal-500 to-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:from-teal-400 hover:to-emerald-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-500"
+          >
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Create account
+          </button>
         </div>
 
         {loading ? (
@@ -432,9 +229,7 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
                     <p className="text-xs text-slate-500 truncate">
                       {user.email}
                       {user.provider && (
-                        <span className="ml-1 text-slate-400">
-                          · {user.provider.practiceName}
-                        </span>
+                        <span className="ml-1 text-slate-400">· {user.provider.practiceName}</span>
                       )}
                     </p>
                   </div>
@@ -459,6 +254,14 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
           </ul>
         )}
       </section>
-    </div>
+
+      {showCreate && (
+        <CreateUserSlideOver
+          providers={providers}
+          onClose={() => setShowCreate(false)}
+          onCreated={handleCreated}
+        />
+      )}
+    </>
   )
 }
