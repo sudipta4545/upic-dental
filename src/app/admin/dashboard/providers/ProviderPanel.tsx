@@ -304,7 +304,7 @@ export default function ProviderPanel() {
             <div className="py-10 text-center text-xs sm:text-sm text-gray-600">No providers yet. Add one above.</div>
           ) : (
             providers.map((p) => (
-              <div key={p.id} className={`px-4 py-4 hover:bg-white/60 transition-colors ${!p.active ? 'opacity-50' : ''}`}>
+              <div key={p.id} className={`px-4 py-4 hover:bg-white/60 transition-colors ${!p.active ? 'opacity-50' : ''} ${p.stale ? 'bg-amber-50/60' : ''}`}>
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <div>
                     <p className="font-semibold text-gray-800 text-sm">
@@ -312,6 +312,12 @@ export default function ProviderPanel() {
                       {!p.active && <span className="ml-1.5 text-xs font-normal text-gray-400">(inactive)</span>}
                     </p>
                     <p className="text-xs text-gray-500 mt-0.5">Dr. {p.dentist_first} {p.dentist_last} · {p.address_city}, {p.address_state}</p>
+                    {p.available_updated_at && (
+                      <p className="text-xs mt-0.5">
+                        <span className="text-gray-400">Updated </span>
+                        <RelativeTime iso={p.available_updated_at} stale={p.stale} />
+                      </p>
+                    )}
                   </div>
                   <AvailabilityBadge available={p.available} stale={p.stale} />
                 </div>
@@ -358,17 +364,18 @@ export default function ProviderPanel() {
                 <th className="px-4 py-3">Radius</th>
                 <th className="px-4 py-3">Services</th>
                 <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Last Updated</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/40">
               {loading && providers.length === 0 ? (
-                <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-600 text-xs sm:text-sm">Loading…</td></tr>
+                <tr><td colSpan={8} className="px-4 py-10 text-center text-gray-600 text-xs sm:text-sm">Loading…</td></tr>
               ) : providers.length === 0 ? (
-                <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-600 text-xs sm:text-sm">No providers yet. Add one above.</td></tr>
+                <tr><td colSpan={8} className="px-4 py-10 text-center text-gray-600 text-xs sm:text-sm">No providers yet. Add one above.</td></tr>
               ) : (
                 providers.map((p) => (
-                  <tr key={p.id} className={`hover:bg-white/60 transition-colors ${!p.active ? 'opacity-50' : ''}`}>
+                  <tr key={p.id} className={`hover:bg-white/60 transition-colors ${!p.active ? 'opacity-50' : ''} ${p.stale ? 'bg-amber-50/60' : ''}`}>
                     <td className="px-4 py-3 font-medium text-gray-800">
                       {p.practice_name}
                       {!p.active && <span className="ml-1.5 text-xs text-gray-400">(inactive)</span>}
@@ -387,6 +394,9 @@ export default function ProviderPanel() {
                       </div>
                     </td>
                     <td className="px-4 py-3"><AvailabilityBadge available={p.available} stale={p.stale} /></td>
+                    <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
+                      {p.available_updated_at ? <RelativeTime iso={p.available_updated_at} stale={p.stale} /> : '—'}
+                    </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2 justify-end">
                         <button onClick={() => openView(p.id)} className="text-xs font-medium text-gray-500 hover:text-gray-700 transition">View</button>
@@ -646,6 +656,23 @@ function SlideOver({ title, onClose, children }: { title: string; onClose: () =>
         <div className="flex-1 overflow-y-auto p-5">{children}</div>
       </div>
     </div>
+  )
+}
+
+function RelativeTime({ iso, stale }: { iso: string; stale: boolean }) {
+  const date = new Date(iso)
+  const diffMs = Date.now() - date.getTime()
+  const diffMins = Math.floor(diffMs / 60_000)
+  let label: string
+  if (diffMins < 1) label = 'Just now'
+  else if (diffMins < 60) label = `${diffMins}m ago`
+  else if (diffMins < 1440) label = `${Math.floor(diffMins / 60)}h ago`
+  else label = `${Math.floor(diffMins / 1440)}d ago`
+
+  return (
+    <span className={stale ? 'font-semibold text-amber-700' : ''} title={date.toLocaleString()}>
+      {label}
+    </span>
   )
 }
 

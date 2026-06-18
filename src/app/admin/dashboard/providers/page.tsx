@@ -5,7 +5,7 @@ import ProviderPanel from './ProviderPanel'
 
 export const metadata: Metadata = { title: 'Providers' }
 
-export const revalidate = 30
+export const dynamic = 'force-dynamic'
 
 export default async function ProvidersPage() {
   const session = await auth()
