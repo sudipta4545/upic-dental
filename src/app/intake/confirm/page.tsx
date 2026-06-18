@@ -139,8 +139,8 @@ function ConfirmInner() {
   const { status, accepted_provider } = caseStatus
   const displayCaseNumber = caseStatus.case_number || caseNumber
 
-  // ── Provider accepted ───────────────────────────────────────────────────────
-  if (status === 'provider_accepted' && accepted_provider) {
+  // ── Provider accepted / handed off (notifier moves case to handed_off quickly) ─
+  if ((status === 'provider_accepted' || status === 'handed_off') && accepted_provider) {
     return (
       <main className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 flex items-center justify-center px-4 py-12">
         <div className="mx-auto w-full max-w-md">
@@ -171,8 +171,8 @@ function ConfirmInner() {
     )
   }
 
-  // ── Waiting for provider response ───────────────────────────────────────────
-  if (status === 'provider_accepted') {
+  // ── Accepted but accepted_provider not resolved ─────────────────────────────
+  if (status === 'provider_accepted' || status === 'handed_off') {
     return (
       <StatusCard icon="check" title="Case accepted" caseNumber={displayCaseNumber}>
         <p className="mt-2 text-sm text-gray-600">A provider has accepted your case and will contact you shortly.</p>
