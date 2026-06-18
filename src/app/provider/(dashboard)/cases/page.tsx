@@ -63,6 +63,8 @@ export default function ProviderCasesPage() {
   const [activeCaseId, setActiveCaseId] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
   const [respondingId, setRespondingId] = useState<string | null>(null)
+  const [closingId, setClosingId] = useState<string | null>(null)
+  const [confirmCloseId, setConfirmCloseId] = useState<string | null>(null)
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
   const activeLog = activeCaseId ? logs.find((l) => l.case.id === activeCaseId) ?? null : null
@@ -78,6 +80,17 @@ export default function ProviderCasesPage() {
       refresh()
     } finally {
       setRespondingId(null)
+    }
+  }
+
+  async function handleClose(log: OutreachLog) {
+    setClosingId(log.id)
+    setConfirmCloseId(null)
+    try {
+      await fetch(`/api/provider/cases/${log.case.id}/close`, { method: 'POST' })
+      refresh()
+    } finally {
+      setClosingId(null)
     }
   }
 
@@ -336,14 +349,50 @@ export default function ProviderCasesPage() {
                         </div>
                       )}
 
-                      {/* Non-pending view link */}
+                      {/* Non-pending actions */}
                       {!isPending && (
-                        <button
-                          onClick={() => setActiveCaseId(log.case.id)}
-                          className="mt-2 text-xs font-medium text-teal-600 hover:text-teal-800 transition-colors"
-                        >
-                          View details →
-                        </button>
+                        <div className="mt-2 flex items-center gap-3 flex-wrap">
+                          <button
+                            onClick={() => setActiveCaseId(log.case.id)}
+                            className="text-xs font-medium text-teal-600 hover:text-teal-800 transition-colors"
+                          >
+                            View details →
+                          </button>
+                          {log.status === 'accepted' && log.case.status === 'provider_accepted' && (
+                            closingId === log.id ? (
+                              <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                                <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
+                                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                                </svg>
+                                Closing…
+                              </span>
+                            ) : confirmCloseId === log.id ? (
+                              <span className="flex items-center gap-2">
+                                <span className="text-xs text-slate-600">Confirm treatment done?</span>
+                                <button
+                                  onClick={() => handleClose(log)}
+                                  className="rounded-lg bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 px-3 py-1 text-xs font-semibold text-white shadow-sm transition-all duration-200"
+                                >
+                                  Yes, close
+                                </button>
+                                <button
+                                  onClick={() => setConfirmCloseId(null)}
+                                  className="rounded-lg border border-slate-200 bg-white/80 px-3 py-1 text-xs font-medium text-slate-600 hover:bg-white transition-all duration-200"
+                                >
+                                  Cancel
+                                </button>
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => setConfirmCloseId(log.id)}
+                                className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-all duration-200"
+                              >
+                                ✓ Mark as treated
+                              </button>
+                            )
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>
