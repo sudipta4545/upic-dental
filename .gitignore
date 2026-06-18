@@ -47,3 +47,12 @@ next-env.d.ts
 
 # Misc
 *.pem
+
+# Planning / design docs
+*.docx
+*.doc
+*.pdf
+ARCHITECTURE.md
+PRD.md
+TASKS.md
+prd-skill.md
