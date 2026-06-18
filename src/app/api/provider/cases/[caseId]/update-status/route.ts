@@ -76,6 +76,8 @@ export async function POST(
     ? note.trim().slice(0, 500)
     : `${STATUS_LABEL[newStatus]} by ${provider?.practiceName ?? providerId}`
 
+  const hasUserNote = typeof note === 'string' && note.trim().length > 0
+
   await db.$transaction([
     db.case.update({
       where: { id: caseId },
@@ -93,6 +95,15 @@ export async function POST(
         note: noteText,
       },
     }),
+    ...(hasUserNote
+      ? [db.caseNote.create({
+          data: {
+            caseId,
+            authorId: session.user.id,
+            body: `[${STATUS_LABEL[newStatus]}] ${note.trim()}`,
+          },
+        })]
+      : []),
   ])
 
   return NextResponse.json({ success: true, status: newStatus, case_number: caseRow.caseNumber })
