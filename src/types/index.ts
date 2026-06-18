@@ -6,7 +6,7 @@ export type CaseStatus =
   | 'outreach_expired'
   | 'no_match'
   | 'no_acceptance'
-  | 'accepted'
+  | 'provider_accepted'
   | 'handed_off'
   | 'closed'
   | 'duplicate'

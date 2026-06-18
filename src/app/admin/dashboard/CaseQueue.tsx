@@ -32,7 +32,7 @@ const TABS: { label: string; short: string; status: CaseStatus | null }[] = [
   { label: 'New / Unassigned',   short: 'New',      status: 'new_unassigned' },
   { label: 'Outreach Pending',   short: 'Outreach', status: 'matched_outreach_pending' },
   { label: 'Expired / No Accept',short: 'Expired',  status: 'outreach_expired' },
-  { label: 'Accepted',           short: 'Accepted', status: 'accepted' },
+  { label: 'Accepted',           short: 'Accepted', status: 'provider_accepted' },
   { label: 'Handed Off',         short: 'Handed',   status: 'handed_off' },
   { label: 'Closed',             short: 'Closed',   status: 'closed' },
 ]
@@ -49,7 +49,7 @@ const STATUS_STYLE: Record<CaseStatus, { pill: string; label: string }> = {
   outreach_expired:         { pill: 'bg-orange-500 text-white border border-orange-400',     label: 'Expired' },
   no_match:                 { pill: 'bg-red-500 text-white border border-red-400',           label: 'No match' },
   no_acceptance:            { pill: 'bg-red-500 text-white border border-red-400',           label: 'No accept' },
-  accepted:                 { pill: 'bg-teal-500 text-white border border-teal-400',         label: 'Accepted' },
+  provider_accepted:        { pill: 'bg-teal-500 text-white border border-teal-400',         label: 'Accepted' },
   handed_off:               { pill: 'bg-green-500 text-white border border-green-400',       label: 'Handed off' },
   closed:                   { pill: 'bg-slate-300 text-slate-700 border border-slate-400',   label: 'Closed' },
   duplicate:                { pill: 'bg-slate-300 text-slate-700 border border-slate-400',   label: 'Duplicate' },
