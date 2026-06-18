@@ -5,11 +5,10 @@ let s3Client: S3Client | null = null
 function getS3Client(): S3Client {
   if (!s3Client) {
     s3Client = new S3Client({
-      region: 'auto',
-      endpoint: process.env.R2_ENDPOINT,
+      region: process.env.AWS_REGION ?? 'us-east-1',
       credentials: {
-        accessKeyId: process.env.R2_ACCESS_KEY_ID ?? '',
-        secretAccessKey: process.env.R2_SECRET_ACCESS_KEY ?? '',
+        accessKeyId: process.env.AWS_ACCESS_KEY_ID ?? '',
+        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY ?? '',
       },
     })
   }
@@ -31,18 +30,17 @@ export async function uploadPhoto(
 ): Promise<string> {
   const ext = mimeType === 'image/png' ? 'png' : 'jpg'
   const key = `photos/${caseId}/${crypto.randomUUID()}.${ext}`
+  const bucket = process.env.AWS_S3_BUCKET ?? ''
 
   await getS3Client().send(
     new PutObjectCommand({
-      Bucket: process.env.R2_BUCKET_NAME,
+      Bucket: bucket,
       Key: key,
       Body: buffer,
       ContentType: mimeType,
-      // Cache for 1 year — photos are immutable once uploaded
       CacheControl: 'public, max-age=31536000, immutable',
     })
   )
 
-  const publicUrl = process.env.R2_PUBLIC_URL ?? ''
-  return `${publicUrl}/${key}`
+  return `https://${bucket}.s3.${process.env.AWS_REGION ?? 'us-east-1'}.amazonaws.com/${key}`
 }
