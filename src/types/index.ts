@@ -8,6 +8,8 @@ export type CaseStatus =
   | 'no_acceptance'
   | 'provider_accepted'
   | 'handed_off'
+  | 'contacted'
+  | 'appointment_scheduled'
   | 'closed'
   | 'duplicate'
 

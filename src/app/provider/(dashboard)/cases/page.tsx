@@ -30,6 +30,12 @@ const OUTREACH: Record<string, { pill: string; label: string }> = {
   failed:    { pill: 'bg-slate-300 text-slate-700 border border-slate-400',   label: 'Failed' },
 }
 
+const CASE_STATUS: Record<string, { pill: string; label: string }> = {
+  contacted:             { pill: 'bg-blue-100 text-blue-700 border border-blue-200',     label: 'Contacted' },
+  appointment_scheduled: { pill: 'bg-violet-100 text-violet-700 border border-violet-200', label: 'Appt. scheduled' },
+  closed:                { pill: 'bg-emerald-100 text-emerald-700 border border-emerald-200', label: 'Treated' },
+}
+
 const ISSUE_LABEL: Record<string, string> = {
   tooth_pain:        'Tooth pain',
   swelling_infection:'Swelling',
@@ -63,11 +69,18 @@ export default function ProviderCasesPage() {
   const [activeCaseId, setActiveCaseId] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
   const [respondingId, setRespondingId] = useState<string | null>(null)
-  const [closingId, setClosingId] = useState<string | null>(null)
-  const [confirmCloseId, setConfirmCloseId] = useState<string | null>(null)
+  // id of the log whose status-update panel is open
+  const [updatePanelId, setUpdatePanelId] = useState<string | null>(null)
+  const [updateNote, setUpdateNote] = useState('')
+  const [updatingId, setUpdatingId] = useState<string | null>(null)
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
   const activeLog = activeCaseId ? logs.find((l) => l.case.id === activeCaseId) ?? null : null
+
+  function openUpdatePanel(logId: string) {
+    setUpdatePanelId(logId)
+    setUpdateNote('')
+  }
 
   async function handleRespond(log: OutreachLog, action: 'accept' | 'decline') {
     setRespondingId(log.id)
@@ -83,14 +96,19 @@ export default function ProviderCasesPage() {
     }
   }
 
-  async function handleClose(log: OutreachLog) {
-    setClosingId(log.id)
-    setConfirmCloseId(null)
+  async function handleUpdateStatus(log: OutreachLog, status: string) {
+    setUpdatingId(log.id)
     try {
-      await fetch(`/api/provider/cases/${log.case.id}/close`, { method: 'POST' })
+      await fetch(`/api/provider/cases/${log.case.id}/update-status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, note: updateNote.trim() || undefined }),
+      })
+      setUpdatePanelId(null)
+      setUpdateNote('')
       refresh()
     } finally {
-      setClosingId(null)
+      setUpdatingId(null)
     }
   }
 
@@ -290,9 +308,16 @@ export default function ProviderCasesPage() {
                             {urgency.label}
                           </span>
                         </div>
-                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-sm ${outreach.pill}`}>
-                          {outreach.label}
-                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                          <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-sm ${outreach.pill}`}>
+                            {outreach.label}
+                          </span>
+                          {CASE_STATUS[log.case.status] && (
+                            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-sm ${CASE_STATUS[log.case.status].pill}`}>
+                              {CASE_STATUS[log.case.status].label}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       {/* Issue */}
@@ -351,46 +376,73 @@ export default function ProviderCasesPage() {
 
                       {/* Non-pending actions */}
                       {!isPending && (
-                        <div className="mt-2 flex items-center gap-3 flex-wrap">
-                          <button
-                            onClick={() => setActiveCaseId(log.case.id)}
-                            className="text-xs font-medium text-teal-600 hover:text-teal-800 transition-colors"
-                          >
-                            View details →
-                          </button>
-                          {log.status === 'accepted' && log.case.status === 'provider_accepted' && (
-                            closingId === log.id ? (
-                              <span className="flex items-center gap-1.5 text-xs text-slate-500">
-                                <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
-                                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                                </svg>
-                                Closing…
-                              </span>
-                            ) : confirmCloseId === log.id ? (
-                              <span className="flex items-center gap-2">
-                                <span className="text-xs text-slate-600">Confirm treatment done?</span>
+                        <div className="mt-2">
+                          <div className="flex items-center gap-3 flex-wrap">
+                            <button
+                              onClick={() => setActiveCaseId(log.case.id)}
+                              className="text-xs font-medium text-teal-600 hover:text-teal-800 transition-colors"
+                            >
+                              View details →
+                            </button>
+                            {log.status === 'accepted' && log.case.status !== 'closed' && (
+                              updatePanelId === log.id ? (
                                 <button
-                                  onClick={() => handleClose(log)}
-                                  className="rounded-lg bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 px-3 py-1 text-xs font-semibold text-white shadow-sm transition-all duration-200"
-                                >
-                                  Yes, close
-                                </button>
-                                <button
-                                  onClick={() => setConfirmCloseId(null)}
-                                  className="rounded-lg border border-slate-200 bg-white/80 px-3 py-1 text-xs font-medium text-slate-600 hover:bg-white transition-all duration-200"
+                                  onClick={() => setUpdatePanelId(null)}
+                                  className="text-xs font-medium text-slate-400 hover:text-slate-600 transition-colors"
                                 >
                                   Cancel
                                 </button>
-                              </span>
-                            ) : (
-                              <button
-                                onClick={() => setConfirmCloseId(log.id)}
-                                className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-all duration-200"
-                              >
-                                ✓ Mark as treated
-                              </button>
-                            )
+                              ) : (
+                                <button
+                                  onClick={() => openUpdatePanel(log.id)}
+                                  className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-all duration-200"
+                                >
+                                  Update status
+                                </button>
+                              )
+                            )}
+                          </div>
+
+                          {/* Status update panel */}
+                          {updatePanelId === log.id && log.status === 'accepted' && log.case.status !== 'closed' && (
+                            <div className="mt-3 rounded-xl border border-slate-200 bg-white/90 p-4 shadow-sm space-y-3">
+                              <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Update case status</p>
+
+                              {/* Note field */}
+                              <textarea
+                                rows={2}
+                                maxLength={500}
+                                value={updateNote}
+                                onChange={(e) => setUpdateNote(e.target.value)}
+                                placeholder="Add a note (optional) — e.g. Left voicemail, appointment set for Thursday…"
+                                className="block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-gray-900 shadow-sm placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"
+                              />
+                              <p className="text-right text-[10px] text-slate-400 -mt-2">{updateNote.length}/500</p>
+
+                              {/* Status buttons */}
+                              <div className="flex flex-wrap gap-2">
+                                {[
+                                  { status: 'contacted',             label: 'Contacted patient',    color: 'from-blue-500 to-indigo-500',   hidden: ['contacted', 'appointment_scheduled'].includes(log.case.status) },
+                                  { status: 'appointment_scheduled', label: 'Appointment scheduled', color: 'from-violet-500 to-purple-600', hidden: log.case.status === 'appointment_scheduled' },
+                                  { status: 'closed',                label: '✓ Treatment done',      color: 'from-emerald-500 to-green-600', hidden: false },
+                                ].filter(s => !s.hidden).map(({ status, label, color }) => (
+                                  <button
+                                    key={status}
+                                    onClick={() => handleUpdateStatus(log, status)}
+                                    disabled={updatingId === log.id}
+                                    className={`flex items-center gap-1.5 rounded-lg bg-gradient-to-r ${color} px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed`}
+                                  >
+                                    {updatingId === log.id ? (
+                                      <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
+                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                                      </svg>
+                                    ) : null}
+                                    {label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
                           )}
                         </div>
                       )}
