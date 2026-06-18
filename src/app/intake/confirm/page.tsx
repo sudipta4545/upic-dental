@@ -28,6 +28,10 @@ function ConfirmInner() {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
+  // provider list filters
+  const [filterDist, setFilterDist]       = useState<number | null>(null)
+  const [filterService, setFilterService] = useState<string | null>(null)
+
   async function fetchStatus(): Promise<CaseStatusApiResponse | null> {
     try {
       const res = await fetch(`/api/cases/${caseId}/status`)
@@ -182,6 +186,21 @@ function ConfirmInner() {
 
     // ── Initial selection — no outreach started yet ─────────────────────────
     if (needs_selection && selection_providers.length > 0) {
+      const DIST_OPTS: { label: string; value: number | null }[] = [
+        { label: 'All', value: null },
+        { label: '≤5 mi', value: 5 },
+        { label: '≤10 mi', value: 10 },
+        { label: '≤20 mi', value: 20 },
+      ]
+      const allServices = Array.from(
+        new Set(selection_providers.flatMap((p) => p.emergency_services))
+      ).sort()
+      const filtered = selection_providers.filter((p) => {
+        if (filterDist !== null && p.distance_miles > filterDist) return false
+        if (filterService !== null && !p.emergency_services.includes(filterService)) return false
+        return true
+      })
+
       return (
         <main className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 py-8 px-4">
           <div className="mx-auto max-w-xl">
@@ -201,65 +220,131 @@ function ConfirmInner() {
               )}
             </div>
 
+            {/* ── Filters ──────────────────────────────────────────────────── */}
+            <div className="mb-4 rounded-xl bg-white/70 backdrop-blur-sm border border-white/50 px-4 py-3 shadow-sm space-y-2.5">
+              {/* Distance filter */}
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide w-16 shrink-0">Distance</span>
+                <div className="flex gap-1.5 flex-wrap">
+                  {DIST_OPTS.map((opt) => (
+                    <button
+                      key={opt.label}
+                      onClick={() => setFilterDist(opt.value)}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold border transition-all ${
+                        filterDist === opt.value
+                          ? 'bg-teal-500 text-white border-teal-400 shadow-sm'
+                          : 'bg-white text-gray-600 border-gray-200 hover:border-teal-300 hover:text-teal-700'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {/* Service filter */}
+              {allServices.length > 0 && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide w-16 shrink-0">Service</span>
+                  <div className="flex gap-1.5 flex-wrap">
+                    <button
+                      onClick={() => setFilterService(null)}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold border transition-all ${
+                        filterService === null
+                          ? 'bg-teal-500 text-white border-teal-400 shadow-sm'
+                          : 'bg-white text-gray-600 border-gray-200 hover:border-teal-300 hover:text-teal-700'
+                      }`}
+                    >
+                      All
+                    </button>
+                    {allServices.map((s) => (
+                      <button
+                        key={s}
+                        onClick={() => setFilterService(filterService === s ? null : s)}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold border transition-all ${
+                          filterService === s
+                            ? 'bg-teal-500 text-white border-teal-400 shadow-sm'
+                            : 'bg-white text-gray-600 border-gray-200 hover:border-teal-300 hover:text-teal-700'
+                        }`}
+                      >
+                        {SERVICE_LABEL[s] ?? s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="space-y-3 mb-6">
-              {selection_providers.map((p) => {
-                const isSelected = selectedId === p.id
-                return (
+              {filtered.length === 0 ? (
+                <div className="rounded-xl bg-white/70 backdrop-blur-sm border border-white/50 px-5 py-6 text-center text-sm text-gray-500 shadow-sm">
+                  No providers match your filters.{' '}
                   <button
-                    key={p.id}
-                    onClick={() => setSelectedId(p.id)}
-                    className={`w-full text-left rounded-xl border bg-white/80 backdrop-blur-sm p-4 transition-all duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600 hover:shadow-xl hover:-translate-y-0.5 ${
-                      isSelected ? 'border-teal-500 ring-2 ring-teal-200 shadow-md' : 'border-white/50 hover:border-slate-300'
-                    }`}
+                    onClick={() => { setFilterDist(null); setFilterService(null) }}
+                    className="font-medium text-teal-600 underline underline-offset-2"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-semibold text-gray-900 text-sm">{p.practice_name}</p>
+                    Clear filters
+                  </button>
+                </div>
+              ) : (
+                filtered.map((p) => {
+                  const isSelected = selectedId === p.id
+                  return (
+                    <button
+                      key={p.id}
+                      onClick={() => setSelectedId(p.id)}
+                      className={`w-full text-left rounded-xl border bg-white/80 backdrop-blur-sm p-4 transition-all duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600 hover:shadow-xl hover:-translate-y-0.5 ${
+                        isSelected ? 'border-teal-500 ring-2 ring-teal-200 shadow-md' : 'border-white/50 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="font-semibold text-gray-900 text-sm">{p.practice_name}</p>
+                            {isSelected && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2 py-0.5 text-xs font-medium text-teal-700 shadow-sm">
+                                <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden="true">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                </svg>
+                                Selected
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-gray-600 mt-0.5">
+                            Dr. {p.dentist_first} {p.dentist_last} · {p.address_city}, {p.address_state}
+                          </p>
+                          <p className="text-xs font-medium text-teal-600 mt-1">{p.distance_miles} miles away</p>
+                        </div>
+                        <div
+                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                            isSelected ? 'border-teal-600 bg-teal-600' : 'border-slate-300 bg-white'
+                          }`}
+                          aria-hidden="true"
+                        >
                           {isSelected && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2 py-0.5 text-xs font-medium text-teal-700 shadow-sm">
-                              <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden="true">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                              </svg>
-                              Selected
+                            <svg className="h-3 w-3 text-white" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                            </svg>
+                          )}
+                        </div>
+                      </div>
+                      {p.emergency_services.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-3">
+                          {p.emergency_services.slice(0, 4).map((s) => (
+                            <span key={s} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 shadow-sm">
+                              {SERVICE_LABEL[s] ?? s}
+                            </span>
+                          ))}
+                          {p.emergency_services.length > 4 && (
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500 shadow-sm">
+                              +{p.emergency_services.length - 4} more
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-gray-600 mt-0.5">
-                          Dr. {p.dentist_first} {p.dentist_last} · {p.address_city}, {p.address_state}
-                        </p>
-                        <p className="text-xs font-medium text-teal-600 mt-1">{p.distance_miles} miles away</p>
-                      </div>
-                      <div
-                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                          isSelected ? 'border-teal-600 bg-teal-600' : 'border-slate-300 bg-white'
-                        }`}
-                        aria-hidden="true"
-                      >
-                        {isSelected && (
-                          <svg className="h-3 w-3 text-white" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                          </svg>
-                        )}
-                      </div>
-                    </div>
-                    {p.emergency_services.length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-3">
-                        {p.emergency_services.slice(0, 4).map((s) => (
-                          <span key={s} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 shadow-sm">
-                            {SERVICE_LABEL[s] ?? s}
-                          </span>
-                        ))}
-                        {p.emergency_services.length > 4 && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500 shadow-sm">
-                            +{p.emergency_services.length - 4} more
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </button>
-                )
-              })}
+                      )}
+                    </button>
+                  )
+                })
+              )}
             </div>
 
             <p className="mb-4 text-center text-xs text-gray-600">

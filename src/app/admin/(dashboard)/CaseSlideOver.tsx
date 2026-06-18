@@ -138,6 +138,10 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
   const [actionBusy, setActionBusy]   = useState<string | null>(null) // action key being submitted
   const [actionError, setActionError] = useState<string | null>(null)
 
+  // provider match filters
+  const [matchAvailOnly, setMatchAvailOnly] = useState(false)
+  const [matchMaxDist, setMatchMaxDist]     = useState<number | null>(null)
+
   // notes
   const [notes, setNotes]         = useState<CaseNoteEntry[]>([])
   const [noteBody, setNoteBody]   = useState('')
@@ -492,62 +496,110 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
               )}
 
               {/* ── Provider matches — hidden from provider view ──────────── */}
-              {!isProviderView && data.matches.length > 0 && (
-                <div className="rounded-2xl bg-white border border-gray-100 shadow-sm overflow-hidden">
-                  <div className="px-4 pt-4 pb-2">
-                    <SectionHeader
-                      title="Provider Matches"
-                      count={data.matches.length}
-                      icon={
-                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
-                        </svg>
-                      }
-                    />
-                  </div>
-                  <div className="divide-y divide-gray-50">
-                    {data.matches.map((m) => (
-                      <div key={m.id} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors">
-                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">
-                          {m.rank}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-gray-800 truncate">{m.provider.practice_name}</p>
-                          <p className="text-xs text-gray-500">
-                            Dr. {m.provider.dentist_first} {m.provider.dentist_last}
-                            {' · '}{m.provider.address_city}, {m.provider.address_state}
-                            {' · '}<span className="font-medium text-teal-600">{m.distance_miles.toFixed(1)} mi</span>
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <Pill cls={m.provider.available ? 'bg-teal-500 text-white border border-teal-400' : 'bg-slate-300 text-slate-700 border border-slate-400'}>
-                            {m.provider.available ? 'Available' : 'Away'}
-                          </Pill>
-                          {canOutreach && (
+              {!isProviderView && data.matches.length > 0 && (() => {
+                const filtered = data.matches.filter((m) => {
+                  if (matchAvailOnly && !m.provider.available) return false
+                  if (matchMaxDist !== null && m.distance_miles > matchMaxDist) return false
+                  return true
+                })
+                const DIST_OPTIONS: { label: string; value: number | null }[] = [
+                  { label: 'All', value: null },
+                  { label: '≤5 mi', value: 5 },
+                  { label: '≤10 mi', value: 10 },
+                  { label: '≤20 mi', value: 20 },
+                ]
+                return (
+                  <div className="rounded-2xl bg-white border border-gray-100 shadow-sm overflow-hidden">
+                    <div className="px-4 pt-4 pb-2">
+                      <SectionHeader
+                        title="Provider Matches"
+                        count={data.matches.length}
+                        icon={
+                          <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+                          </svg>
+                        }
+                      />
+                      {/* Filter bar */}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {/* Available-only toggle */}
+                        <button
+                          onClick={() => setMatchAvailOnly((v) => !v)}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
+                            matchAvailOnly
+                              ? 'bg-teal-500 text-white border-teal-400'
+                              : 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200'
+                          }`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${matchAvailOnly ? 'bg-white' : 'bg-teal-400'}`} />
+                          Available only
+                        </button>
+                        {/* Distance filter pills */}
+                        <div className="flex items-center gap-1">
+                          {DIST_OPTIONS.map((opt) => (
                             <button
-                              onClick={() => handleSendOutreach(m.provider.id)}
-                              disabled={!!actionBusy}
-                              className="rounded-lg border border-violet-200 bg-violet-50 px-2 py-1 text-[10px] font-semibold text-violet-700 hover:bg-violet-100 transition disabled:opacity-40"
+                              key={opt.label}
+                              onClick={() => setMatchMaxDist(opt.value)}
+                              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
+                                matchMaxDist === opt.value
+                                  ? 'bg-violet-500 text-white border-violet-400'
+                                  : 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200'
+                              }`}
                             >
-                              {actionBusy === `outreach-${m.provider.id}` ? '…' : 'Outreach'}
+                              {opt.label}
                             </button>
-                          )}
-                          {canAssign && (
-                            <button
-                              onClick={() => handleAssignProvider(m.provider.id)}
-                              disabled={!!actionBusy}
-                              className="rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[10px] font-semibold text-teal-700 hover:bg-teal-100 transition disabled:opacity-40"
-                            >
-                              {actionBusy === `assign-${m.provider.id}` ? '…' : 'Assign'}
-                            </button>
-                          )}
+                          ))}
                         </div>
                       </div>
-                    ))}
+                    </div>
+                    <div className="divide-y divide-gray-50">
+                      {filtered.length === 0 ? (
+                        <p className="px-4 py-4 text-xs text-gray-400 italic">No matches with current filters.</p>
+                      ) : (
+                        filtered.map((m) => (
+                          <div key={m.id} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors">
+                            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">
+                              {m.rank}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium text-gray-800 truncate">{m.provider.practice_name}</p>
+                              <p className="text-xs text-gray-500">
+                                Dr. {m.provider.dentist_first} {m.provider.dentist_last}
+                                {' · '}{m.provider.address_city}, {m.provider.address_state}
+                                {' · '}<span className="font-medium text-teal-600">{m.distance_miles.toFixed(1)} mi</span>
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <Pill cls={m.provider.available ? 'bg-teal-500 text-white border border-teal-400' : 'bg-slate-300 text-slate-700 border border-slate-400'}>
+                                {m.provider.available ? 'Available' : 'Away'}
+                              </Pill>
+                              {canOutreach && (
+                                <button
+                                  onClick={() => handleSendOutreach(m.provider.id)}
+                                  disabled={!!actionBusy}
+                                  className="rounded-lg border border-violet-200 bg-violet-50 px-2 py-1 text-[10px] font-semibold text-violet-700 hover:bg-violet-100 transition disabled:opacity-40"
+                                >
+                                  {actionBusy === `outreach-${m.provider.id}` ? '…' : 'Outreach'}
+                                </button>
+                              )}
+                              {canAssign && (
+                                <button
+                                  onClick={() => handleAssignProvider(m.provider.id)}
+                                  disabled={!!actionBusy}
+                                  className="rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[10px] font-semibold text-teal-700 hover:bg-teal-100 transition disabled:opacity-40"
+                                >
+                                  {actionBusy === `assign-${m.provider.id}` ? '…' : 'Assign'}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                )
+              })()}
 
               {/* ── Outreach log ──────────────────────────────────────────── */}
               {data.outreach_logs.length > 0 && (
