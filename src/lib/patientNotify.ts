@@ -164,6 +164,65 @@ function apptRescheduledEmailText(
   )
 }
 
+// ── Case Closed ───────────────────────────────────────────────────────────────
+
+function closedSms(providerName: string): string {
+  return (
+    `UPIC Dental: Your emergency case has been marked as treated and closed by ${providerName}.\n` +
+    `We hope you're feeling better! If you have any concerns, contact the practice directly.`
+  )
+}
+
+function closedEmailHtml(caseNumber: string, providerName: string, dentistName: string, phone: string, email: string): string {
+  return `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="font-family:system-ui,sans-serif;background:#f8fafc;margin:0;padding:24px">
+  <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden">
+    <div style="background:#0f766e;padding:20px 24px">
+      <h1 style="color:#fff;margin:0;font-size:18px;font-weight:700">UPIC Emergency Dental — Case Closed</h1>
+    </div>
+    <div style="padding:24px">
+      <p style="margin:0 0 8px;font-size:15px;color:#1e293b">
+        Your emergency case <strong>${caseNumber}</strong> has been marked as treated and closed.
+      </p>
+      <p style="margin:0 0 20px;font-size:14px;color:#64748b">
+        We hope your visit went well and you're on the road to recovery!
+      </p>
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:16px 20px;margin-bottom:24px">
+        <p style="margin:0 0 4px;font-size:16px;font-weight:700;color:#166534">${providerName}</p>
+        <p style="margin:0 0 10px;font-size:14px;color:#15803d">${dentistName}</p>
+        <p style="margin:0 0 2px;font-size:14px;color:#1e293b">📞 <a href="tel:${phone}" style="color:#0f766e;font-weight:600">${phone}</a></p>
+        <p style="margin:2px 0 0;font-size:14px;color:#1e293b">✉️ <a href="mailto:${email}" style="color:#0f766e">${email}</a></p>
+      </div>
+      <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:12px 16px">
+        <p style="margin:0;font-size:13px;color:#92400e;font-weight:600">Follow-up care</p>
+        <ul style="margin:6px 0 0;padding-left:18px;font-size:13px;color:#b45309;line-height:1.6">
+          <li>Follow any post-treatment instructions provided by your dentist</li>
+          <li>If symptoms return or worsen, contact the practice or call 911</li>
+          <li>Consider scheduling a follow-up appointment for continued care</li>
+        </ul>
+      </div>
+      <p style="margin:20px 0 0;font-size:12px;color:#94a3b8;text-align:center">Case ${caseNumber} · UPIC Emergency Dental Network</p>
+    </div>
+  </div>
+</body>
+</html>`
+}
+
+function closedEmailText(caseNumber: string, providerName: string, dentistName: string, phone: string, email: string): string {
+  return (
+    `UPIC Emergency Dental — Case Closed\n\n` +
+    `Your emergency case ${caseNumber} has been marked as treated and closed.\n\n` +
+    `Practice: ${providerName}\n` +
+    `Dentist: ${dentistName}\n` +
+    `Phone: ${phone}\n` +
+    `Email: ${email}\n\n` +
+    `We hope your visit went well. Follow any post-treatment instructions from your dentist.\n` +
+    `If symptoms return or worsen, contact the practice directly or call 911.`
+  )
+}
+
 // ── Provider Contacted ────────────────────────────────────────────────────────
 
 function contactedSms(providerName: string, phone: string): string {
@@ -365,6 +424,57 @@ export async function notifyPatientAppointmentRescheduled(p: AppointmentNotifyPa
     console.warn(JSON.stringify({
       level: 'info', event: 'appt_reschedule_notify.email_dev',
       body: apptRescheduledEmailText(p.caseNumber, p.providerName, p.dentistName, p.providerPhone, p.oldAppointmentAt ?? null, p.appointmentAt),
+    }))
+  }
+
+  await Promise.allSettled(sends)
+}
+
+export interface ClosedNotifyParams {
+  caseNumber: string
+  patientPhone: string
+  patientEmail: string
+  providerName: string
+  dentistName: string
+  providerPhone: string
+  providerEmail: string
+}
+
+export async function notifyPatientCaseClosed(p: ClosedNotifyParams): Promise<void> {
+  const sends: Promise<void>[] = []
+
+  if (!isPlaceholderTwilio()) {
+    sends.push(
+      sendSMS(p.patientPhone, closedSms(p.providerName))
+        .then(() => undefined)
+        .catch((err: Error) => console.error(JSON.stringify({
+          level: 'error', event: 'closed_notify.sms_failed', caseNumber: p.caseNumber, error: err.message,
+        })))
+    )
+  } else {
+    console.warn(JSON.stringify({
+      level: 'info', event: 'closed_notify.sms_dev',
+      body: closedSms(p.providerName),
+    }))
+  }
+
+  if (!isPlaceholderSendGrid()) {
+    sends.push(
+      sendEmail({
+        to: p.patientEmail,
+        subject: `Your case is closed — thank you for using UPIC Dental`,
+        html: closedEmailHtml(p.caseNumber, p.providerName, p.dentistName, p.providerPhone, p.providerEmail),
+        text: closedEmailText(p.caseNumber, p.providerName, p.dentistName, p.providerPhone, p.providerEmail),
+      })
+        .then(() => undefined)
+        .catch((err: Error) => console.error(JSON.stringify({
+          level: 'error', event: 'closed_notify.email_failed', caseNumber: p.caseNumber, error: err.message,
+        })))
+    )
+  } else {
+    console.warn(JSON.stringify({
+      level: 'info', event: 'closed_notify.email_dev',
+      body: closedEmailText(p.caseNumber, p.providerName, p.dentistName, p.providerPhone, p.providerEmail),
     }))
   }
 

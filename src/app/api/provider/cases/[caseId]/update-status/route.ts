@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { notifyPatientAppointmentScheduled, notifyPatientContacted } from '@/lib/patientNotify'
+import { notifyPatientAppointmentScheduled, notifyPatientContacted, notifyPatientCaseClosed } from '@/lib/patientNotify'
 
 type ProviderUpdatableStatus = 'contacted' | 'appointment_scheduled' | 'closed'
 
@@ -115,6 +115,21 @@ export async function POST(
         })]
       : []),
   ])
+
+  // Fire-and-forget: notify patient when case is closed
+  if (newStatus === 'closed' && caseContact && provider) {
+    notifyPatientCaseClosed({
+      caseNumber:    caseRow.caseNumber,
+      patientPhone:  caseContact.patientPhone,
+      patientEmail:  caseContact.patientEmail,
+      providerName:  provider.practiceName,
+      dentistName:   `Dr. ${provider.dentistFirst} ${provider.dentistLast}`,
+      providerPhone: provider.phone,
+      providerEmail: provider.email,
+    }).catch((err: Error) => console.error(JSON.stringify({
+      level: 'error', event: 'update_status.closed_notify_failed', caseId, error: err.message,
+    })))
+  }
 
   // Fire-and-forget: notify patient when provider marks them as contacted
   if (newStatus === 'contacted' && caseContact && provider) {
