@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { ProviderUpdateSchema } from '@/schemas/provider'
 
 // GET /api/provider/me — provider session auth required
 export async function GET() {
@@ -99,4 +100,44 @@ export async function GET() {
       },
     })),
   })
+}
+
+// PATCH /api/provider/me — update own profile
+export async function PATCH(req: NextRequest) {
+  const session = await auth()
+  if (!session?.user || session.user.role !== 'provider' || !session.user.providerId) {
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
+  }
+
+  let body: unknown
+  try { body = await req.json() } catch {
+    return NextResponse.json({ error: 'invalid_json' }, { status: 400 })
+  }
+
+  const parsed = ProviderUpdateSchema.omit({ active: true }).safeParse(body)
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'validation_failed', issues: parsed.error.issues }, { status: 422 })
+  }
+
+  const d = parsed.data
+  await db.provider.update({
+    where: { id: session.user.providerId },
+    data: {
+      ...(d.practice_name     !== undefined ? { practiceName: d.practice_name }             : {}),
+      ...(d.dentist_first     !== undefined ? { dentistFirst: d.dentist_first }             : {}),
+      ...(d.dentist_last      !== undefined ? { dentistLast: d.dentist_last }               : {}),
+      ...(d.phone             !== undefined ? { phone: d.phone }                            : {}),
+      ...(d.email             !== undefined ? { email: d.email }                            : {}),
+      ...(d.address_street    !== undefined ? { addressStreet: d.address_street }           : {}),
+      ...(d.address_city      !== undefined ? { addressCity: d.address_city }               : {}),
+      ...(d.address_state     !== undefined ? { addressState: d.address_state }             : {}),
+      ...(d.address_zip       !== undefined ? { addressZip: d.address_zip }                 : {}),
+      ...(d.service_radius_miles !== undefined ? { serviceRadiusMiles: d.service_radius_miles } : {}),
+      ...(d.emergency_services   !== undefined ? { emergencyServices: d.emergency_services }    : {}),
+      ...(d.accepts_new_patients !== undefined ? { acceptsNewPatients: d.accepts_new_patients } : {}),
+      ...(d.availability_notes   !== undefined ? { availabilityNotes: d.availability_notes }    : {}),
+    },
+  })
+
+  return NextResponse.json({ success: true })
 }

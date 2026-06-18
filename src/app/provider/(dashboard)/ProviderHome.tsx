@@ -3,6 +3,16 @@
 import { useState, useEffect, useId } from 'react'
 import type { ProviderOutreachLog as OutreachLog, ProviderProfile } from '@/types'
 
+const ALL_SERVICES: { value: string; label: string }[] = [
+  { value: 'tooth_pain',        label: 'Tooth pain' },
+  { value: 'swelling_infection',label: 'Swelling / infection' },
+  { value: 'broken_tooth',      label: 'Broken tooth' },
+  { value: 'bleeding',          label: 'Bleeding' },
+  { value: 'extraction',        label: 'Extraction' },
+  { value: 'root_canal',        label: 'Root canal' },
+  { value: 'other_emergency',   label: 'Other emergency' },
+]
+
 const ISSUE_LABEL: Record<string, string> = {
   tooth_pain: 'Tooth pain',
   swelling_infection: 'Swelling',
@@ -52,6 +62,11 @@ export default function ProviderHome() {
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null)
   const [savedAt, setSavedAt] = useState<string | null>(null)
 
+  const [isEditing, setIsEditing] = useState(false)
+  const [editForm, setEditForm] = useState<Partial<ProviderProfile>>({})
+  const [editSaving, setEditSaving] = useState(false)
+  const [editError, setEditError] = useState<string | null>(null)
+
   useEffect(() => {
     let cancelled = false
     async function load() {
@@ -94,6 +109,57 @@ export default function ProviderHome() {
       setSaveError(err instanceof Error ? err.message : 'Something went wrong')
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  function openEdit() {
+    if (!profile) return
+    setEditForm({
+      practice_name: profile.practice_name,
+      dentist_first: profile.dentist_first,
+      dentist_last: profile.dentist_last,
+      phone: profile.phone,
+      email: profile.email,
+      address_street: profile.address_street,
+      address_city: profile.address_city,
+      address_state: profile.address_state,
+      address_zip: profile.address_zip,
+      service_radius_miles: profile.service_radius_miles,
+      emergency_services: profile.emergency_services,
+      accepts_new_patients: profile.accepts_new_patients,
+    })
+    setEditError(null)
+    setIsEditing(true)
+  }
+
+  async function handleEditSave() {
+    setEditSaving(true)
+    setEditError(null)
+    try {
+      const res = await fetch('/api/provider/me', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...editForm,
+          service_radius_miles: editForm.service_radius_miles ? Number(editForm.service_radius_miles) : undefined,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        const issue = data?.issues?.[0]?.message ?? data?.error ?? 'Save failed'
+        throw new Error(issue)
+      }
+      // Re-fetch profile to reflect changes
+      const refreshed = await fetch('/api/provider/me')
+      if (refreshed.ok) {
+        const updated: ProviderProfile = await refreshed.json()
+        setProfile(updated)
+      }
+      setIsEditing(false)
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Something went wrong')
+    } finally {
+      setEditSaving(false)
     }
   }
 
@@ -352,36 +418,128 @@ export default function ProviderHome() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 3.75h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008z" />
               </svg>
             </div>
-            <div>
+            <div className="flex-1">
               <h2 className="text-sm font-semibold text-gray-900">Practice Info</h2>
-              <p className="text-xs text-gray-500">Your registered details</p>
+              <p className="text-xs text-gray-500">{isEditing ? 'Edit your details' : 'Your registered details'}</p>
             </div>
-          </div>
-
-          <div className="p-5">
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
-              <InfoField label="Practice" value={profile.practice_name} />
-              <InfoField label="Dentist" value={`Dr. ${profile.dentist_first} ${profile.dentist_last}`} />
-              <InfoField label="Phone" value={profile.phone} />
-              <InfoField label="Email" value={profile.email} className="col-span-2 sm:col-span-1" />
-              <InfoField label="Address" value={`${profile.address_street}, ${profile.address_city}, ${profile.address_state} ${profile.address_zip}`} className="col-span-2 sm:col-span-2" />
-              <InfoField label="Service Radius" value={`${profile.service_radius_miles} miles`} />
-              <InfoField label="New Patients" value={profile.accepts_new_patients ? 'Yes' : 'No'} />
-            </dl>
-
-            {profile.emergency_services.length > 0 && (
-              <div className="mt-5 pt-4 border-t border-gray-100">
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Emergency Services</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {profile.emergency_services.map((s) => (
-                    <span key={s} className="rounded-full bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 px-2.5 py-0.5 text-xs font-medium text-teal-700 shadow-sm">
-                      {SERVICE_LABEL[s] ?? s}
-                    </span>
-                  ))}
-                </div>
-              </div>
+            {!isEditing && (
+              <button
+                onClick={openEdit}
+                className="rounded-lg border border-slate-200 bg-white/70 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:border-slate-300 transition-all duration-200"
+              >
+                Edit
+              </button>
             )}
           </div>
+
+          {isEditing ? (
+            <div className="p-5 space-y-4">
+              {editError && (
+                <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {editError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <EditField label="Practice name" value={editForm.practice_name ?? ''} onChange={v => setEditForm(f => ({ ...f, practice_name: v }))} />
+                <div className="grid grid-cols-2 gap-3">
+                  <EditField label="First name" value={editForm.dentist_first ?? ''} onChange={v => setEditForm(f => ({ ...f, dentist_first: v }))} />
+                  <EditField label="Last name" value={editForm.dentist_last ?? ''} onChange={v => setEditForm(f => ({ ...f, dentist_last: v }))} />
+                </div>
+                <EditField label="Phone (+1XXXXXXXXXX)" value={editForm.phone ?? ''} onChange={v => setEditForm(f => ({ ...f, phone: v }))} type="tel" />
+                <EditField label="Email" value={editForm.email ?? ''} onChange={v => setEditForm(f => ({ ...f, email: v }))} type="email" />
+                <EditField label="Street address" value={editForm.address_street ?? ''} onChange={v => setEditForm(f => ({ ...f, address_street: v }))} className="sm:col-span-2" />
+                <EditField label="City" value={editForm.address_city ?? ''} onChange={v => setEditForm(f => ({ ...f, address_city: v }))} />
+                <div className="grid grid-cols-2 gap-3">
+                  <EditField label="State (2-letter)" value={editForm.address_state ?? ''} onChange={v => setEditForm(f => ({ ...f, address_state: v.toUpperCase().slice(0, 2) }))} maxLength={2} />
+                  <EditField label="ZIP" value={editForm.address_zip ?? ''} onChange={v => setEditForm(f => ({ ...f, address_zip: v }))} maxLength={5} />
+                </div>
+                <EditField label="Service radius (miles)" value={String(editForm.service_radius_miles ?? '')} onChange={v => setEditForm(f => ({ ...f, service_radius_miles: parseInt(v) || undefined }))} type="number" />
+                <div className="flex items-center gap-3">
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={editForm.accepts_new_patients ?? false}
+                      onChange={e => setEditForm(f => ({ ...f, accepts_new_patients: e.target.checked }))}
+                      className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                    />
+                    <span className="text-sm font-medium text-gray-700">Accepting new patients</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Emergency services */}
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Emergency services</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {ALL_SERVICES.map(({ value, label }) => {
+                    const checked = (editForm.emergency_services ?? []).includes(value)
+                    return (
+                      <label key={value} className="flex items-center gap-2 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={e => {
+                            const current = editForm.emergency_services ?? []
+                            setEditForm(f => ({
+                              ...f,
+                              emergency_services: e.target.checked
+                                ? [...current, value]
+                                : current.filter(s => s !== value),
+                            }))
+                          }}
+                          className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                        />
+                        <span className="text-sm text-gray-700">{label}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  onClick={handleEditSave}
+                  disabled={editSaving}
+                  className="flex-1 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {editSaving ? 'Saving…' : 'Save changes'}
+                </button>
+                <button
+                  onClick={() => setIsEditing(false)}
+                  disabled={editSaving}
+                  className="rounded-xl border border-slate-200 bg-white/80 px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-white transition-all duration-200 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="p-5">
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+                <InfoField label="Practice" value={profile.practice_name} />
+                <InfoField label="Dentist" value={`Dr. ${profile.dentist_first} ${profile.dentist_last}`} />
+                <InfoField label="Phone" value={profile.phone} />
+                <InfoField label="Email" value={profile.email} className="col-span-2 sm:col-span-1" />
+                <InfoField label="Address" value={`${profile.address_street}, ${profile.address_city}, ${profile.address_state} ${profile.address_zip}`} className="col-span-2 sm:col-span-2" />
+                <InfoField label="Service Radius" value={`${profile.service_radius_miles} miles`} />
+                <InfoField label="New Patients" value={profile.accepts_new_patients ? 'Yes' : 'No'} />
+              </dl>
+
+              {profile.emergency_services.length > 0 && (
+                <div className="mt-5 pt-4 border-t border-gray-100">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Emergency Services</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {profile.emergency_services.map((s) => (
+                      <span key={s} className="rounded-full bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 px-2.5 py-0.5 text-xs font-medium text-teal-700 shadow-sm">
+                        {SERVICE_LABEL[s] ?? s}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -393,6 +551,30 @@ function InfoField({ label, value, className }: { label: string; value: string; 
     <div className={className}>
       <dt className="text-xs font-medium text-gray-500 uppercase tracking-wide">{label}</dt>
       <dd className="mt-0.5 text-sm text-gray-800 break-words">{value}</dd>
+    </div>
+  )
+}
+
+function EditField({
+  label, value, onChange, type = 'text', maxLength, className,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  type?: string
+  maxLength?: number
+  className?: string
+}) {
+  return (
+    <div className={className}>
+      <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">{label}</label>
+      <input
+        type={type}
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        maxLength={maxLength}
+        className="block w-full rounded-xl border border-slate-200 bg-white/70 px-3 py-2 text-sm text-gray-900 shadow-sm placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500"
+      />
     </div>
   )
 }
