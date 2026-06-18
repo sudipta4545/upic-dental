@@ -44,7 +44,7 @@ export function getSocketServer(httpServer?: HTTPServer): Server | null {
 
         const token = await getToken({
           req: { headers: { cookie: cookieHeader } },
-          secret: process.env.AUTH_SECRET!,
+          secret: (process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET)!,
           cookieName,
           salt: cookieName,
         })

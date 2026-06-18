@@ -59,7 +59,8 @@ const bullBoardRouter = boardAdapter.getRouter()
 // Decodes the NextAuth JWT directly from the cookie — no internal HTTP call.
 
 async function isOpsSession(cookieHeader: string | undefined): Promise<boolean> {
-  if (!cookieHeader || !process.env.AUTH_SECRET) return false
+  const secret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET
+  if (!cookieHeader || !secret) return false
 
   const cookieMap: Record<string, string> = {}
   for (const part of cookieHeader.split(';')) {
@@ -74,7 +75,7 @@ async function isOpsSession(cookieHeader: string | undefined): Promise<boolean> 
   if (!token) return false
 
   try {
-    const payload = await decode({ token, secret: process.env.AUTH_SECRET, salt: cookieName })
+    const payload = await decode({ token, secret, salt: cookieName })
     return (payload as { role?: string } | null)?.role === 'ops'
   } catch {
     return false
