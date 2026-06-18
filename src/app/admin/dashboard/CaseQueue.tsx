@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { CaseStatus, Urgency, IssueCategory } from '@/types'
 import CaseSlideOver from './CaseSlideOver'
+import { useRealtimeTick } from '@/components/dashboard/RealTimeProvider'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -79,6 +80,7 @@ export default function CaseQueue() {
   const [activeCaseId, setActiveCaseId] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
   const refresh = useCallback(() => setTick((t) => t + 1), [])
+  const { caseEventTick } = useRealtimeTick()
 
   const currentStatus = TABS[activeTab]?.status ?? null
 
@@ -103,7 +105,7 @@ export default function CaseQueue() {
     load()
     const timer = setInterval(load, 10_000)
     return () => { cancelled = true; clearInterval(timer) }
-  }, [currentStatus, page, tick])
+  }, [currentStatus, page, tick, caseEventTick])
 
   function switchTab(idx: number) {
     setActiveTab(idx)
@@ -131,7 +133,7 @@ export default function CaseQueue() {
           <div className="mt-4 flex items-center gap-3">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/20 px-3 py-1 text-xs font-semibold text-white backdrop-blur-sm">
               <span className="h-1.5 w-1.5 rounded-full bg-teal-400 animate-pulse" aria-hidden="true" />
-              Live · refreshes every 10s
+              Live · real-time
             </span>
             {!loading && total > 0 && (
               <span className="inline-flex items-center rounded-full bg-white/10 border border-white/20 px-3 py-1 text-xs font-semibold text-white">

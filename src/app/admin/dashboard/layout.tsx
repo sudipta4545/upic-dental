@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth'
 import type { Metadata } from 'next'
 import DashboardNav from './DashboardNav'
 import BottomNav from '@/components/BottomNav'
+import { RealTimeProvider } from '@/components/dashboard/RealTimeProvider'
 
 export const metadata: Metadata = {
   title: { default: 'Dashboard', template: '%s | UPIC Ops' },
@@ -59,7 +60,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
       {/* Main — leaves room for bottom nav on mobile */}
       <main className="flex flex-1 flex-col overflow-y-auto bg-transparent pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
-        {children}
+        <RealTimeProvider>{children}</RealTimeProvider>
       </main>
 
       {/* Bottom nav — mobile only */}

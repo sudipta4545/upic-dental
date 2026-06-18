@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useId } from 'react'
+import { useRealtimeTick } from '@/components/dashboard/RealTimeProvider'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -108,6 +109,7 @@ export default function ProviderPanel() {
   const [isReactivating, setIsReactivating] = useState(false)
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
+  const { providerEventTick } = useRealtimeTick()
 
   useEffect(() => {
     let cancelled = false
@@ -131,7 +133,7 @@ export default function ProviderPanel() {
       cancelled = true
       clearInterval(timer)
     }
-  }, [tick])
+  }, [tick, providerEventTick])
 
   async function fetchDetail(id: string): Promise<ProviderDetail | null> {
     const res = await fetch(`/api/dashboard/providers/${id}`)
