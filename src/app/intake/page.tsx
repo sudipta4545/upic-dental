@@ -15,6 +15,17 @@ type IssueCategory =
 
 type Urgency = 'urgent' | 'same_day' | 'next_day'
 
+interface ProviderOption {
+  id: string
+  practice_name: string
+  dentist_first: string
+  dentist_last: string
+  address_city: string
+  address_state: string
+  emergency_services: string[]
+  distance_miles: number
+}
+
 interface FormValues {
   zip: string
   issue_categories: IssueCategory[]
@@ -48,6 +59,12 @@ const URGENCY_OPTIONS: { value: Urgency; label: string; sub: string }[] = [
 
 const CLIENT_PHOTO_MAX_BYTES = 5 * 1024 * 1024 // 5 MB
 const ACCEPTED_PHOTO_TYPES = ['image/jpeg', 'image/png']
+
+const PROVIDER_SERVICE_LABEL: Record<string, string> = {
+  tooth_pain: 'Tooth pain', swelling_infection: 'Swelling',
+  broken_tooth: 'Broken tooth', bleeding: 'Bleeding',
+  extraction: 'Extraction', root_canal: 'Root canal', other_emergency: 'Emergency',
+}
 
 function normalizePhone(raw: string): string {
   const digits = raw.replace(/\D/g, '')
@@ -101,6 +118,12 @@ export default function IntakePage() {
   const [errors, setErrors] = useState<FieldErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  // Provider selection step
+  const [step, setStep] = useState<'form' | 'providers'>('form')
+  const [matchedProviders, setMatchedProviders] = useState<ProviderOption[]>([])
+  const [selectedProviderId, setSelectedProviderId] = useState<string | null>(null)
+  const [validatedPayload, setValidatedPayload] = useState<Record<string, unknown> | null>(null)
+
   // ── Helpers ──────────────────────────────────────────────────────────────────
 
   function fieldId(name: string) {
@@ -147,7 +170,7 @@ export default function IntakePage() {
     setPhotoFile(file)
   }
 
-  // ── Submit ───────────────────────────────────────────────────────────────────
+  // ── Step 1: validate + search for providers ──────────────────────────────────
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -168,7 +191,6 @@ export default function IntakePage() {
         if (!fieldErrs[key]) fieldErrs[key] = issue.message
       }
       setErrors(fieldErrs)
-      // Move focus to first error field
       const firstKey = result.error.issues[0]?.path[0] as string | undefined
       if (firstKey) document.getElementById(fieldId(firstKey))?.focus()
       return
@@ -178,48 +200,29 @@ export default function IntakePage() {
     setErrors({})
 
     try {
-      // Step 1 — create the case
-      const caseRes = await fetch('/api/cases', {
+      const previewRes = await fetch('/api/cases/preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(result.data),
+        body: JSON.stringify({ zip: result.data.zip, issue_categories: result.data.issue_categories }),
       })
 
-      if (caseRes.status === 429) {
-        setErrors({ form: 'Too many submissions. Please wait an hour before trying again.' })
+      if (!previewRes.ok) {
+        setErrors({ form: 'Could not search for providers. Please try again.' })
         return
       }
 
-      if (!caseRes.ok) {
-        const body = await caseRes.json().catch(() => ({}))
-        if (caseRes.status === 422 && body.fields) {
-          setErrors(body.fields as FieldErrors)
-          return
-        }
-        setErrors({ form: 'Something went wrong. Please try again.' })
+      const { providers } = await previewRes.json() as { providers: ProviderOption[] }
+
+      if (providers.length === 0) {
+        // No providers nearby — create case directly so ops can follow up
+        await submitCase(result.data, null)
         return
       }
 
-      const { case_id, case_number, providers } = await caseRes.json()
-
-      // Step 2 — optional photo upload (best-effort, non-blocking for navigation)
-      if (photoFile) {
-        const fd = new FormData()
-        fd.append('photo', photoFile)
-        await fetch(`/api/cases/${case_id}/photo`, { method: 'POST', body: fd }).catch(
-          () => undefined
-        )
-      }
-
-      // Store providers for the confirm page
-      if (typeof window !== 'undefined') {
-        window.sessionStorage.setItem(
-          'upic_case_result',
-          JSON.stringify({ case_id, case_number, providers: providers ?? [] })
-        )
-      }
-
-      router.push(`/intake/confirm?caseId=${case_id}&caseNumber=${encodeURIComponent(case_number)}`)
+      setValidatedPayload(result.data as unknown as Record<string, unknown>)
+      setMatchedProviders(providers)
+      setSelectedProviderId(null)
+      setStep('providers')
     } catch {
       setErrors({ form: 'Network error. Please check your connection and try again.' })
     } finally {
@@ -227,9 +230,172 @@ export default function IntakePage() {
     }
   }
 
+  // ── Step 2: confirm provider selection → create case ─────────────────────────
+
+  async function handleConfirm() {
+    if (!selectedProviderId || !validatedPayload) return
+    setIsSubmitting(true)
+    try {
+      await submitCase(validatedPayload, selectedProviderId)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  async function submitCase(data: Record<string, unknown>, providerId: string | null) {
+    const caseRes = await fetch('/api/cases', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(providerId ? { ...data, selected_provider_id: providerId } : data),
+    })
+
+    if (caseRes.status === 429) {
+      setErrors({ form: 'Too many submissions. Please wait an hour before trying again.' })
+      setStep('form')
+      return
+    }
+
+    if (!caseRes.ok) {
+      const body = await caseRes.json().catch(() => ({}))
+      if (caseRes.status === 422 && (body as { fields?: Record<string, string> }).fields) {
+        setErrors((body as { fields: FieldErrors }).fields)
+        setStep('form')
+        return
+      }
+      setErrors({ form: 'Something went wrong. Please try again.' })
+      setStep('form')
+      return
+    }
+
+    const { case_id, case_number } = await caseRes.json() as { case_id: string; case_number: string }
+
+    if (photoFile) {
+      const fd = new FormData()
+      fd.append('photo', photoFile)
+      await fetch(`/api/cases/${case_id}/photo`, { method: 'POST', body: fd }).catch(() => undefined)
+    }
+
+    router.push(`/intake/confirm?caseId=${case_id}&caseNumber=${encodeURIComponent(case_number)}`)
+  }
+
   // ── Render ───────────────────────────────────────────────────────────────────
 
   const showOtherText = values.issue_categories.includes('other')
+
+  // ── Step 2: provider selection ────────────────────────────────────────────────
+  if (step === 'providers') {
+    return (
+      <main className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 py-8 px-4">
+        <div className="mx-auto max-w-xl">
+          <div className="mb-6 text-center">
+            <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 shadow-lg mb-3" aria-hidden="true">
+              <svg className="h-6 w-6 text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+              </svg>
+            </div>
+            <h1 className="text-2xl font-bold text-gray-900">Available dentists near you</h1>
+            <p className="mt-1 text-sm text-gray-600">Select a provider — we&apos;ll notify them right away</p>
+          </div>
+
+          {errors.form && (
+            <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {errors.form}
+            </div>
+          )}
+
+          <div className="space-y-3 mb-6">
+            {matchedProviders.map((p) => {
+              const isSelected = selectedProviderId === p.id
+              return (
+                <button
+                  key={p.id}
+                  onClick={() => setSelectedProviderId(p.id)}
+                  className={`w-full text-left rounded-xl border bg-white/80 backdrop-blur-sm p-4 transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600 hover:shadow-lg hover:-translate-y-0.5 ${
+                    isSelected ? 'border-teal-500 ring-2 ring-teal-200 shadow-md' : 'border-white/50 hover:border-slate-300'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="font-semibold text-gray-900 text-sm">{p.practice_name}</p>
+                        {isSelected && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2 py-0.5 text-xs font-medium text-teal-700">
+                            <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden="true">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                            </svg>
+                            Selected
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-gray-600 mt-0.5">
+                        Dr. {p.dentist_first} {p.dentist_last} · {p.address_city}, {p.address_state}
+                      </p>
+                      <p className="text-xs font-medium text-teal-600 mt-1">{p.distance_miles} miles away</p>
+                    </div>
+                    <div
+                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                        isSelected ? 'border-teal-600 bg-teal-600' : 'border-slate-300 bg-white'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {isSelected && (
+                        <svg className="h-3 w-3 text-white" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
+                      )}
+                    </div>
+                  </div>
+                  {p.emergency_services.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-3">
+                      {p.emergency_services.slice(0, 4).map((s) => (
+                        <span key={s} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                          {PROVIDER_SERVICE_LABEL[s] ?? s}
+                        </span>
+                      ))}
+                      {p.emergency_services.length > 4 && (
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">
+                          +{p.emergency_services.length - 4} more
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          <p className="mb-4 text-center text-xs text-gray-500">
+            Your contact info is only shared with the provider after you confirm
+          </p>
+
+          <button
+            onClick={handleConfirm}
+            disabled={!selectedProviderId || isSubmitting}
+            className="w-full rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-6 py-4 text-base font-semibold text-white shadow-sm transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:opacity-50"
+            style={{ minHeight: '56px' }}
+          >
+            {isSubmitting ? (
+              <span className="flex items-center justify-center gap-2">
+                <svg className="h-4 w-4 animate-spin" aria-hidden="true" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                Submitting…
+              </span>
+            ) : selectedProviderId ? 'Confirm & request appointment' : 'Select a provider above'}
+          </button>
+
+          <button
+            onClick={() => setStep('form')}
+            className="mt-3 w-full rounded-xl border border-gray-200 bg-white/70 px-6 py-3 text-sm font-medium text-gray-600 hover:bg-white transition-all duration-200"
+          >
+            ← Back
+          </button>
+        </div>
+      </main>
+    )
+  }
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 py-8 sm:py-12 px-4">
@@ -627,7 +793,7 @@ export default function IntakePage() {
                 Submitting…
               </span>
             ) : (
-              'Get matched now'
+              'Find available dentists'
             )}
           </button>
 

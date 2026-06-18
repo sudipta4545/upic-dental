@@ -42,6 +42,7 @@ export const CaseCreateSchema = z
       .string()
       .max(100, 'Insurance provider must be 100 characters or fewer')
       .optional(),
+    selected_provider_id: z.string().uuid().optional(),
   })
   .refine(
     (data) =>
