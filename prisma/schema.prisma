@@ -34,6 +34,7 @@ model Case {
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
   handedOffAt        DateTime? @map("handed_off_at")
+  appointmentAt      DateTime? @map("appointment_at")
   closedAt           DateTime? @map("closed_at")
 
   acceptedProvider      Provider?              @relation("AcceptedCases", fields: [acceptedProviderId], references: [id])

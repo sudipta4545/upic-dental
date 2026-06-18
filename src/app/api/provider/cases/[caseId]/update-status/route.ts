@@ -37,7 +37,7 @@ export async function POST(
     return NextResponse.json({ error: 'invalid_json' }, { status: 400 })
   }
 
-  const { status, note } = body as Record<string, unknown>
+  const { status, note, appointment_at } = body as Record<string, unknown>
 
   if (!ALLOWED_STATUSES.includes(status as ProviderUpdatableStatus)) {
     return NextResponse.json({ error: 'invalid_status', allowed: ALLOWED_STATUSES }, { status: 422 })
@@ -84,6 +84,9 @@ export async function POST(
       data: {
         status: newStatus,
         ...(newStatus === 'closed' ? { closedAt: new Date() } : {}),
+        ...(newStatus === 'appointment_scheduled' && typeof appointment_at === 'string' && appointment_at
+          ? { appointmentAt: new Date(appointment_at) }
+          : {}),
       },
     }),
     db.caseStatusHistory.create({
