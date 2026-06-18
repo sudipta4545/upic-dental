@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { notifyPatientAppointmentScheduled } from '@/lib/patientNotify'
+import { notifyPatientAppointmentScheduled, notifyPatientContacted } from '@/lib/patientNotify'
 
 type ProviderUpdatableStatus = 'contacted' | 'appointment_scheduled' | 'closed'
 
@@ -75,7 +75,7 @@ export async function POST(
     }),
     db.provider.findUnique({
       where: { id: providerId },
-      select: { practiceName: true, dentistFirst: true, dentistLast: true, phone: true },
+      select: { practiceName: true, dentistFirst: true, dentistLast: true, phone: true, email: true },
     }),
   ])
 
@@ -115,6 +115,21 @@ export async function POST(
         })]
       : []),
   ])
+
+  // Fire-and-forget: notify patient when provider marks them as contacted
+  if (newStatus === 'contacted' && caseContact && provider) {
+    notifyPatientContacted({
+      caseNumber:    caseRow.caseNumber,
+      patientPhone:  caseContact.patientPhone,
+      patientEmail:  caseContact.patientEmail,
+      providerName:  provider.practiceName,
+      dentistName:   `Dr. ${provider.dentistFirst} ${provider.dentistLast}`,
+      providerPhone: provider.phone,
+      providerEmail: provider.email,
+    }).catch((err: Error) => console.error(JSON.stringify({
+      level: 'error', event: 'update_status.contacted_notify_failed', caseId, error: err.message,
+    })))
+  }
 
   // Fire-and-forget patient notification when appointment is first scheduled
   if (
