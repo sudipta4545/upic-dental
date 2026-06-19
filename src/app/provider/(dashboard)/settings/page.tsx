@@ -4,18 +4,6 @@ import { useState, useEffect } from 'react'
 import type { ProviderProfile } from '@/types'
 import { useLabels } from '@/lib/labelsContext'
 import { Input } from '@/components/ui/Input'
-import DatePicker from '@/components/ui/DatePicker'
-import Select from '@/components/ui/Select'
-
-function computeAge(dob: string): number | null {
-  if (!dob) return null
-  const birth = new Date(dob)
-  const today = new Date()
-  let age = today.getFullYear() - birth.getFullYear()
-  const m = today.getMonth() - birth.getMonth()
-  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--
-  return age >= 0 ? age : null
-}
 
 export default function ProviderSettingsPage() {
   const { serviceLabels } = useLabels()
@@ -28,12 +16,6 @@ export default function ProviderSettingsPage() {
   const [profileSaving, setProfileSaving] = useState(false)
   const [profileError, setProfileError] = useState<string | null>(null)
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null)
-
-  // personal info (dob, sex)
-  const [personalDob, setPersonalDob]   = useState('')
-  const [personalSex, setPersonalSex]   = useState('')
-  const [personalSaving, setPersonalSaving] = useState(false)
-  const [personalMsg, setPersonalMsg]   = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   // credentials
   const [credSection, setCredSection] = useState<'none' | 'password' | 'email'>('none')
@@ -67,34 +49,6 @@ export default function ProviderSettingsPage() {
       })
       .finally(() => setLoading(false))
   }, [])
-
-  useEffect(() => {
-    fetch('/api/provider/me/personal')
-      .then(r => r.json())
-      .then((d: { dob: string | null; sex: string | null }) => {
-        setPersonalDob(d.dob ?? '')
-        setPersonalSex(d.sex ?? '')
-      })
-  }, [])
-
-  async function handlePersonalSave(e: React.FormEvent) {
-    e.preventDefault()
-    setPersonalSaving(true)
-    setPersonalMsg(null)
-    try {
-      const res = await fetch('/api/provider/me/personal', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dob: personalDob || null, sex: personalSex || null }),
-      })
-      if (!res.ok) throw new Error('Save failed')
-      setPersonalMsg({ type: 'success', text: 'Personal info updated.' })
-    } catch {
-      setPersonalMsg({ type: 'error', text: 'Could not save. Please try again.' })
-    } finally {
-      setPersonalSaving(false)
-    }
-  }
 
   async function handleProfileSave() {
     setProfileSaving(true)
@@ -275,69 +229,6 @@ export default function ProviderSettingsPage() {
                 {profileSaving ? 'Saving…' : 'Save changes'}
               </button>
             </div>
-          </div>
-        </div>
-
-        {/* ── Personal Info ─────────────────────────────────────────────────── */}
-        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center shadow-sm">
-              <svg className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-              </svg>
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-gray-900">Personal Info</h2>
-              <p className="text-xs text-gray-500">Your date of birth and biological sex</p>
-            </div>
-          </div>
-
-          <div className="p-5">
-            <form onSubmit={handlePersonalSave} className="space-y-4">
-              {personalMsg && (
-                <div role="status" className={`rounded-xl border px-4 py-3 text-sm font-medium ${personalMsg.type === 'success' ? 'border-teal-200 bg-gradient-to-r from-teal-50 to-emerald-50 text-teal-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
-                  {personalMsg.text}
-                </div>
-              )}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Date of birth</label>
-                  <DatePicker
-                    value={personalDob}
-                    onChange={setPersonalDob}
-                    max={new Date().toISOString().slice(0, 10)}
-                    placeholder="Select date"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Age</label>
-                  <Input type="text" readOnly value={computeAge(personalDob) !== null ? `${computeAge(personalDob)} years` : '—'} className="bg-gray-100 text-gray-500 cursor-default" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Sex</label>
-                  <Select
-                    value={personalSex}
-                    onChange={setPersonalSex}
-                    placeholder="Select"
-                    options={[
-                      { value: 'male',              label: 'Male' },
-                      { value: 'female',            label: 'Female' },
-                      { value: 'other',             label: 'Other' },
-                      { value: 'prefer_not_to_say', label: 'Prefer not to say' },
-                    ]}
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end pt-1">
-                <button
-                  type="submit"
-                  disabled={personalSaving}
-                  className="rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {personalSaving ? 'Saving…' : 'Save changes'}
-                </button>
-              </div>
-            </form>
           </div>
         </div>
 
