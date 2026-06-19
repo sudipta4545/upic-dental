@@ -1,6 +1,6 @@
 # PRD: UPIC Emergency Dental Matching Platform
 
-**Version:** 2.1  
+**Version:** 2.2  
 **Date:** 2026-06-19  
 **Status:** Implemented (reflects actual codebase)  
 **Owner:** UPIC Product
@@ -53,7 +53,10 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 - Submits the intake form at `/intake`
 - Selects from matched providers on `/intake` (step 2) or `/intake/confirm`
 - Tracks case status and receives provider contact via SMS + email
-- No login required
+- **Optionally registers** at `/patient/register` to access a persistent case portal
+- Logs in at `/patient/login` to view all cases linked to their email
+- Replies to provider/ops follow-up notes from within the patient portal
+- If email on intake matches an existing patient account, case is **auto-linked** at submission
 
 ### 2.2 Provider
 
@@ -62,16 +65,22 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 - Manages profile info and login credentials at `/provider/settings`
 - Toggles availability via tokenized URL `/provider/toggle/:token` (no login required)
 - Responds to outreach via tokenized accept/decline links (no login required)
-- Updates case status (`contacted`, `appointment_scheduled`) via `/provider/cases`
+- Updates case status (`contacted`, `appointment_scheduled`, `closed`) via `/provider/cases`
+- Manages appointments (Appt. Scheduled and closed only) at `/provider/appointments`
+- Adds notes to accepted cases; marks notes as follow-up messages for patient reply
+- Triggers post-close follow-up (within 7 days of case close)
 
 ### 2.3 Ops / Admin
 
 - Logs in at `/admin/login` (email + password)
 - Monitors full case queue at `/admin` across all statuses
 - Reviews case detail, match results, outreach log, notes, and status history
-- Can manually trigger matching, send outreach, assign providers, close/reopen cases, add notes
+- Can manually trigger matching, send outreach, assign providers, close/reopen cases
+- Creates, edits, and deletes any case note; marks notes as follow-up messages for patient
 - Manages provider directory at `/admin/providers`
 - Manages ops user accounts at `/admin/users`
+- Views and manages contact form submissions at `/admin/contact`
+- Triggers post-close follow-up (within 7 days of case close)
 
 ---
 
@@ -100,12 +109,18 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 - Provider outreach via SMS (Twilio) + email (SendGrid) with tokenized accept/decline links
 - Outreach cascade — auto-contacts next ranked provider on decline or expiry
 - Consumer notification with provider contact details on acceptance
-- 24-hour post-handoff follow-up (SMS + email)
+- Post-close follow-up (SMS + email, 7-day window, triggerable by ops or provider)
 - Ops dashboard with real-time WebSocket updates
-- Provider portal with case management and settings
+- Provider portal with case management, notes, appointments, and settings
+- **Patient portal** — login, registration, case list, case detail, note replies
+- **Case-user linking** — cases auto-linked to patient accounts by email at intake or registration
+- **Contact form** with stateless HMAC math CAPTCHA and honeypot; submissions in admin dashboard
+- **Per-role case notes** — admin (full CRUD), provider (create + edit own), patient (reply + edit own)
+- **Follow-up note threading** — notes marked `followUp` enable patient inline replies
 - Ops user account management
 - AWS S3 photo upload for patient intake
 - Admin settings — runtime-configurable notification channels, outreach timing, and service/issue label CRUD
+- Landing page with live provider availability showcase
 
 ### Out of Scope
 
@@ -121,39 +136,39 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 ## 5. System Architecture
 
 ```
-┌──────────────────────────────────────────────────────────────────────┐
-│                         CLIENTS                                       │
-│   Patient (/intake)   Provider (/provider)   Ops (/admin)            │
-└─────────────────────────────┬────────────────────────────────────────┘
-                              │ HTTPS
-                              ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│              Next.js 16 App Router + Custom server.ts                 │
-│  ┌─────────────┐  ┌──────────────────┐  ┌─────────────────────────┐  │
-│  │   /intake   │  │  /provider (JWT) │  │  /admin (JWT)           │  │
-│  └─────────────┘  └──────────────────┘  └─────────────────────────┘  │
-│  ┌────────────────────────────────────────────────────────────────┐   │
-│  │                  API Routes (/api/*)                           │   │
-│  │  cases | providers | dashboard | outreach | webhooks          │   │
-│  └────────────────────────────────────────────────────────────────┘   │
-└────────────────┬───────────────────────────────┬─────────────────────┘
-                 │                               │
-                 ▼                               ▼
-┌───────────────────────┐           ┌────────────────────────────────┐
-│  PostgreSQL + PostGIS │           │      pg-boss Job Queue          │
-│  (Prisma ORM)         │           │  ┌──────────┐  ┌────────────┐  │
-└───────────────────────┘           │  │ Matcher  │  │ Outreach   │  │
-                                    │  ├──────────┤  ├────────────┤  │
-┌───────────────────────┐           │  │ Notifier │  │ Follow-up  │  │
-│      AWS S3           │           │  ├──────────┤  └────────────┘  │
-│  (photo uploads)      │           │  │ Expiry   │                   │
-└───────────────────────┘           │  │ Cron     │                   │
-                                    │  └──────────┘                   │
-┌───────────────────────┐           └──────────┬─────────────────────┘
-│  Socket.io Server     │                      │
-│  (real-time ops UI)   │            ┌─────────┴──────────┐
-└───────────────────────┘            │  Twilio  │ SendGrid │
-                                     └──────────┴──────────┘
+┌──────────────────────────────────────────────────────────────────────────┐
+│                              CLIENTS                                      │
+│  Patient (/intake, /patient)  Provider (/provider)  Ops (/admin)         │
+└──────────────────────────────────┬───────────────────────────────────────┘
+                                   │ HTTPS
+                                   ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│              Next.js 16 App Router + Custom server.ts                     │
+│  ┌─────────────┐  ┌─────────────────┐  ┌──────────────┐  ┌───────────┐  │
+│  │   /intake   │  │ /patient (JWT)  │  │/provider(JWT)│  │/admin(JWT)│  │
+│  └─────────────┘  └─────────────────┘  └──────────────┘  └───────────┘  │
+│  ┌──────────────────────────────────────────────────────────────────┐    │
+│  │                  API Routes (/api/*)                             │    │
+│  │  cases | patient | provider | dashboard | outreach | webhooks   │    │
+│  └──────────────────────────────────────────────────────────────────┘    │
+└────────────────┬────────────────────────────────┬────────────────────────┘
+                 │                                │
+                 ▼                                ▼
+┌───────────────────────┐            ┌────────────────────────────────┐
+│  PostgreSQL + PostGIS │            │      pg-boss Job Queue          │
+│  (Prisma ORM)         │            │  ┌──────────┐  ┌────────────┐  │
+└───────────────────────┘            │  │ Matcher  │  │ Outreach   │  │
+                                     │  ├──────────┤  ├────────────┤  │
+┌───────────────────────┐            │  │ Notifier │  │ Follow-up  │  │
+│      AWS S3           │            │  ├──────────┤  └────────────┘  │
+│  (photo uploads)      │            │  │ Expiry   │                   │
+└───────────────────────┘            │  │ Cron     │                   │
+                                     │  └──────────┘                   │
+┌───────────────────────┐            └──────────┬─────────────────────┘
+│  Socket.io Server     │                       │
+│  (real-time ops UI)   │             ┌─────────┴──────────┐
+└───────────────────────┘             │  Twilio  │ SendGrid │
+                                      └──────────┴──────────┘
 ```
 
 ---
@@ -167,7 +182,7 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 | Database | PostgreSQL + PostGIS extension |
 | ORM | Prisma 5 |
 | Job Queue | pg-boss 12 (persistent, Postgres-backed) |
-| Auth | NextAuth.js v5 — Credentials provider, JWT sessions |
+| Auth | NextAuth.js v5 — Credentials providers (ops / provider / patient), JWT sessions |
 | Password hashing | bcryptjs (cost factor 12) |
 | Real-time | Socket.io 4 |
 | SMS | Twilio Programmable Messaging |
@@ -183,16 +198,25 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 
 ## 7. Routes & Pages
 
-### Patient
+### Patient (Public)
 
 | Route | Description |
 |-------|-------------|
-| `/` | Landing page — links to intake |
+| `/` | Landing page — live provider showcase, CTA to intake |
 | `/intake` | Step 1: intake form; Step 2: provider selection with distance + service filters |
-| `/intake/confirm` | Real-time case status tracker; provider selection for returning patients; provider contact on acceptance |
+| `/intake/confirm` | Real-time case status tracker; provider contact on acceptance |
 | `/outreach/accepted` | Provider accept confirmation page |
 | `/outreach/declined` | Provider decline confirmation page |
 | `/outreach/expired` | Token-expired page |
+
+### Patient Portal (auth — role: patient)
+
+| Route | Description |
+|-------|-------------|
+| `/patient/login` | Patient login (email + password) |
+| `/patient/register` | Patient registration; auto-links existing cases by email |
+| `/patient/cases` | List of all cases linked to the patient account |
+| `/patient/cases/:id` | Case detail — status, provider info, appointment, notes + reply thread, follow-up responses, timeline |
 
 ### Provider
 
@@ -200,7 +224,8 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 |-------|-------------|
 | `/provider/login` | Provider login (email + password) |
 | `/provider` | Dashboard — availability toggle, stats, recent case activity, read-only practice info |
-| `/provider/cases` | List of assigned cases; update status (contacted, appointment_scheduled) |
+| `/provider/cases` | My Cases — tabbed by status (All, Pending, Accepted, Declined, Expired, Contacted, Appt. Scheduled, Closed); update status, add/edit notes |
+| `/provider/appointments` | Appointments — shows only `appointment_scheduled` (upcoming) and `closed` (completed) cases; Mark as Treated action |
 | `/provider/settings` | Edit practice info + manage login credentials (change password / email) |
 | `/provider/toggle/:token` | Token-gated availability toggle (no login required) |
 
@@ -213,22 +238,25 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 | `/admin/cases/:id` | Full-page case detail (patient info, matches with filters, outreach log, status history) |
 | `/admin/providers` | Provider directory — create, view, edit, deactivate providers |
 | `/admin/users` | Ops user management — create, edit, deactivate ops accounts |
+| `/admin/contact` | Contact form submissions — view, mark as read |
 | `/admin/settings` | System settings — notification channels per event, outreach timing, service label CRUD, issue category label CRUD |
 
 ---
 
 ## 8. API Reference
 
-### Patient-Facing (Public)
+### Public
 
 | Method | Path | Description |
 |--------|------|-------------|
-| POST | `/api/cases` | Create case; optional `selected_provider_id` triggers immediate outreach |
+| GET | `/api/captcha` | Generate HMAC-signed math challenge `{ token, question }`; 10-min TTL |
+| POST | `/api/cases` | Create case; optional `selected_provider_id` triggers immediate outreach; auto-links to patient account by email |
 | POST | `/api/cases/preview` | Preview matched providers for a ZIP + issue without creating a case |
-| GET | `/api/cases/:id/status` | Poll case status + provider selection state for confirm page; triggers outreach cascade immediately when expired token detected |
+| GET | `/api/cases/:id/status` | Poll case status + provider selection state; triggers outreach cascade on expired token |
 | POST | `/api/cases/:id/photo` | Upload case photo (multipart/form-data; JPEG/PNG ≤5 MB → AWS S3) |
 | POST | `/api/cases/:id/select-provider` | Patient selects provider post-creation; enqueues outreach |
-| GET | `/api/labels` | Fetch live service labels, issue labels, and `outreach_expiry_minutes` (used by intake/confirm pages) |
+| POST | `/api/contact` | Submit contact form; validates HMAC CAPTCHA + honeypot; creates ContactMessage |
+| GET | `/api/labels` | Fetch live service labels, issue labels, and `outreach_expiry_minutes` |
 
 ### Outreach Tokens (Public, token-gated)
 
@@ -237,6 +265,16 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 | GET | `/api/outreach/accept/:token` | Provider accepts case (single-use, TTL = `outreach_expiry_minutes`) |
 | GET | `/api/outreach/decline/:token` | Provider declines case; cascades to next ranked provider |
 | GET/POST | `/api/providers/availability/:token` | Provider availability toggle page + update |
+
+### Patient Portal (JWT auth — role: patient)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/api/patient/register` | Create patient account (bcrypt 12); bulk-links unlinked cases by email |
+| GET | `/api/patient/cases` | List all cases linked to `session.user.id` |
+| GET | `/api/patient/cases/:id` | Case detail; 403 if `patientId !== session.user.id` |
+| POST | `/api/patient/cases/:id/notes` | Reply to a follow-up note (`parentId` required; parent must have `followUp: true`) |
+| PATCH | `/api/patient/cases/:id/notes/:noteId` | Edit own reply |
 
 ### Provider Portal (JWT auth — role: provider)
 
@@ -247,27 +285,35 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 | POST | `/api/provider/me/credentials` | Change password or login email (requires current password) |
 | GET/PATCH | `/api/provider/availability` | Get/set own availability + notes |
 | POST | `/api/provider/cases/:caseId/respond` | Accept or decline a case from provider portal |
-| POST | `/api/provider/cases/:caseId/update-status` | Update case status to `contacted` or `appointment_scheduled` |
+| POST | `/api/provider/cases/:caseId/update-status` | Update case status (`contacted`, `appointment_scheduled`, `closed`) |
+| PATCH | `/api/provider/cases/:caseId/reschedule` | Reschedule appointment date |
+| POST | `/api/provider/cases/:caseId/notes` | Add note to accepted case; optional `followUp` flag for patient reply |
+| PATCH | `/api/provider/cases/:caseId/notes/:noteId` | Edit own note |
+| POST | `/api/provider/cases/:caseId/followup` | Trigger post-close follow-up (case must be `closed`, within 7-day window) |
 
 ### Ops Dashboard (JWT auth — role: ops)
 
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/api/dashboard/cases` | List cases with status/urgency filters + pagination |
-| GET | `/api/dashboard/cases/:id` | Full case detail (patient, matches, outreach logs, status history) |
-| PATCH | `/api/dashboard/cases/:id` | Update case — close, duplicate, reopen, assign provider |
+| PATCH | `/api/dashboard/cases/:id` | Update case — close, duplicate, reopen, assign provider, trigger follow-up |
 | POST | `/api/dashboard/cases/:id/match` | Re-trigger matching for a case |
 | POST | `/api/dashboard/cases/:id/outreach` | Send outreach to specific provider IDs (max 5) |
-| GET/POST | `/api/dashboard/cases/:id/notes` | List / add case notes |
+| POST | `/api/dashboard/cases/:id/notes` | Add note; optional `followUp: true` marks it as patient-replyable |
+| PATCH | `/api/dashboard/cases/:id/notes/:noteId` | Edit any note |
+| DELETE | `/api/dashboard/cases/:id/notes/:noteId` | Delete any note |
 | GET | `/api/dashboard/providers` | List all providers with pagination + filters |
 | POST | `/api/dashboard/providers` | Create new provider |
 | GET/PUT/DELETE | `/api/dashboard/providers/:id` | Get / update / soft-delete provider |
 | GET | `/api/dashboard/users` | List ops users |
 | POST | `/api/dashboard/users` | Create ops user |
 | GET/PUT/DELETE | `/api/dashboard/users/:id` | Get / update / deactivate ops user |
-| GET | `/api/dashboard/stats` | Dashboard summary stats (today's cases, SLA, provider availability) |
-| GET | `/api/admin/settings` | Fetch all system settings + defaults (ops auth) |
-| PATCH | `/api/admin/settings` | Update one or more system settings (ops auth) |
+| GET | `/api/dashboard/stats` | Dashboard summary stats |
+| GET | `/api/dashboard/contact` | List contact form submissions (`filter=all|unread`) |
+| GET | `/api/dashboard/contact/:id` | Get contact submission detail |
+| PATCH | `/api/dashboard/contact/:id` | Mark as read |
+| GET | `/api/admin/settings` | Fetch all system settings + defaults |
+| PATCH | `/api/admin/settings` | Update one or more system settings |
 
 ### Webhooks
 
@@ -298,8 +344,10 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 | insuranceText | String? | Free text |
 | photoUrl | String? | AWS S3 URL |
 | acceptedProviderId | UUID? | FK → Provider |
+| patientId | UUID? | FK → User (role=patient); auto-linked by email at intake or registration |
 | opsNotes | String? | Ops internal notes |
 | handedOffAt | DateTime? | |
+| appointmentAt | DateTime? | |
 | closedAt | DateTime? | |
 
 ### Provider
@@ -314,7 +362,7 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 | addressStreet/City/State/Zip | String | |
 | location | geometry(Point,4326) | PostGIS; geocoded from address |
 | serviceRadiusMiles | Int | 1–100 |
-| emergencyServices | String[] | `tooth_pain`, `swelling_infection`, `broken_tooth`, `bleeding`, `extraction`, `root_canal`, `other_emergency` |
+| emergencyServices | String[] | |
 | availabilityNotes | String? | |
 | acceptsNewPatients | Boolean | |
 | available | Boolean | Live toggle state |
@@ -322,7 +370,7 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 | availabilityToken | String | Unique 32-byte token for toggle URL |
 | active | Boolean | Soft-delete flag |
 
-### User (Ops + Provider logins)
+### User
 
 | Field | Type | Notes |
 |-------|------|-------|
@@ -330,9 +378,31 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 | email | String | Unique login email |
 | passwordHash | String | bcrypt, cost 12 |
 | name | String | |
-| role | String | `ops` \| `provider` |
+| role | String | `ops` \| `provider` \| `patient` |
 | active | Boolean | |
-| providerId | UUID? | FK → Provider (providers only) |
+| providerId | UUID? | FK → Provider (provider role only) |
+
+### CaseNote
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | |
+| caseId | UUID | FK → Case |
+| authorId | UUID | FK → User |
+| body | String | Max 2000 chars |
+| followUp | Boolean | Default false; marks note as patient-replyable follow-up message |
+| parentId | UUID? | FK → CaseNote (self-ref); set on patient replies |
+| createdAt | DateTime | |
+
+Notes with `followUp=true` appear with a teal "Follow-up" badge and show an inline reply form in the patient portal. Replies are CaseNotes with `parentId` pointing to the follow-up note.
+
+**Per-role permissions:**
+
+| Role | Create | Edit | Delete |
+|------|--------|------|--------|
+| Ops | ✅ any case, any `followUp` value | ✅ any note | ✅ any note |
+| Provider | ✅ accepted cases only, optional `followUp` | ✅ own notes only | — |
+| Patient | ✅ replies to `followUp=true` notes only | ✅ own replies only | — |
 
 ### CaseMatch
 
@@ -358,6 +428,19 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 | externalMsgId | String? | Twilio SID or SendGrid message ID |
 | sentAt / respondedAt | DateTime | |
 
+### ContactMessage
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | |
+| name | String | |
+| email | String | |
+| phone | String? | Optional mobile number |
+| subject | String | |
+| message | String | |
+| read | Boolean | Default false |
+| createdAt | DateTime | |
+
 ### SystemSetting
 
 | Key | Type | Default | Notes |
@@ -372,14 +455,11 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 | `service_labels` | JSON string | 7 defaults | `Record<slug, displayLabel>` for emergency services |
 | `issue_labels` | JSON string | 5 defaults | `Record<slug, displayLabel>` for issue categories |
 
-Stored as key/value rows in `system_settings` table. All values are strings; numeric types are coerced. Managed via `/admin/settings` UI or `PATCH /api/admin/settings`.
-
 ### Other Models
 
 - **CaseStatusHistory** — full audit trail of every status transition (from, to, changedBy, note)
-- **CaseNote** — ops notes thread (body, author)
 - **ConsumerNotification** — patient SMS/email notification records
-- **FollowUpResponse** — 24-hr follow-up delivery + patient reply capture
+- **FollowUpResponse** — post-close follow-up delivery + patient reply capture (`receivedCare: boolean | null`, `feedbackText`, `rawReply`)
 
 ---
 
@@ -403,10 +483,14 @@ new_unassigned
                             ├─► contacted              [provider updates]
                             │
                             └─► appointment_scheduled  [provider updates]
+                                        │
+                                        └─► closed     [provider: Mark as Treated]
 
-Any status ──► closed       [ops action]
+Any status ──► closed       [ops action or provider Mark as Treated]
 Any status ──► duplicate    [ops action]
 closed/duplicate ──► new_unassigned  [ops reopen]
+
+closed ──► follow-up sent   [ops or provider, within 7 days of closedAt]
 ```
 
 **Status descriptions:**
@@ -422,7 +506,7 @@ closed/duplicate ──► new_unassigned  [ops reopen]
 | `handed_off` | Patient notified; provider contact details sent |
 | `contacted` | Provider updated: patient contacted |
 | `appointment_scheduled` | Provider updated: appointment confirmed |
-| `closed` | Ops manually closed |
+| `closed` | Case closed by ops action or provider Mark as Treated |
 | `duplicate` | Ops marked as duplicate submission |
 
 ---
@@ -484,13 +568,34 @@ risk_level: ≥70 → critical, ≥45 → high, ≥25 → medium, <25 → low
 1. Patient submits intake form at `/intake`
 2. `/api/cases/preview` returns matched providers (no case created yet)
 3. Patient selects a provider
-4. `/api/cases` creates case with `selected_provider_id`; enqueues `match` job
+4. `/api/cases` creates case with `selected_provider_id`; enqueues `match` job; auto-links to patient account if email matches
 5. Matcher runs → stores matches → transitions to `matched_outreach_pending`
 6. Patient confirmed their selection → `/api/cases/:id/select-provider` enqueues `outreach` job
 7. Outreach worker sends SMS (primary) + email (fallback) to selected provider
 8. Provider accepts → case → `provider_accepted` → notifier worker fires
 9. Notifier sends patient SMS + email with provider contact → case → `handed_off`
-10. 24-hr follow-up enqueued
+10. Follow-up enqueued (delay = `followup_delay_hours`, default 24h)
+
+### Post-Close Follow-Up Pipeline
+
+After a case is `closed`, ops or the accepting provider can trigger a follow-up within a **7-day window**:
+
+- **Ops:** `PATCH /api/dashboard/cases/:id` with `action: 'followup'`
+- **Provider:** `POST /api/provider/cases/:caseId/followup`
+
+Both validate: `status === 'closed'`, `closedAt` present, `(Date.now() - closedAt) / 86400000 ≤ 7`, no existing `FollowUpResponse`. Calls `sendFollowupMessages()` from `src/lib/sendFollowup.ts`.
+
+The follow-up asks whether the patient received care. Patient replies via:
+- **SMS:** Twilio inbound webhook at `POST /api/webhooks/twilio` (YES/NO → `receivedCare`)
+- **Email:** mailto YES/NO links
+
+### Follow-Up Note Threading
+
+Provider or ops can mark any note `followUp: true` when creating it. In the patient portal:
+- Follow-up notes display with a teal "Follow-up" badge
+- An inline "Reply" button opens a textarea; submission calls `POST /api/patient/cases/:id/notes` with `parentId`
+- Patient can edit own replies via `PATCH /api/patient/cases/:id/notes/:noteId`
+- Replies are shown threaded under the parent note
 
 ### Cascade Logic (`src/lib/outreachCascade.ts`)
 
@@ -516,9 +621,9 @@ If no more providers remain → case → `no_acceptance` or `outreach_expired`
 
 ### Cascade Triggering
 
-Cascade (marking logs expired + contacting next provider) is triggered by **two independent mechanisms**:
+Cascade is triggered by **two independent mechanisms**:
 
-1. **Status poll** (`GET /api/cases/:id/status`): when the patient's confirm page polls and detects a `sent` log with `tokenExpiresAt ≤ now`, it atomically marks it `expired` and fires `notifyNextProvider` as a fire-and-forget side effect. Race-safe: uses `updateMany` with row count check so only the first concurrent caller triggers the cascade.
+1. **Status poll** (`GET /api/cases/:id/status`): when the patient's confirm page polls and detects a `sent` log with `tokenExpiresAt ≤ now`, it atomically marks it `expired` and fires `notifyNextProvider`. Race-safe: uses `updateMany` with row count check so only the first concurrent caller triggers the cascade.
 2. **Expiry cron** (every 5 min): safety net — finds any remaining stalled cases, handles closure when all providers are exhausted (`outreach_expired` / `no_acceptance`).
 
 ---
@@ -542,17 +647,12 @@ All runtime-configurable values are stored in the `system_settings` table as key
 
 ### Label Distribution
 
-Labels are consumed in three contexts:
-
 | Context | Mechanism |
 |---------|-----------|
-| Admin + Provider dashboards (authenticated) | `getSettings()` in server layout → `LabelsProvider` React context → `useLabels()` hook; also carries `outreachExpiryMinutes` |
+| Admin + Provider dashboards (authenticated) | `getSettings()` in server layout → `LabelsProvider` React context → `useLabels()` hook |
 | Patient intake / confirm (no auth layout) | Fetch `GET /api/labels` on mount; defaults pre-loaded from `labelDefaults.ts` for instant render |
+| Patient portal (authenticated, separate layout) | `DEFAULT_SERVICE_LABELS` from `src/lib/labelDefaults.ts` (no LabelsProvider in patient layout) |
 | Outreach worker (server background job) | `getSettings()` called per job run; labels embedded in SMS/email bodies |
-
-### Extending Labels
-
-Service and issue labels are stored as `Record<slug, displayLabel>` JSON strings. Adding or removing a label modifies only the JSON — no schema migration required. The `IssueCategory` and `EmergencyService` TypeScript types are `string` (not enum literals) to accommodate dynamic values.
 
 ---
 
@@ -560,18 +660,20 @@ Service and issue labels are stored as `Record<slug, displayLabel>` JSON strings
 
 **File:** `src/lib/auth.ts` (NextAuth.js v5)
 
-Two credential providers:
+Three credential providers:
 
 | Provider ID | Role | Guard |
 |-------------|------|-------|
 | `ops` | Ops staff | `role = 'ops'`, `active = true` |
 | `provider` | Dental provider | `role = 'provider'`, `active = true`, `providerId` not null |
+| `patient` | Patient account | `role = 'patient'`, `active = true` |
 
 - **Session strategy:** JWT, 8-hour TTL
 - **Cookie:** `HttpOnly`, `Secure` (production), `SameSite=Strict`
 - **Password:** bcrypt hash, cost factor 12
 - **JWT payload:** `id`, `role`, `providerId` (providers only)
-- **Provider credential management:** `POST /api/provider/me/credentials` — change password or email, requires current password verification
+- **SessionProvider:** Mounted at root layout (`src/app/Providers.tsx`) to support `useSession()` in client components across all portals
+- **Patient credential management:** Self-service registration at `POST /api/patient/register`
 
 ---
 
@@ -584,7 +686,7 @@ All workers run via **pg-boss** (Postgres-backed job queue). Registered in `src/
 | `matcher` | `match` | Case creation or manual ops trigger | Geocode ZIP, PostGIS candidate query, score + rank, store matches, transition status |
 | `outreach` | `outreach` | After patient provider selection or cascade | Send SMS + email to provider(s) with tokenized accept/decline links |
 | `notifier` | `notify` | After provider accepts | Send patient SMS + email with provider contact; transition to `handed_off`; enqueue follow-up |
-| `followup` | `followup` (delayed 24h) | After `handed_off` | Send 24-hr follow-up SMS + email; capture response stub |
+| `followup` | `followup` (delayed) | After `handed_off` or manual trigger | Send follow-up SMS + email; capture response stub |
 | `expiryCron` | `expiry-cron` (every 5 min) | Scheduled | Mark expired outreach logs; cascade to next provider; close stalled cases |
 
 All workers include:
@@ -619,7 +721,7 @@ All workers include:
 
 - **Outreach:** Sends accept/decline links to providers
 - **Patient notification:** Sends provider contact details on acceptance
-- **Follow-up:** Sends 24-hr care confirmation request
+- **Follow-up:** Sends post-close care confirmation request
 - **Inbound webhook:** `POST /api/webhooks/twilio` captures patient YES/NO replies
 - **Dev mode:** Detected via placeholder `TWILIO_ACCOUNT_SID`; messages logged to console only
 
@@ -673,6 +775,7 @@ All workers include:
 - Availability tokens: permanent per provider, revocable by admin
 - JWT sessions: `HttpOnly`, `Secure`, `SameSite=Strict`, 8-hr TTL
 - Rate limiting on intake: 5 submissions per IP per hour (`src/lib/rateLimit.ts`)
+- Contact form CAPTCHA: stateless HMAC-SHA256 signed math challenge (a + b = ?), 10-min TTL, honeypot field
 - No patient last name, phone, or email in outreach messages
 
 ### Accessibility
@@ -705,13 +808,14 @@ All workers include:
 - **FR-1.6** Patient redirected to `/intake/confirm` to track status
 - **FR-1.7** Confirm page polls every 15 seconds; shows live outreach status, provider contact on acceptance
 - **FR-1.8** Rate limited to 5 submissions per IP per hour
+- **FR-1.9** At case creation, if patient email matches an existing patient account, `patientId` is set automatically
 
 ### FR-2: Provider Directory
 
 - **FR-2.1** Ops creates providers with full profile; system geocodes address to PostGIS point
 - **FR-2.2** Provider availability toggleable via tokenized URL (no login); note supported (max 200 chars)
 - **FR-2.3** Provider logs in to portal; edits own practice info and login credentials
-- **FR-2.4** Provider can update case status to `contacted` or `appointment_scheduled`
+- **FR-2.4** Provider can update case status to `contacted`, `appointment_scheduled`, or `closed`
 - **FR-2.5** Ops can soft-delete (deactivate) providers; deactivated providers excluded from all matching
 
 ### FR-3: Matching
@@ -736,21 +840,24 @@ All workers include:
 
 - **FR-5.1** On `provider_accepted`: patient receives SMS + email with provider name, phone, address, dentist name
 - **FR-5.2** Case transitions to `handed_off` after notification sent
-- **FR-5.3** 24-hr follow-up sent via SMS + email; YES/NO inbound SMS captured via Twilio webhook
+- **FR-5.3** Post-close follow-up sent via SMS + email within 7-day window; YES/NO inbound SMS captured via Twilio webhook; both ops and provider can trigger
 
 ### FR-6: Ops Dashboard
 
 - **FR-6.1** Case queue tabbed by status; real-time updates via WebSocket
 - **FR-6.2** Case slide-over: full patient data, provider matches with availability + distance filters, outreach log, notes, status history
-- **FR-6.3** Ops actions: re-trigger match, send outreach, assign provider, add note, close, duplicate, reopen
+- **FR-6.3** Ops actions: re-trigger match, send outreach, assign provider, add/edit/delete note, close, duplicate, reopen, trigger follow-up
 - **FR-6.4** Provider panel: create, edit, deactivate; full profile management
 - **FR-6.5** User management: create/edit/deactivate ops accounts; bcrypt-hashed passwords
+- **FR-6.6** Contact messages panel: view submissions, mark as read
 
 ### FR-7: Provider Portal
 
 - **FR-7.1** Provider dashboard shows availability toggle, stats (pending/accepted/declined cases), recent activity, read-only practice info
 - **FR-7.2** Settings page: editable practice info, change password, change login email (both require current password)
-- **FR-7.3** My Cases page: view assigned cases, update status; expired-token outreach shown as Expired client-side without waiting for cron
+- **FR-7.3** My Cases page: view assigned cases with tabs (All, Pending, Accepted, Declined, Expired, Contacted, Appt. Scheduled, Closed); update status; add/edit own notes; mark note as follow-up for patient
+- **FR-7.4** Appointments page: shows only `appointment_scheduled` (upcoming) and `closed` (completed) cases; Mark as Treated action
+- **FR-7.5** Provider can trigger post-close follow-up on closed cases within the 7-day window
 
 ### FR-8: Admin Settings
 
@@ -761,6 +868,31 @@ All workers include:
 - **FR-8.5** Ops can add, rename, and delete emergency service labels; changes reflected immediately in intake form, provider profiles, outreach messages, and all dashboards
 - **FR-8.6** Ops can add, rename, and delete issue category labels; same live propagation as service labels
 - **FR-8.7** All settings persist in `system_settings` table; defaults applied for any missing key via `SETTING_DEFAULTS`
+
+### FR-9: Patient Portal
+
+- **FR-9.1** Patient registers at `/patient/register` with name, email, and password (min 8 chars); existing cases with matching email are bulk-linked at registration
+- **FR-9.2** Patient logs in at `/patient/login`; redirected to `/patient/cases`
+- **FR-9.3** Patient portal lists all cases linked via `patientId`; shows status labels, urgency, provider name
+- **FR-9.4** Patient case detail shows: status, issue labels (human-readable), urgency, provider contact, appointment date, follow-up responses, case notes, status timeline
+- **FR-9.5** Patient can reply to notes marked `followUp=true`; reply is stored as a CaseNote with `parentId` pointing to the parent note
+- **FR-9.6** Patient can edit own replies; cannot edit provider or ops notes
+- **FR-9.7** Case ownership enforced: patient can only view and reply to cases where `patientId === session.user.id`
+
+### FR-10: Contact Form
+
+- **FR-10.1** Public contact form at landing page collects: name, email, optional phone, subject, message
+- **FR-10.2** Form protected by stateless HMAC-SHA256 math CAPTCHA (server-generated, 10-min TTL) and honeypot field
+- **FR-10.3** Captcha challenge fetched on mount; refresh button available; answer validated server-side before saving
+- **FR-10.4** Submissions stored as `ContactMessage`; viewable and markable as read in `/admin/contact`
+
+### FR-11: Per-Role Case Notes
+
+- **FR-11.1** Ops can create notes on any case with optional `followUp` flag; can edit any note; can delete any note
+- **FR-11.2** Provider can create notes on cases they have accepted; can edit own notes; cannot delete notes
+- **FR-11.3** Patient can create reply notes on `followUp=true` parent notes; can edit own replies; cannot delete replies
+- **FR-11.4** Follow-up notes render with a "Follow-up" badge in both the admin slide-over and patient portal; inline edit form replaces note body on click
+- **FR-11.5** Note replies are threaded (indented with left border) under their parent note in the patient portal
 
 ---
 
@@ -777,6 +909,7 @@ All workers include:
 | AC-1.5 | 6th submission from same IP within 1 hr returns HTTP 429 |
 | AC-1.6 | Photo upload: JPEG/PNG ≤5 MB accepted; URL stored on case; >5 MB or wrong type returns 400 |
 | AC-1.7 | Confirm page polls every 15s and shows updated status without manual reload |
+| AC-1.8 | Case `patientId` is set at creation when intake email matches an existing patient account |
 
 ### AC-2: Matching
 
@@ -807,6 +940,8 @@ All workers include:
 | AC-4.1 | Patient SMS + email delivered within 60s of acceptance |
 | AC-4.2 | Notification contains: practice name, dentist name, phone, address |
 | AC-4.3 | Case moves to `handed_off`; ops dashboard updates within 5s |
+| AC-4.4 | Post-close follow-up blocked if attempted >7 days after `closedAt` |
+| AC-4.5 | Post-close follow-up blocked if a FollowUpResponse already exists for the case |
 
 ### AC-5: Provider Portal
 
@@ -817,6 +952,8 @@ All workers include:
 | AC-5.3 | Settings page saves practice info and reflects changes on reload |
 | AC-5.4 | Change password requires correct current password; rejects wrong current password |
 | AC-5.5 | Change email rejects duplicate emails already in use |
+| AC-5.6 | Appointments page shows only `appointment_scheduled` and `closed` cases |
+| AC-5.7 | Provider note edit endpoint returns 403 when attempting to edit another user's note |
 
 ### AC-6: Ops Dashboard
 
@@ -826,10 +963,33 @@ All workers include:
 | AC-6.2 | Status changes appear without page refresh (WebSocket) |
 | AC-6.3 | Provider match filters (availability + distance) work in slide-over |
 | AC-6.4 | Manual assign moves case to `provider_accepted` and triggers notification |
-| AC-6.5 | Notes persist after page reload |
+| AC-6.5 | Notes persist after page reload; follow-up notes display "Follow-up" badge |
 | AC-6.6 | Ops can reopen closed/duplicate case to `new_unassigned` |
+| AC-6.7 | Ops delete note removes it immediately from the UI |
+
+### AC-7: Patient Portal
+
+| ID | Criterion |
+|----|-----------|
+| AC-7.1 | Registration with a new email creates account and redirects to `/patient/cases` |
+| AC-7.2 | Registration with an email matching existing unlinked cases links all of them |
+| AC-7.3 | Patient cannot view cases belonging to another patient (403) |
+| AC-7.4 | Issue categories display as human-readable labels (not raw slugs) |
+| AC-7.5 | Reply button only appears on notes with `followUp=true` |
+| AC-7.6 | Patient reply is stored with correct `parentId`; displayed threaded under parent |
+| AC-7.7 | Patient can edit own reply; edit on another user's note returns 403 |
+
+### AC-8: Contact Form
+
+| ID | Criterion |
+|----|-----------|
+| AC-8.1 | Correct captcha answer + valid form creates ContactMessage and shows success |
+| AC-8.2 | Wrong captcha answer returns error without saving |
+| AC-8.3 | Filled honeypot field silently rejects submission (no error shown) |
+| AC-8.4 | Captcha token older than 10 minutes is rejected |
+| AC-8.5 | Submission appears in `/admin/contact` and can be marked as read |
 
 ---
 
-*End of PRD — UPIC Emergency Dental Matching Platform v2.0*  
-*Reflects codebase state as of 2026-06-18*
+*End of PRD — UPIC Emergency Dental Matching Platform v2.2*  
+*Reflects codebase state as of 2026-06-19*
