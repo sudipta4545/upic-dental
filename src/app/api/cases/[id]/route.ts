@@ -115,6 +115,19 @@ export async function GET(
         orderBy: { receivedAt: 'desc' },
         select: { id: true, channel: true, receivedCare: true, receivedAt: true },
       },
+      patient: {
+        select: {
+          id: true,
+          name: true,
+          dob: true,
+          sex: true,
+          phone: true,
+          addressStreet: true,
+          addressCity: true,
+          addressState: true,
+          addressZip: true,
+        },
+      },
     },
   })
 
@@ -135,6 +148,17 @@ export async function GET(
     patient_phone: c.patientPhone,
     patient_email: c.patientEmail,
     patient_zip: c.patientZip,
+    patient_user: c.patient ? {
+      id: c.patient.id,
+      name: c.patient.name,
+      dob: c.patient.dob ? c.patient.dob.toISOString().slice(0, 10) : null,
+      sex: c.patient.sex,
+      phone: c.patient.phone,
+      address_street: c.patient.addressStreet,
+      address_city: c.patient.addressCity,
+      address_state: c.patient.addressState,
+      address_zip: c.patient.addressZip,
+    } : null,
     insurance_text: c.insuranceText,
     photo_url: c.photoUrl,
     ops_notes: c.opsNotes,

@@ -5,6 +5,21 @@ import { useSession } from 'next-auth/react'
 import type { CaseAdminDetail, CaseNoteEntry } from '@/types'
 import { useLabels } from '@/lib/labelsContext'
 
+// ── Helpers ────────────────────────────────────────────────────────────────────
+
+function calcAge(dob: string): number | null {
+  const birth = new Date(dob)
+  const today = new Date()
+  let age = today.getFullYear() - birth.getFullYear()
+  if (today.getMonth() - birth.getMonth() < 0 ||
+    (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) age--
+  return age >= 0 ? age : null
+}
+
+const SEX_LABEL: Record<string, string> = {
+  male: 'Male', female: 'Female', other: 'Other', prefer_not_to_say: 'Prefer not to say',
+}
+
 // ── Badge maps ─────────────────────────────────────────────────────────────────
 
 const URGENCY_BADGE: Record<string, string> = {
@@ -86,9 +101,9 @@ function Pill({ cls, children }: { cls: string; children: React.ReactNode }) {
   )
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+function Field({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
-    <div>
+    <div className={className}>
       <dt className="text-[10px] font-bold uppercase tracking-widest text-gray-400">{label}</dt>
       <dd className="mt-0.5 text-sm text-gray-800 break-words">{value}</dd>
     </div>
@@ -137,10 +152,6 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
   // ops actions
   const [actionBusy, setActionBusy]   = useState<string | null>(null) // action key being submitted
   const [actionError, setActionError] = useState<string | null>(null)
-
-  // provider match filters
-  const [matchAvailOnly, setMatchAvailOnly] = useState(false)
-  const [matchMaxDist, setMatchMaxDist]     = useState<number | null>(null)
 
   // notes
   const [notes, setNotes]         = useState<CaseNoteEntry[]>([])
@@ -488,9 +499,25 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                     </div>
                   </div>
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-                    <Field label="Phone" value={data.patient_phone} />
-                    <Field label="ZIP" value={data.patient_zip} />
+                    <Field label="Phone" value={data.patient_user?.phone ?? data.patient_phone} />
                     <Field label="Email" value={data.patient_email} />
+                    {data.patient_user?.dob && (
+                      <Field label="DOB" value={new Date(data.patient_user.dob).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} />
+                    )}
+                    {data.patient_user?.dob && (
+                      <Field label="Age" value={`${calcAge(data.patient_user.dob) ?? '—'} yrs`} />
+                    )}
+                    {data.patient_user?.sex && (
+                      <Field label="Sex" value={SEX_LABEL[data.patient_user.sex] ?? data.patient_user.sex} />
+                    )}
+                    {data.patient_user?.address_street && (
+                      <Field
+                        label="Address"
+                        value={[data.patient_user.address_street, data.patient_user.address_city, data.patient_user.address_state, data.patient_user.address_zip].filter(Boolean).join(', ')}
+                        className="col-span-2"
+                      />
+                    )}
+                    <Field label="ZIP" value={data.patient_zip} />
                     <Field label="Insurance" value={data.insurance_text ?? '—'} />
                   </dl>
                 </div>
@@ -581,19 +608,7 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
               )}
 
               {/* ── Provider matches — hidden from provider view ──────────── */}
-              {!isProviderView && data.matches.length > 0 && (() => {
-                const filtered = data.matches.filter((m) => {
-                  if (matchAvailOnly && !m.provider.available) return false
-                  if (matchMaxDist !== null && m.distance_miles > matchMaxDist) return false
-                  return true
-                })
-                const DIST_OPTIONS: { label: string; value: number | null }[] = [
-                  { label: 'All', value: null },
-                  { label: '≤5 mi', value: 5 },
-                  { label: '≤10 mi', value: 10 },
-                  { label: '≤20 mi', value: 20 },
-                ]
-                return (
+              {!isProviderView && data.matches.length > 0 && (
                   <div className="rounded-2xl bg-white border border-gray-100 shadow-sm overflow-hidden">
                     <div className="px-4 pt-4 pb-2">
                       <SectionHeader
@@ -606,43 +621,9 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                           </svg>
                         }
                       />
-                      {/* Filter bar */}
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {/* Available-only toggle */}
-                        <button
-                          onClick={() => setMatchAvailOnly((v) => !v)}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
-                            matchAvailOnly
-                              ? 'bg-teal-500 text-white border-teal-400'
-                              : 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200'
-                          }`}
-                        >
-                          <span className={`h-1.5 w-1.5 rounded-full ${matchAvailOnly ? 'bg-white' : 'bg-teal-400'}`} />
-                          Available only
-                        </button>
-                        {/* Distance filter pills */}
-                        <div className="flex items-center gap-1">
-                          {DIST_OPTIONS.map((opt) => (
-                            <button
-                              key={opt.label}
-                              onClick={() => setMatchMaxDist(opt.value)}
-                              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
-                                matchMaxDist === opt.value
-                                  ? 'bg-violet-500 text-white border-violet-400'
-                                  : 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
                     </div>
                     <div className="divide-y divide-gray-50">
-                      {filtered.length === 0 ? (
-                        <p className="px-4 py-4 text-xs text-gray-400 italic">No matches with current filters.</p>
-                      ) : (
-                        filtered.map((m) => (
+                      {data.matches.map((m) => (
                           <div key={m.id} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors">
                             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">
                               {m.rank}
@@ -679,12 +660,10 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                               )}
                             </div>
                           </div>
-                        ))
-                      )}
+                        ))}
                     </div>
                   </div>
-                )
-              })()}
+              )}
 
               {/* ── Outreach log ──────────────────────────────────────────── */}
               {data.outreach_logs.length > 0 && (

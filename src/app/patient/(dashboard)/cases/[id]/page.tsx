@@ -61,9 +61,15 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
     select: {
       id: true, caseNumber: true, status: true, urgency: true,
       issueCategories: true, issueOtherText: true,
-      patientFirst: true, patientLast: true, patientZip: true,
+      patientFirst: true, patientLast: true, patientPhone: true, patientEmail: true, patientZip: true,
       insuranceText: true, patientId: true,
       createdAt: true, handedOffAt: true, appointmentAt: true, closedAt: true,
+      patient: {
+        select: {
+          dob: true, sex: true, phone: true,
+          addressStreet: true, addressCity: true, addressState: true, addressZip: true,
+        },
+      },
       acceptedProvider: {
         select: {
           practiceName: true, dentistFirst: true, dentistLast: true,
@@ -138,6 +144,29 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
             ))}
           </div>
           {c.issueOtherText && <p className="mt-2 text-sm text-gray-600">{c.issueOtherText}</p>}
+        </div>
+
+        {/* Patient info */}
+        <div className="px-5 py-4 border-b border-gray-100">
+          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Your Information</p>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+            <InfoField label="Name" value={`${c.patientFirst} ${c.patientLast}`} />
+            <InfoField label="Phone" value={c.patient?.phone ?? c.patientPhone} />
+            <InfoField label="Email" value={c.patientEmail} />
+            {c.patient?.dob && (
+              <InfoField label="Date of Birth" value={c.patient.dob.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} />
+            )}
+            {c.patient?.sex && (
+              <InfoField label="Sex" value={{ male: 'Male', female: 'Female', other: 'Other', prefer_not_to_say: 'Prefer not to say' }[c.patient.sex] ?? c.patient.sex} />
+            )}
+            {c.patient?.addressStreet && (
+              <div className="col-span-2">
+                <dt className="text-xs font-medium text-gray-500">Address</dt>
+                <dd className="mt-0.5 text-gray-800">{[c.patient.addressStreet, c.patient.addressCity, c.patient.addressState, c.patient.addressZip].filter(Boolean).join(', ')}</dd>
+              </div>
+            )}
+            {c.insuranceText && <InfoField label="Insurance" value={c.insuranceText} />}
+          </dl>
         </div>
 
         {/* Appointment */}
@@ -251,6 +280,16 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
           </ol>
         </div>
       )}
+    </div>
+  )
+}
+
+function InfoField({ label, value }: { label: string; value: string | null | undefined }) {
+  if (!value) return null
+  return (
+    <div>
+      <dt className="text-xs font-medium text-gray-500">{label}</dt>
+      <dd className="mt-0.5 text-gray-800 break-words">{value}</dd>
     </div>
   )
 }
