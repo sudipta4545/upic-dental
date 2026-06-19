@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import type { ProviderOutreachLog } from '@/types'
 import { useLabels } from '@/lib/labelsContext'
 import { Input, Textarea } from '@/components/ui/Input'
+import DatePicker from '@/components/ui/DatePicker'
 
 const URGENCY: Record<string, { pill: string; label: string }> = {
   urgent:   { pill: 'bg-red-500 text-white border border-red-400',         label: 'Urgent' },
@@ -43,16 +44,24 @@ function fmtAppt(iso: string) {
   })
 }
 
-function localToIso(local: string): string {
-  if (!local) return ''
-  return new Date(local).toISOString()
-}
 
 function isoToLocal(iso: string | null): string {
   if (!iso) return ''
   const d = new Date(iso)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function isoToDateParts(iso: string | null): { date: string; time: string } {
+  const local = isoToLocal(iso)
+  if (!local) return { date: '', time: '' }
+  const [date, time] = local.split('T')
+  return { date: date ?? '', time: time ?? '' }
+}
+
+function dateTimeToIso(date: string, time: string): string {
+  if (!date || !time) return ''
+  return new Date(`${date}T${time}`).toISOString()
 }
 
 // ── Status Update Modal (schedule / contacted / closed) ───────────────────────
@@ -72,12 +81,15 @@ function StatusModal({
 }) {
   const isScheduling = action.status === 'appointment_scheduled'
   const [note, setNote] = useState('')
-  const [apptLocal, setApptLocal] = useState('')
+  const [apptDate, setApptDate] = useState('')
+  const [apptTime, setApptTime] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const apptIso = apptDate && apptTime ? dateTimeToIso(apptDate, apptTime) : ''
+
   async function handleSubmit() {
-    if (isScheduling && !apptLocal) {
+    if (isScheduling && !apptIso) {
       setError('Please select an appointment date and time.')
       return
     }
@@ -90,7 +102,7 @@ function StatusModal({
         body: JSON.stringify({
           status: action.status,
           note: note.trim() || undefined,
-          ...(isScheduling && apptLocal ? { appointment_at: localToIso(apptLocal) } : {}),
+          ...(isScheduling && apptIso ? { appointment_at: apptIso } : {}),
         }),
       })
       if (!res.ok) {
@@ -98,7 +110,7 @@ function StatusModal({
         setError((body as { error?: string }).error ?? 'Something went wrong')
         return
       }
-      onSuccess(caseId, action.status, isScheduling && apptLocal ? localToIso(apptLocal) : undefined)
+      onSuccess(caseId, action.status, isScheduling && apptIso ? apptIso : undefined)
       onClose()
     } catch {
       setError('Network error. Please try again.')
@@ -116,11 +128,20 @@ function StatusModal({
         </div>
         <div className="px-5 py-4 space-y-3">
           {isScheduling && (
-            <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-gray-600">
                 Appointment date &amp; time <span className="text-red-500">*</span>
-              </label>
-              <Input type="datetime-local" value={apptLocal} onChange={(e) => setApptLocal(e.target.value)} />
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] text-gray-500 mb-1">Date</label>
+                  <DatePicker value={apptDate} onChange={setApptDate} placeholder="Select date" />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-gray-500 mb-1">Time</label>
+                  <Input type="time" value={apptTime} onChange={(e) => setApptTime(e.target.value)} />
+                </div>
+              </div>
             </div>
           )}
           <div>
@@ -181,13 +202,17 @@ function RescheduleModal({
   onClose: () => void
   onSuccess: (caseId: string, newApptAt: string) => void
 }) {
-  const [apptLocal, setApptLocal] = useState(isoToLocal(currentApptAt))
+  const { date: initDate, time: initTime } = isoToDateParts(currentApptAt)
+  const [apptDate, setApptDate] = useState(initDate)
+  const [apptTime, setApptTime] = useState(initTime)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const apptIso = apptDate && apptTime ? dateTimeToIso(apptDate, apptTime) : ''
+
   async function handleSubmit() {
-    if (!apptLocal) {
+    if (!apptIso) {
       setError('Please select a new date and time.')
       return
     }
@@ -198,7 +223,7 @@ function RescheduleModal({
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          appointment_at: localToIso(apptLocal),
+          appointment_at: apptIso,
           note: note.trim() || undefined,
         }),
       })
@@ -207,7 +232,7 @@ function RescheduleModal({
         setError((body as { error?: string }).error ?? 'Something went wrong')
         return
       }
-      onSuccess(caseId, localToIso(apptLocal))
+      onSuccess(caseId, apptIso)
       onClose()
     } catch {
       setError('Network error. Please try again.')
@@ -230,11 +255,20 @@ function RescheduleModal({
               <p className="text-xs text-amber-800 font-medium">{fmtAppt(currentApptAt)}</p>
             </div>
           )}
-          <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-gray-600">
               New date &amp; time <span className="text-red-500">*</span>
-            </label>
-            <Input type="datetime-local" value={apptLocal} onChange={(e) => setApptLocal(e.target.value)} />
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-500 mb-1">Date</label>
+                <DatePicker value={apptDate} onChange={setApptDate} placeholder="Select date" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-500 mb-1">Time</label>
+                <Input type="time" value={apptTime} onChange={(e) => setApptTime(e.target.value)} />
+              </div>
+            </div>
           </div>
           <div>
             <label className="block text-xs font-semibold text-gray-600 mb-1">
