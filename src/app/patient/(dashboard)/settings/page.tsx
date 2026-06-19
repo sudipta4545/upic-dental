@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import DatePicker from '@/components/ui/DatePicker'
+import Select from '@/components/ui/Select'
 
 export const dynamic = 'force-dynamic'
 
@@ -195,11 +197,12 @@ export default function PatientSettingsPage() {
           {/* DOB + Age + Sex */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Field label="Date of birth" htmlFor="s-dob">
-              <input
-                id="s-dob" type="date"
-                value={dob} onChange={(e) => setDob(e.target.value)}
+              <DatePicker
+                id="s-dob"
+                value={dob}
+                onChange={setDob}
                 max={new Date().toISOString().slice(0, 10)}
-                className={inputCls}
+                placeholder="Select date"
               />
             </Field>
             <Field label="Age" htmlFor="s-age">
@@ -210,17 +213,18 @@ export default function PatientSettingsPage() {
               />
             </Field>
             <Field label="Sex" htmlFor="s-sex">
-              <select
+              <Select
                 id="s-sex"
-                value={sex} onChange={(e) => setSex(e.target.value)}
-                className={inputCls}
-              >
-                <option value="">Select</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-                <option value="other">Other</option>
-                <option value="prefer_not_to_say">Prefer not to say</option>
-              </select>
+                value={sex}
+                onChange={setSex}
+                placeholder="Select"
+                options={[
+                  { value: 'male',              label: 'Male' },
+                  { value: 'female',            label: 'Female' },
+                  { value: 'other',             label: 'Other' },
+                  { value: 'prefer_not_to_say', label: 'Prefer not to say' },
+                ]}
+              />
             </Field>
           </div>
 
@@ -251,14 +255,13 @@ export default function PatientSettingsPage() {
                   className={`${inputCls} sm:col-span-1`}
                   aria-label="City"
                 />
-                <select
-                  value={addressState} onChange={(e) => setAddressState(e.target.value)}
-                  className={inputCls}
+                <Select
+                  value={addressState}
+                  onChange={setAddressState}
+                  placeholder="State"
                   aria-label="State"
-                >
-                  <option value="">State</option>
-                  {US_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
+                  options={US_STATES.map((s) => ({ value: s, label: s }))}
+                />
                 <input
                   type="text" placeholder="ZIP" maxLength={10}
                   value={addressZip} onChange={(e) => setAddressZip(e.target.value)}

@@ -6,6 +6,8 @@ import { useSession } from 'next-auth/react'
 import { z } from 'zod'
 import type { Urgency, ProviderOption } from '@/types'
 import { DEFAULT_ISSUE_LABELS, DEFAULT_SERVICE_LABELS } from '@/lib/labelDefaults'
+import DatePicker from '@/components/ui/DatePicker'
+import Select from '@/components/ui/Select'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -787,16 +789,13 @@ export default function IntakePage() {
                 error={errors.patient_dob}
                 errorId={errorId('patient_dob')}
               >
-                <input
+                <DatePicker
                   id={fieldId('patient_dob')}
-                  name="patient_dob"
-                  type="date"
-                  max={new Date().toISOString().slice(0, 10)}
                   value={values.patient_dob}
-                  onChange={(e) => set('patient_dob', e.target.value)}
-                  aria-invalid={!!errors.patient_dob}
+                  onChange={(v) => set('patient_dob', v)}
+                  max={new Date().toISOString().slice(0, 10)}
+                  invalid={!!errors.patient_dob}
                   aria-describedby={errors.patient_dob ? errorId('patient_dob') : undefined}
-                  className={inputClass(!!errors.patient_dob)}
                 />
               </Field>
 
@@ -806,21 +805,20 @@ export default function IntakePage() {
                 error={errors.patient_sex}
                 errorId={errorId('patient_sex')}
               >
-                <select
+                <Select
                   id={fieldId('patient_sex')}
-                  name="patient_sex"
                   value={values.patient_sex}
-                  onChange={(e) => set('patient_sex', e.target.value)}
-                  aria-invalid={!!errors.patient_sex}
+                  onChange={(v) => set('patient_sex', v)}
+                  placeholder="Select"
+                  invalid={!!errors.patient_sex}
                   aria-describedby={errors.patient_sex ? errorId('patient_sex') : undefined}
-                  className={inputClass(!!errors.patient_sex)}
-                >
-                  <option value="">Select</option>
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                  <option value="other">Other</option>
-                  <option value="prefer_not_to_say">Prefer not to say</option>
-                </select>
+                  options={[
+                    { value: 'male',              label: 'Male' },
+                    { value: 'female',            label: 'Female' },
+                    { value: 'other',             label: 'Other' },
+                    { value: 'prefer_not_to_say', label: 'Prefer not to say' },
+                  ]}
+                />
               </Field>
             </div>
 

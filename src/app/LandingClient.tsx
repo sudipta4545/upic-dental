@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useState, useEffect, useCallback } from 'react'
 import s from './landing.module.css'
+import Select from '@/components/ui/Select'
 
 export interface LandingProvider {
   id: string
@@ -527,16 +528,19 @@ export default function LandingClient({
                   </div>
                   <div>
                     <label htmlFor="cf-subject" className="block text-sm font-medium text-gray-700 mb-1.5">Subject</label>
-                    <select id="cf-subject" required value={form.subject}
-                      onChange={(e) => setForm((f) => ({ ...f, subject: e.target.value }))}
-                      className="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 transition-colors">
-                      <option value="" disabled>Select a topic…</option>
-                      <option>Patient question</option>
-                      <option>Join as a provider</option>
-                      <option>Technical support</option>
-                      <option>Partnership inquiry</option>
-                      <option>Other</option>
-                    </select>
+                    <Select
+                      id="cf-subject"
+                      value={form.subject}
+                      onChange={(v) => setForm((f) => ({ ...f, subject: v }))}
+                      placeholder="Select a topic…"
+                      options={[
+                        { value: 'Patient question',    label: 'Patient question' },
+                        { value: 'Join as a provider',  label: 'Join as a provider' },
+                        { value: 'Technical support',   label: 'Technical support' },
+                        { value: 'Partnership inquiry', label: 'Partnership inquiry' },
+                        { value: 'Other',               label: 'Other' },
+                      ]}
+                    />
                   </div>
                   <div>
                     <label htmlFor="cf-message" className="block text-sm font-medium text-gray-700 mb-1.5">Message</label>
