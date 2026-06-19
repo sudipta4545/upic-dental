@@ -1,7 +1,7 @@
 # PRD: UPIC Emergency Dental Matching Platform
 
-**Version:** 2.3  
-**Date:** 2026-06-19  
+**Version:** 2.4  
+**Date:** 2026-06-20  
 **Status:** Implemented (reflects actual codebase)  
 **Owner:** UPIC Product
 
@@ -212,6 +212,8 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 | `/outreach/expired` | Token-expired page |
 
 ### Patient Portal (auth — role: patient)
+
+Layout: dark sidebar (desktop) + `BottomNav` (mobile), matching provider/admin portal shell. Slate hero headers + pull-up glassmorphism content cards on all dashboard pages.
 
 | Route | Description |
 |-------|-------------|
@@ -770,9 +772,25 @@ All workers include:
 
 ## 19. UI Component System
 
-**Location:** `src/components/ui/`
+### Design System
 
-All form controls share a unified visual language: `rounded-xl`, `border-gray-200`, `bg-gray-50`, teal focus ring (`focus:ring-1 focus:ring-teal-400`). Dropdowns and popovers are portaled to `document.body` via `createPortal` + `position: fixed` so they never clip behind modals or cards with `overflow: hidden`.
+All three authenticated portals (patient, provider, admin) and the public intake/confirm pages share a unified visual language:
+
+**Portal shell (patient, provider, admin):**
+- Dark sidebar: `linear-gradient(180deg, #0f172a 0%, #111827 100%)`, 240 px wide, desktop only
+- `BottomNav`: teal-gradient active state, fixed bottom, mobile only (`md:hidden`), safe-area aware
+- Page content area: `bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200`
+
+**Page content pattern (all dashboard pages + intake/confirm):**
+- Slate hero header: `bg-gradient-to-r from-slate-700 via-slate-600 to-slate-700`, `px-6 pt-8 pb-20` — full width, carries page title and primary action
+- Pull-up content: `-mt-12` offset container with glassmorphism cards
+- Glassmorphism cards: `rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl`
+
+**Form controls:** `rounded-xl`, `border-gray-200`, `bg-gray-50`, teal focus ring (`focus:ring-1 focus:ring-teal-400`). Dropdowns and popovers are portaled to `document.body` via `createPortal` + `position: fixed` so they never clip behind modals or cards with `overflow: hidden`.
+
+### Form Components
+
+**Location:** `src/components/ui/`
 
 | Component | File | Description |
 |-----------|------|-------------|
@@ -781,6 +799,17 @@ All form controls share a unified visual language: `rounded-xl`, `border-gray-20
 | `Select` | `Select.tsx` | Custom listbox with keyboard navigation (Arrow Up/Down, Enter, Escape, Tab). Dropdown portaled to body; repositions on scroll/resize. |
 | `DatePicker` | `DatePicker.tsx` | Calendar popover — month navigation, year quick-jump input, min/max constraints, today highlight. Returns `YYYY-MM-DD`. Flips above trigger if insufficient space below. Portaled to body. |
 | `TimePicker` | `TimePicker.tsx` | 12-hour format picker with AM/PM toggle, scrollable hours (1–12) and minutes (5-min steps: 00–55), Done button. Stores as `HH:MM` (24-hour). Portaled to body. |
+
+### Navigation Components
+
+**Location:** `src/components/`
+
+| Component | File | Description |
+|-----------|------|-------------|
+| `BottomNav` | `BottomNav.tsx` | Mobile-only fixed bottom navigation bar. Props: `items` (array of `{ href, label, exact, icon }`), `signOutCallbackUrl`. Teal gradient active state with scale effect. White/blur backdrop. Safe-area padding. Used across patient, provider, and admin portals. |
+| `ProviderNav` | `app/provider/(dashboard)/ProviderNav.tsx` | Desktop sidebar nav for provider portal. Active state: teal gradient ring. User avatar with initials + sign-out button. |
+| `PatientNav` | `app/patient/(dashboard)/PatientNav.tsx` | Desktop sidebar nav for patient portal. Matches ProviderNav style with teal branding. |
+| `AdminNav` | `app/admin/(dashboard)/AdminNav.tsx` | Desktop sidebar nav for admin portal. Matches ProviderNav style. |
 
 ---
 
