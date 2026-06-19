@@ -127,7 +127,9 @@ export interface CaseNoteEntry {
   id: string
   author: string
   body: string
+  follow_up: boolean
   created_at: string
+  replies?: CaseNoteEntry[]
 }
 
 // ── Provider ──────────────────────────────────────────────────────────────────

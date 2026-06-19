@@ -41,15 +41,15 @@ export async function POST(
   }
 
   const note = await db.caseNote.create({
-    data: { caseId, authorId: session.user.id, body: parsed.data.body },
+    data: { caseId, authorId: session.user.id, body: parsed.data.body, followUp: parsed.data.followUp ?? false },
     select: {
-      id: true, body: true, createdAt: true,
+      id: true, body: true, followUp: true, createdAt: true,
       author: { select: { name: true } },
     },
   })
 
   return NextResponse.json(
-    { id: note.id, author: note.author.name, body: note.body, created_at: note.createdAt.toISOString() },
+    { id: note.id, author: note.author.name, body: note.body, follow_up: note.followUp, created_at: note.createdAt.toISOString() },
     { status: 201 }
   )
 }

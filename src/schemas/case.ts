@@ -77,6 +77,8 @@ export const CaseNoteSchema = z.object({
     .string()
     .min(1, 'Note cannot be empty')
     .max(2000, 'Note must be 2000 characters or fewer'),
+  followUp: z.boolean().optional(),
+  parentId: z.string().uuid().optional(),
 })
 
 export type CaseNoteInput = z.infer<typeof CaseNoteSchema>

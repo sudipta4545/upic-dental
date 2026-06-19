@@ -4,6 +4,7 @@ import { db } from '@/lib/db'
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import { DEFAULT_SERVICE_LABELS } from '@/lib/labelDefaults'
+import PatientCaseNotes from './PatientCaseNotes'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Case Detail' }
@@ -79,8 +80,16 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
         select: { channel: true, receivedCare: true, receivedAt: true },
       },
       notes: {
+        where: { parentId: null },
         orderBy: { createdAt: 'asc' },
-        select: { body: true, createdAt: true, author: { select: { name: true } } },
+        select: {
+          id: true, body: true, followUp: true, createdAt: true,
+          author: { select: { name: true } },
+          replies: {
+            orderBy: { createdAt: 'asc' },
+            select: { id: true, body: true, createdAt: true, author: { select: { name: true } } },
+          },
+        },
       },
     },
   })
@@ -210,21 +219,22 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
       )}
 
       {/* Notes */}
-      {c.notes.length > 0 && (
-        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-md p-5">
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Case Notes</p>
-          <div className="space-y-3">
-            {c.notes.map((n, i) => (
-              <div key={i} className="rounded-xl bg-gray-50 border border-gray-100 px-4 py-3">
-                <p className="text-sm text-gray-800 whitespace-pre-wrap">{n.body}</p>
-                <p className="mt-1.5 text-xs text-gray-400">
-                  {n.author.name} · {fmtDateTime(n.createdAt.toISOString())}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <PatientCaseNotes
+        caseId={c.id}
+        initialNotes={c.notes.map((n) => ({
+          id: n.id,
+          author: n.author.name ?? '',
+          body: n.body,
+          followUp: n.followUp,
+          createdAt: n.createdAt,
+          replies: n.replies.map((r) => ({
+            id: r.id,
+            author: r.author.name ?? '',
+            body: r.body,
+            created_at: r.createdAt.toISOString(),
+          })),
+        }))}
+      />
 
       {/* Timeline */}
       {c.statusHistory.length > 0 && (

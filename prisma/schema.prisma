@@ -229,10 +229,14 @@ model CaseNote {
   caseId    String   @db.Uuid @map("case_id")
   authorId  String   @db.Uuid @map("author_id")
   body      String
+  followUp  Boolean  @default(false) @map("follow_up")
+  parentId  String?  @db.Uuid @map("parent_id")
   createdAt DateTime @default(now()) @map("created_at")
 
-  case   Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
-  author User @relation(fields: [authorId], references: [id])
+  case    Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  author  User       @relation(fields: [authorId], references: [id])
+  parent  CaseNote?  @relation("NoteReplies", fields: [parentId], references: [id], onDelete: SetNull)
+  replies CaseNote[] @relation("NoteReplies")
 
   @@index([caseId, createdAt(sort: Desc)])
   @@map("case_notes")

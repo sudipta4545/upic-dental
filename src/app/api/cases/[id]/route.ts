@@ -105,6 +105,7 @@ export async function GET(
         select: {
           id: true,
           body: true,
+          followUp: true,
           createdAt: true,
           author: { select: { name: true } },
         },
@@ -194,6 +195,7 @@ export async function GET(
       id: n.id,
       author: n.author.name,
       body: n.body,
+      follow_up: n.followUp,
       created_at: n.createdAt.toISOString(),
     })),
     follow_up_responses: c.followUpResponses.map((r) => ({
