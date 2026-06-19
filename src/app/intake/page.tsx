@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useId, type ChangeEvent, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 import { z } from 'zod'
 import type { Urgency, ProviderOption } from '@/types'
 import { DEFAULT_ISSUE_LABELS, DEFAULT_SERVICE_LABELS } from '@/lib/labelDefaults'
@@ -15,6 +16,8 @@ interface FormValues {
   urgency: Urgency | ''
   patient_first: string
   patient_last: string
+  patient_dob: string
+  patient_sex: string
   patient_phone: string
   patient_email: string
   insurance_text: string
@@ -51,6 +54,8 @@ const clientSchema = z
     }),
     patient_first: z.string().min(1, 'First name is required').max(50),
     patient_last: z.string().min(1, 'Last name is required').max(50),
+    patient_dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date').optional().or(z.literal('')),
+    patient_sex: z.enum(['male', 'female', 'other', 'prefer_not_to_say', '']).optional(),
     patient_phone: z
       .string()
       .regex(/^\+1\d{10}$/, 'Enter a valid 10-digit US phone number'),
@@ -69,6 +74,7 @@ const clientSchema = z
 export default function IntakePage() {
   const router = useRouter()
   const uid = useId()
+  const { data: session } = useSession()
 
   const [issueOptions, setIssueOptions] = useState(
     Object.entries(DEFAULT_ISSUE_LABELS).map(([value, label]) => ({ value, label }))
@@ -92,10 +98,38 @@ export default function IntakePage() {
     urgency: '',
     patient_first: '',
     patient_last: '',
+    patient_dob: '',
+    patient_sex: '',
     patient_phone: '',
     patient_email: '',
     insurance_text: '',
   })
+
+  // Auto-fill contact fields from patient profile when logged in
+  useEffect(() => {
+    if (session?.user?.role !== 'patient') return
+    fetch('/api/patient/me')
+      .then((r) => r.json() as Promise<{
+        name: string; email: string; phone: string | null;
+        dob: string | null; sex: string | null; addressZip: string | null
+      }>)
+      .then((profile) => {
+        const [first = '', ...rest] = (profile.name ?? '').split(' ')
+        const last = rest.join(' ')
+        const rawPhone = profile.phone?.replace(/^\+1/, '') ?? ''
+        setValues((prev) => ({
+          ...prev,
+          patient_first: prev.patient_first || first,
+          patient_last:  prev.patient_last  || last,
+          patient_email: prev.patient_email || (profile.email ?? ''),
+          patient_phone: prev.patient_phone || rawPhone,
+          patient_dob:   prev.patient_dob   || (profile.dob ?? ''),
+          patient_sex:   prev.patient_sex   || (profile.sex ?? ''),
+          zip:           prev.zip           || (profile.addressZip ?? ''),
+        }))
+      })
+      .catch(() => undefined)
+  }, [session])
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null)
   const [photoError, setPhotoError] = useState<string | null>(null)
@@ -743,6 +777,50 @@ export default function IntakePage() {
                   aria-describedby={errors.patient_last ? errorId('patient_last') : undefined}
                   className={inputClass(!!errors.patient_last)}
                 />
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 mb-4">
+              <Field
+                id={fieldId('patient_dob')}
+                label="Date of birth"
+                error={errors.patient_dob}
+                errorId={errorId('patient_dob')}
+              >
+                <input
+                  id={fieldId('patient_dob')}
+                  name="patient_dob"
+                  type="date"
+                  max={new Date().toISOString().slice(0, 10)}
+                  value={values.patient_dob}
+                  onChange={(e) => set('patient_dob', e.target.value)}
+                  aria-invalid={!!errors.patient_dob}
+                  aria-describedby={errors.patient_dob ? errorId('patient_dob') : undefined}
+                  className={inputClass(!!errors.patient_dob)}
+                />
+              </Field>
+
+              <Field
+                id={fieldId('patient_sex')}
+                label="Sex"
+                error={errors.patient_sex}
+                errorId={errorId('patient_sex')}
+              >
+                <select
+                  id={fieldId('patient_sex')}
+                  name="patient_sex"
+                  value={values.patient_sex}
+                  onChange={(e) => set('patient_sex', e.target.value)}
+                  aria-invalid={!!errors.patient_sex}
+                  aria-describedby={errors.patient_sex ? errorId('patient_sex') : undefined}
+                  className={inputClass(!!errors.patient_sex)}
+                >
+                  <option value="">Select</option>
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                  <option value="other">Other</option>
+                  <option value="prefer_not_to_say">Prefer not to say</option>
+                </select>
               </Field>
             </div>
 

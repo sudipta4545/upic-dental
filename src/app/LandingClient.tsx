@@ -36,6 +36,7 @@ export default function LandingClient({
   const [formStatus, setFormStatus] = useState<'idle' | 'success' | 'error' | 'captcha_failed'>('idle')
   const [captcha, setCaptcha] = useState<{ token: string; question: string } | null>(null)
   const [captchaAnswer, setCaptchaAnswer] = useState('')
+  const [mounted, setMounted] = useState(false)
 
   const loadCaptcha = useCallback(() => {
     setCaptchaAnswer('')
@@ -45,7 +46,10 @@ export default function LandingClient({
       .catch(() => null)
   }, [])
 
-  useEffect(() => { loadCaptcha() }, [loadCaptcha])
+  useEffect(() => {
+    setMounted(true)
+    loadCaptcha()
+  }, [loadCaptcha])
 
   async function handleContactSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -580,7 +584,7 @@ export default function LandingClient({
                     </div>
                   </div>
 
-                  <button type="submit" disabled={submitting || !captcha}
+                  <button type="submit" disabled={!mounted || submitting || !captcha}
                     className="w-full rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 py-3.5 text-sm font-semibold text-white shadow-sm transition-all active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2">
                     {submitting && (
                       <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/></svg>
