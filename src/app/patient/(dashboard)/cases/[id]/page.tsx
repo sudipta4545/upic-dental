@@ -109,23 +109,24 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
   const isActive = !['closed', 'duplicate'].includes(c.status)
 
   return (
-    <div className="space-y-5">
-      {/* Back */}
-      <Link href="/patient/cases" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-teal-600 transition-colors">
-        <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-        </svg>
-        Back to My Cases
-      </Link>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
 
-      {/* Hero card */}
-      <div className="rounded-2xl overflow-hidden bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl">
-        <div className="bg-gradient-to-r from-slate-700 via-slate-600 to-slate-700 px-5 pt-5 pb-8">
+      {/* Hero header */}
+      <div className="relative overflow-hidden bg-gradient-to-r from-slate-700 via-slate-600 to-slate-700 px-6 pt-8 pb-20 sm:px-8">
+        <div className="absolute -top-8 -right-8 h-48 w-48 rounded-full bg-white/5 blur-2xl" aria-hidden="true" />
+        <div className="absolute bottom-0 left-1/4 h-28 w-28 rounded-full bg-teal-500/10 blur-xl" aria-hidden="true" />
+        <div className="relative">
+          <Link href="/patient/cases" className="inline-flex items-center gap-1.5 text-slate-400 hover:text-white text-xs font-medium mb-3 transition-colors">
+            <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+            </svg>
+            Back to My Cases
+          </Link>
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-slate-400 text-xs font-semibold uppercase tracking-widest mb-1">Case Details</p>
-              <p className="font-mono text-xl font-bold text-white">{c.caseNumber}</p>
-              <p className="text-slate-300 text-sm mt-0.5">
+              <p className="font-mono text-2xl sm:text-3xl font-bold text-white">{c.caseNumber}</p>
+              <p className="text-slate-300 text-sm mt-1">
                 Submitted {fmtDate(c.createdAt.toISOString())} · {URGENCY_LABEL[c.urgency] ?? c.urgency}
               </p>
             </div>
@@ -134,6 +135,12 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
             </span>
           </div>
         </div>
+      </div>
+
+      <div className="relative px-4 sm:px-6 -mt-12 pb-12 space-y-5">
+
+      {/* Detail card */}
+      <div className="rounded-2xl overflow-hidden bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl">
 
         {/* Issues */}
         <div className="px-5 py-4 border-b border-gray-100">
@@ -289,6 +296,8 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
           </ol>
         </div>
       )}
+
+      </div>
     </div>
   )
 }

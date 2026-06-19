@@ -71,23 +71,31 @@ export default async function PatientCasesPage() {
   })
 
   return (
-    <div>
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">My Cases</h1>
-          <p className="text-sm text-gray-500 mt-0.5">{cases.length} case{cases.length !== 1 ? 's' : ''} total</p>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
+
+      {/* Hero header */}
+      <div className="relative overflow-hidden bg-gradient-to-r from-slate-700 via-slate-600 to-slate-700 px-6 pt-8 pb-20 sm:px-8">
+        <div className="absolute -top-8 -right-8 h-48 w-48 rounded-full bg-white/5 blur-2xl" aria-hidden="true" />
+        <div className="absolute bottom-0 left-1/4 h-28 w-28 rounded-full bg-teal-500/10 blur-xl" aria-hidden="true" />
+        <div className="relative flex items-start justify-between gap-4">
+          <div>
+            <p className="text-slate-400 text-xs font-semibold uppercase tracking-widest mb-1">Patient Portal</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-white">My Cases</h1>
+            <p className="mt-1 text-slate-300 text-sm">{cases.length} case{cases.length !== 1 ? 's' : ''} total</p>
+          </div>
+          <Link
+            href="/intake"
+            className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all"
+          >
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            New Case
+          </Link>
         </div>
-        <Link
-          href="/intake"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all"
-        >
-          <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-          </svg>
-          New Case
-        </Link>
       </div>
+
+      <div className="relative px-4 sm:px-6 -mt-12 pb-12">
 
       {cases.length === 0 ? (
         <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl p-12 text-center">
@@ -150,6 +158,8 @@ export default async function PatientCasesPage() {
           ))}
         </div>
       )}
+
+      </div>
     </div>
   )
 }
