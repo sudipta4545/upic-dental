@@ -3,6 +3,7 @@
 import { useState, useId, type FormEvent } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { Input } from '@/components/ui/Input'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -65,31 +66,12 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} noValidate aria-label="Ops sign-in">
             <div className="mb-4">
               <label htmlFor={`${uid}-email`} className="block text-sm font-medium text-slate-700">Email address</label>
-              <input
-                id={`${uid}-email`}
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={isSubmitting}
-                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:opacity-60"
-                placeholder="admin@upic.com"
-              />
+              <Input id={`${uid}-email`} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} disabled={isSubmitting} placeholder="admin@upic.com" className="mt-1" />
             </div>
 
             <div className="mb-6">
               <label htmlFor={`${uid}-password`} className="block text-sm font-medium text-slate-700">Password</label>
-              <input
-                id={`${uid}-password`}
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={isSubmitting}
-                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:opacity-60"
-              />
+              <Input id={`${uid}-password`} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} disabled={isSubmitting} className="mt-1" />
             </div>
 
             <button

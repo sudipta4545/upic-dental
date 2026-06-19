@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import type { SystemSettings, NotifyChannel, OutreachChannel } from '@/lib/settings'
+import { Input } from '@/components/ui/Input'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -291,14 +292,7 @@ export default function SettingsPage() {
                       After this window expires with no response, the case moves to the next matched provider.
                     </p>
                     <div className="flex items-center gap-3">
-                      <input
-                        type="number"
-                        min={5}
-                        max={120}
-                        value={get('outreach_expiry_minutes')}
-                        onChange={(e) => setDraftValue('outreach_expiry_minutes', e.target.value)}
-                        className="w-28 rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-                      />
+                      <Input type="number" min={5} max={120} value={get('outreach_expiry_minutes')} onChange={(e) => setDraftValue('outreach_expiry_minutes', e.target.value)} className="w-28" />
                       <span className="text-xs text-gray-500">minutes (5–120)</span>
                     </div>
                     {/* Quick-pick pills */}
@@ -329,14 +323,7 @@ export default function SettingsPage() {
                       How long after a provider accepts before the patient receives a follow-up check-in.
                     </p>
                     <div className="flex items-center gap-3">
-                      <input
-                        type="number"
-                        min={1}
-                        max={168}
-                        value={get('followup_delay_hours')}
-                        onChange={(e) => setDraftValue('followup_delay_hours', e.target.value)}
-                        className="w-28 rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-                      />
+                      <Input type="number" min={1} max={168} value={get('followup_delay_hours')} onChange={(e) => setDraftValue('followup_delay_hours', e.target.value)} className="w-28" />
                       <span className="text-xs text-gray-500">hours (1–168)</span>
                     </div>
                     <div className="flex gap-2 mt-2 flex-wrap">
@@ -372,12 +359,7 @@ export default function SettingsPage() {
                       <span className="w-40 shrink-0 rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 font-mono text-[11px] text-slate-500 truncate">
                         {itemKey}
                       </span>
-                      <input
-                        type="text"
-                        value={itemLabel}
-                        onChange={(e) => setLabel('service_labels', itemKey, e.target.value)}
-                        className="flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-                      />
+                      <Input type="text" value={itemLabel} onChange={(e) => setLabel('service_labels', itemKey, e.target.value)} className="flex-1" />
                       <button
                         type="button"
                         onClick={() => deleteLabel('service_labels', itemKey)}
@@ -399,30 +381,11 @@ export default function SettingsPage() {
                     <div className="flex items-center gap-2">
                       <div className="flex flex-col gap-1 w-40 shrink-0">
                         <label className="text-[10px] font-medium text-gray-500 uppercase tracking-wide">Key (slug)</label>
-                        <input
-                          type="text"
-                          value={addService.key}
-                          onChange={(e) => setAddService((s) => s ? { ...s, key: e.target.value.replace(/[^a-z0-9_]/g, ''), keyTouched: true } : s)}
-                          placeholder="e.g. jaw_pain"
-                          className="rounded-lg border border-gray-200 px-2.5 py-1.5 font-mono text-[11px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                        />
+                        <Input type="text" value={addService.key} onChange={(e) => setAddService((s) => s ? { ...s, key: e.target.value.replace(/[^a-z0-9_]/g, ''), keyTouched: true } : s)} placeholder="e.g. jaw_pain" className="font-mono text-[11px]" />
                       </div>
                       <div className="flex flex-col gap-1 flex-1">
                         <label className="text-[10px] font-medium text-gray-500 uppercase tracking-wide">Display label</label>
-                        <input
-                          type="text"
-                          value={addService.label}
-                          onChange={(e) => {
-                            const label = e.target.value
-                            setAddService((s) => s ? {
-                              ...s,
-                              label,
-                              key: s.keyTouched ? s.key : toSlugKey(label),
-                            } : s)
-                          }}
-                          placeholder="e.g. Jaw Pain"
-                          className="rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                        />
+                        <Input type="text" value={addService.label} onChange={(e) => { const label = e.target.value; setAddService((s) => s ? { ...s, label, key: s.keyTouched ? s.key : toSlugKey(label) } : s) }} placeholder="e.g. Jaw Pain" />
                       </div>
                     </div>
                     {addService.key && getLabels('service_labels')[addService.key] !== undefined && (
@@ -480,12 +443,7 @@ export default function SettingsPage() {
                       <span className="w-40 shrink-0 rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 font-mono text-[11px] text-slate-500 truncate">
                         {itemKey}
                       </span>
-                      <input
-                        type="text"
-                        value={itemLabel}
-                        onChange={(e) => setLabel('issue_labels', itemKey, e.target.value)}
-                        className="flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-                      />
+                      <Input type="text" value={itemLabel} onChange={(e) => setLabel('issue_labels', itemKey, e.target.value)} className="flex-1" />
                       <button
                         type="button"
                         onClick={() => deleteLabel('issue_labels', itemKey)}
@@ -507,30 +465,11 @@ export default function SettingsPage() {
                     <div className="flex items-center gap-2">
                       <div className="flex flex-col gap-1 w-40 shrink-0">
                         <label className="text-[10px] font-medium text-gray-500 uppercase tracking-wide">Key (slug)</label>
-                        <input
-                          type="text"
-                          value={addIssue.key}
-                          onChange={(e) => setAddIssue((s) => s ? { ...s, key: e.target.value.replace(/[^a-z0-9_]/g, ''), keyTouched: true } : s)}
-                          placeholder="e.g. chipped_tooth"
-                          className="rounded-lg border border-gray-200 px-2.5 py-1.5 font-mono text-[11px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                        />
+                        <Input type="text" value={addIssue.key} onChange={(e) => setAddIssue((s) => s ? { ...s, key: e.target.value.replace(/[^a-z0-9_]/g, ''), keyTouched: true } : s)} placeholder="e.g. chipped_tooth" className="font-mono text-[11px]" />
                       </div>
                       <div className="flex flex-col gap-1 flex-1">
                         <label className="text-[10px] font-medium text-gray-500 uppercase tracking-wide">Display label</label>
-                        <input
-                          type="text"
-                          value={addIssue.label}
-                          onChange={(e) => {
-                            const label = e.target.value
-                            setAddIssue((s) => s ? {
-                              ...s,
-                              label,
-                              key: s.keyTouched ? s.key : toSlugKey(label),
-                            } : s)
-                          }}
-                          placeholder="e.g. Chipped Tooth"
-                          className="rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                        />
+                        <Input type="text" value={addIssue.label} onChange={(e) => { const label = e.target.value; setAddIssue((s) => s ? { ...s, label, key: s.keyTouched ? s.key : toSlugKey(label) } : s) }} placeholder="e.g. Chipped Tooth" />
                       </div>
                     </div>
                     {addIssue.key && getLabels('issue_labels')[addIssue.key] !== undefined && (

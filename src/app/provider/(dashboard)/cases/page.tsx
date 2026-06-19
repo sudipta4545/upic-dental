@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import CaseSlideOver from '@/app/admin/(dashboard)/CaseSlideOver'
 import type { ProviderOutreachLog as OutreachLog } from '@/types'
 import { useLabels } from '@/lib/labelsContext'
+import { Textarea } from '@/components/ui/Input'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -431,14 +432,7 @@ export default function ProviderCasesPage() {
                               <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Update case status</p>
 
                               {/* Note field */}
-                              <textarea
-                                rows={2}
-                                maxLength={500}
-                                value={updateNote}
-                                onChange={(e) => setUpdateNote(e.target.value)}
-                                placeholder="Add a note (optional) — e.g. Left voicemail, appointment set for Thursday…"
-                                className="block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-gray-900 shadow-sm placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"
-                              />
+                              <Textarea rows={2} maxLength={500} value={updateNote} onChange={(e) => setUpdateNote(e.target.value)} placeholder="Add a note (optional) — e.g. Left voicemail, appointment set for Thursday…" />
                               <p className="text-right text-[10px] text-slate-400 -mt-2">{updateNote.length}/500</p>
 
                               {/* Status buttons */}

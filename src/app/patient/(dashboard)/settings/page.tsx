@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import DatePicker from '@/components/ui/DatePicker'
 import Select from '@/components/ui/Select'
+import { Input } from '@/components/ui/Input'
 
 export const dynamic = 'force-dynamic'
 
@@ -179,18 +180,10 @@ export default function PatientSettingsPage() {
           {/* Name + Email */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Full name" htmlFor="s-name">
-              <input
-                id="s-name" type="text" required maxLength={100}
-                value={name} onChange={(e) => setName(e.target.value)}
-                className={inputCls}
-              />
+              <Input id="s-name" type="text" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
             <Field label="Email address" htmlFor="s-email">
-              <input
-                id="s-email" type="email" required maxLength={200}
-                value={email} onChange={(e) => setEmail(e.target.value)}
-                className={inputCls}
-              />
+              <Input id="s-email" type="email" required maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} />
             </Field>
           </div>
 
@@ -206,11 +199,7 @@ export default function PatientSettingsPage() {
               />
             </Field>
             <Field label="Age" htmlFor="s-age">
-              <input
-                id="s-age" type="text" readOnly
-                value={age !== null ? `${age} years` : '—'}
-                className={`${inputCls} bg-gray-100 text-gray-500 cursor-default`}
-              />
+              <Input id="s-age" type="text" readOnly value={age !== null ? `${age} years` : '—'} className="bg-gray-100 text-gray-500 cursor-default" />
             </Field>
             <Field label="Sex" htmlFor="s-sex">
               <Select
@@ -230,31 +219,16 @@ export default function PatientSettingsPage() {
 
           {/* Phone */}
           <Field label="Phone number" htmlFor="s-phone">
-            <input
-              id="s-phone" type="tel" maxLength={30}
-              placeholder="(555) 000-0000"
-              value={phone} onChange={(e) => setPhone(e.target.value)}
-              className={inputCls}
-            />
+            <Input id="s-phone" type="tel" maxLength={30} placeholder="(555) 000-0000" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </Field>
 
           {/* Address */}
           <div>
             <p className="text-sm font-medium text-gray-700 mb-2">Address</p>
             <div className="space-y-3">
-              <input
-                type="text" placeholder="Street address" maxLength={200}
-                value={addressStreet} onChange={(e) => setAddressStreet(e.target.value)}
-                className={inputCls}
-                aria-label="Street address"
-              />
+              <Input type="text" placeholder="Street address" maxLength={200} value={addressStreet} onChange={(e) => setAddressStreet(e.target.value)} aria-label="Street address" />
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                <input
-                  type="text" placeholder="City" maxLength={100}
-                  value={addressCity} onChange={(e) => setAddressCity(e.target.value)}
-                  className={`${inputCls} sm:col-span-1`}
-                  aria-label="City"
-                />
+                <Input type="text" placeholder="City" maxLength={100} value={addressCity} onChange={(e) => setAddressCity(e.target.value)} aria-label="City" />
                 <Select
                   value={addressState}
                   onChange={setAddressState}
@@ -262,12 +236,7 @@ export default function PatientSettingsPage() {
                   aria-label="State"
                   options={US_STATES.map((s) => ({ value: s, label: s }))}
                 />
-                <input
-                  type="text" placeholder="ZIP" maxLength={10}
-                  value={addressZip} onChange={(e) => setAddressZip(e.target.value)}
-                  className={inputCls}
-                  aria-label="ZIP code"
-                />
+                <Input type="text" placeholder="ZIP" maxLength={10} value={addressZip} onChange={(e) => setAddressZip(e.target.value)} aria-label="ZIP code" />
               </div>
             </div>
           </div>
@@ -289,26 +258,14 @@ export default function PatientSettingsPage() {
         <h2 className="text-base font-semibold text-gray-900 mb-6">Change Password</h2>
         <form onSubmit={handlePasswordSave} className="space-y-4">
           <Field label="Current password" htmlFor="s-cur-pw">
-            <input
-              id="s-cur-pw" type="password" required autoComplete="current-password"
-              value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)}
-              className={inputCls}
-            />
+            <Input id="s-cur-pw" type="password" required autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
           </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="New password" htmlFor="s-new-pw">
-              <input
-                id="s-new-pw" type="password" required minLength={8} autoComplete="new-password"
-                value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
-                className={inputCls}
-              />
+              <Input id="s-new-pw" type="password" required autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
             </Field>
             <Field label="Confirm new password" htmlFor="s-confirm-pw">
-              <input
-                id="s-confirm-pw" type="password" required minLength={8} autoComplete="new-password"
-                value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
-                className={inputCls}
-              />
+              <Input id="s-confirm-pw" type="password" required autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
             </Field>
           </div>
 
@@ -329,7 +286,6 @@ export default function PatientSettingsPage() {
 
 // ── Shared sub-components ──────────────────────────────────────────────────────
 
-const inputCls = 'w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition'
 
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
   return (

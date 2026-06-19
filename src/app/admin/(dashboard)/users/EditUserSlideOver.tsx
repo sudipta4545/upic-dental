@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Select from '@/components/ui/Select'
+import { Input } from '@/components/ui/Input'
 
 type UserRole = 'ops' | 'provider' | 'patient'
 
@@ -186,18 +187,7 @@ export default function EditUserSlideOver({ user, providers, onClose, onUpdated 
 
               <div>
                 <label htmlFor="eu-name" className="block text-sm font-medium text-slate-700 mb-1">Full name</label>
-                <input
-                  id="eu-name"
-                  ref={nameRef}
-                  type="text"
-                  autoComplete="name"
-                  value={form.name}
-                  onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
-                  aria-describedby={fieldError('name') ? 'eu-name-error' : undefined}
-                  aria-invalid={!!fieldError('name')}
-                  required
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 placeholder-gray-400 transition focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400"
-                />
+                <Input id="eu-name" ref={nameRef} type="text" autoComplete="name" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} aria-describedby={fieldError('name') ? 'eu-name-error' : undefined} invalid={!!fieldError('name')} required />
                 {fieldError('name') && (
                   <p id="eu-name-error" className="mt-1 text-xs text-red-600">{fieldError('name')}</p>
                 )}
@@ -205,17 +195,7 @@ export default function EditUserSlideOver({ user, providers, onClose, onUpdated 
 
               <div>
                 <label htmlFor="eu-email" className="block text-sm font-medium text-slate-700 mb-1">Email address</label>
-                <input
-                  id="eu-email"
-                  type="email"
-                  autoComplete="email"
-                  value={form.email}
-                  onChange={e => setForm(p => ({ ...p, email: e.target.value }))}
-                  aria-describedby={fieldError('email') ? 'eu-email-error' : undefined}
-                  aria-invalid={!!fieldError('email')}
-                  required
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 placeholder-gray-400 transition focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400"
-                />
+                <Input id="eu-email" type="email" autoComplete="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} aria-describedby={fieldError('email') ? 'eu-email-error' : undefined} invalid={!!fieldError('email')} required />
                 {fieldError('email') && (
                   <p id="eu-email-error" className="mt-1 text-xs text-red-600">{fieldError('email')}</p>
                 )}
@@ -249,18 +229,7 @@ export default function EditUserSlideOver({ user, providers, onClose, onUpdated 
               <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">Reset password</p>
               <div>
                 <label htmlFor="eu-password" className="block text-sm font-medium text-slate-700 mb-1">New password</label>
-                <input
-                  id="eu-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={form.password}
-                  onChange={e => setForm(p => ({ ...p, password: e.target.value }))}
-                  aria-describedby={fieldError('password') ? 'eu-password-error' : 'eu-password-hint'}
-                  aria-invalid={!!fieldError('password')}
-                  minLength={8}
-                  placeholder="Leave blank to keep current"
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 placeholder-gray-400 transition focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400"
-                />
+                <Input id="eu-password" type="password" autoComplete="new-password" value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))} aria-describedby={fieldError('password') ? 'eu-password-error' : 'eu-password-hint'} invalid={!!fieldError('password')} placeholder="Leave blank to keep current" />
                 <p id="eu-password-hint" className="mt-1 text-xs text-gray-400">
                   Min. 8 characters. Leave blank to keep the current password.
                 </p>

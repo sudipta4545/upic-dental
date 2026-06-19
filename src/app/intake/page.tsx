@@ -8,6 +8,7 @@ import type { Urgency, ProviderOption } from '@/types'
 import { DEFAULT_ISSUE_LABELS, DEFAULT_SERVICE_LABELS } from '@/lib/labelDefaults'
 import DatePicker from '@/components/ui/DatePicker'
 import Select from '@/components/ui/Select'
+import { Input, Textarea } from '@/components/ui/Input'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -659,7 +660,7 @@ export default function IntakePage() {
                   Please describe your issue{' '}
                   <span className="text-red-500" aria-hidden="true">*</span>
                 </label>
-                <textarea
+                <Textarea
                   id={fieldId('issue_other_text')}
                   name="issue_other_text"
                   rows={3}
@@ -667,16 +668,11 @@ export default function IntakePage() {
                   value={values.issue_other_text}
                   onChange={(e) => set('issue_other_text', e.target.value)}
                   aria-required="true"
-                  aria-invalid={!!errors.issue_other_text}
+                  invalid={!!errors.issue_other_text}
                   aria-describedby={[
                     errors.issue_other_text ? errorId('issue_other_text') : null,
                     `${uid}-other-count`,
                   ].filter(Boolean).join(' ') || undefined}
-                  className={`mt-1 block w-full rounded-lg border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 ${
-                    errors.issue_other_text
-                      ? 'border-red-400 bg-red-50'
-                      : 'border-gray-300 bg-white'
-                  }`}
                   placeholder="Describe your emergency in a few words…"
                 />
                 <div className="flex justify-between mt-1">
@@ -740,7 +736,7 @@ export default function IntakePage() {
                 error={errors.address_street}
                 errorId={errorId('address_street')}
               >
-                <input
+                <Input
                   id={fieldId('address_street')}
                   name="address_street"
                   type="text"
@@ -749,9 +745,8 @@ export default function IntakePage() {
                   value={values.address_street}
                   onChange={(e) => set('address_street', e.target.value)}
                   autoComplete="street-address"
-                  aria-invalid={!!errors.address_street}
+                  invalid={!!errors.address_street}
                   aria-describedby={errors.address_street ? errorId('address_street') : undefined}
-                  className={inputClass(!!errors.address_street)}
                 />
               </Field>
 
@@ -763,7 +758,7 @@ export default function IntakePage() {
                     error={errors.address_city}
                     errorId={errorId('address_city')}
                   >
-                    <input
+                    <Input
                       id={fieldId('address_city')}
                       name="address_city"
                       type="text"
@@ -772,9 +767,8 @@ export default function IntakePage() {
                       value={values.address_city}
                       onChange={(e) => set('address_city', e.target.value)}
                       autoComplete="address-level2"
-                      aria-invalid={!!errors.address_city}
+                      invalid={!!errors.address_city}
                       aria-describedby={errors.address_city ? errorId('address_city') : undefined}
-                      className={inputClass(!!errors.address_city)}
                     />
                   </Field>
                 </div>
@@ -803,21 +797,18 @@ export default function IntakePage() {
                   error={errors.zip}
                   errorId={errorId('zip')}
                 >
-                  <input
+                  <Input
                     id={fieldId('zip')}
                     name="zip"
                     type="text"
-                    inputMode="numeric"
-                    pattern="\d{5}"
                     maxLength={5}
                     placeholder="90210"
                     value={values.zip}
                     onChange={(e) => set('zip', e.target.value.replace(/\D/g, '').slice(0, 5))}
                     autoComplete="postal-code"
                     aria-required="true"
-                    aria-invalid={!!errors.zip}
+                    invalid={!!errors.zip}
                     aria-describedby={errors.zip ? errorId('zip') : undefined}
-                    className={inputClass(!!errors.zip)}
                   />
                 </Field>
               </div>
@@ -836,7 +827,7 @@ export default function IntakePage() {
                 error={errors.patient_first}
                 errorId={errorId('patient_first')}
               >
-                <input
+                <Input
                   id={fieldId('patient_first')}
                   name="patient_first"
                   type="text"
@@ -845,9 +836,8 @@ export default function IntakePage() {
                   value={values.patient_first}
                   onChange={(e) => set('patient_first', e.target.value)}
                   aria-required="true"
-                  aria-invalid={!!errors.patient_first}
+                  invalid={!!errors.patient_first}
                   aria-describedby={errors.patient_first ? errorId('patient_first') : undefined}
-                  className={inputClass(!!errors.patient_first)}
                 />
               </Field>
 
@@ -858,7 +848,7 @@ export default function IntakePage() {
                 error={errors.patient_last}
                 errorId={errorId('patient_last')}
               >
-                <input
+                <Input
                   id={fieldId('patient_last')}
                   name="patient_last"
                   type="text"
@@ -867,9 +857,8 @@ export default function IntakePage() {
                   value={values.patient_last}
                   onChange={(e) => set('patient_last', e.target.value)}
                   aria-required="true"
-                  aria-invalid={!!errors.patient_last}
+                  invalid={!!errors.patient_last}
                   aria-describedby={errors.patient_last ? errorId('patient_last') : undefined}
-                  className={inputClass(!!errors.patient_last)}
                 />
               </Field>
             </div>
@@ -923,7 +912,7 @@ export default function IntakePage() {
               hint="10-digit US number, any format"
               className="mb-4"
             >
-              <input
+              <Input
                 id={fieldId('patient_phone')}
                 name="patient_phone"
                 type="tel"
@@ -932,11 +921,10 @@ export default function IntakePage() {
                 value={values.patient_phone}
                 onChange={(e) => set('patient_phone', e.target.value)}
                 aria-required="true"
-                aria-invalid={!!errors.patient_phone}
+                invalid={!!errors.patient_phone}
                 aria-describedby={
                   errors.patient_phone ? errorId('patient_phone') : `${uid}-phone-hint`
                 }
-                className={inputClass(!!errors.patient_phone)}
               />
               {!errors.patient_phone && (
                 <span id={`${uid}-phone-hint`} className="sr-only">
@@ -952,7 +940,7 @@ export default function IntakePage() {
               error={errors.patient_email}
               errorId={errorId('patient_email')}
             >
-              <input
+              <Input
                 id={fieldId('patient_email')}
                 name="patient_email"
                 type="email"
@@ -961,9 +949,8 @@ export default function IntakePage() {
                 value={values.patient_email}
                 onChange={(e) => set('patient_email', e.target.value)}
                 aria-required="true"
-                aria-invalid={!!errors.patient_email}
+                invalid={!!errors.patient_email}
                 aria-describedby={errors.patient_email ? errorId('patient_email') : undefined}
-                className={inputClass(!!errors.patient_email)}
               />
             </Field>
           </div>
@@ -983,7 +970,7 @@ export default function IntakePage() {
               hint="E.g. Delta Dental, Cigna, Aetna"
               className="mb-4"
             >
-              <input
+              <Input
                 id={fieldId('insurance_text')}
                 name="insurance_text"
                 type="text"
@@ -992,13 +979,12 @@ export default function IntakePage() {
                 placeholder="Delta Dental"
                 value={values.insurance_text}
                 onChange={(e) => set('insurance_text', e.target.value)}
-                aria-invalid={!!errors.insurance_text}
+                invalid={!!errors.insurance_text}
                 aria-describedby={
                   errors.insurance_text
                     ? errorId('insurance_text')
                     : `${uid}-insurance-hint`
                 }
-                className={inputClass(!!errors.insurance_text)}
               />
               {!errors.insurance_text && (
                 <span id={`${uid}-insurance-hint`} className="mt-1 block text-xs text-gray-400">
@@ -1122,13 +1108,6 @@ export default function IntakePage() {
 
 // ── Small reusable Field wrapper ───────────────────────────────────────────────
 
-function inputClass(hasError: boolean) {
-  return [
-    'mt-1 block w-full rounded-lg border px-3 py-2.5 text-sm shadow-sm',
-    'focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500',
-    hasError ? 'border-red-400 bg-red-50 text-red-900' : 'border-gray-300 bg-white text-gray-900',
-  ].join(' ')
-}
 
 interface FieldProps {
   id: string

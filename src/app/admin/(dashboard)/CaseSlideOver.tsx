@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import type { CaseAdminDetail, CaseNoteEntry } from '@/types'
+import { Textarea } from '@/components/ui/Input'
 import { useLabels } from '@/lib/labelsContext'
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -758,12 +759,7 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                           <div key={n.id} className="px-4 py-3">
                             {isEditing ? (
                               <div className="space-y-2">
-                                <textarea
-                                  value={editNoteBody}
-                                  onChange={(e) => setEditNoteBody(e.target.value)}
-                                  rows={3}
-                                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400 resize-none"
-                                />
+                                <Textarea value={editNoteBody} onChange={(e) => setEditNoteBody(e.target.value)} rows={3} />
                                 {editError && <p className="text-xs text-red-600">{editError}</p>}
                                 <div className="flex gap-2">
                                   <button
@@ -828,14 +824,7 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                   {(showOpsActions || isProviderView) && <div className="px-4 py-3 border-t border-gray-50">
                     {noteOpen ? (
                       <div className="space-y-2">
-                        <textarea
-                          ref={noteRef}
-                          value={noteBody}
-                          onChange={(e) => setNoteBody(e.target.value)}
-                          rows={3}
-                          placeholder="Add a note…"
-                          className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 placeholder-gray-400 focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400 resize-none"
-                        />
+                        <Textarea ref={noteRef} value={noteBody} onChange={(e) => setNoteBody(e.target.value)} rows={3} placeholder="Add a note…" />
                         <label className="flex items-center gap-2 cursor-pointer select-none">
                           <input
                             type="checkbox"

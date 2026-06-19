@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState, useEffect, useCallback } from 'react'
 import s from './landing.module.css'
 import Select from '@/components/ui/Select'
+import { Input, Textarea } from '@/components/ui/Input'
 
 export interface LandingProvider {
   id: string
@@ -500,15 +501,11 @@ export default function LandingClient({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="cf-name" className="block text-sm font-medium text-gray-700 mb-1.5">Name</label>
-                      <input id="cf-name" type="text" placeholder="Jane Smith" required value={form.name}
-                        onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                        className="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 transition-colors" />
+                      <Input id="cf-name" type="text" placeholder="Jane Smith" required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
                     </div>
                     <div>
                       <label htmlFor="cf-email" className="block text-sm font-medium text-gray-700 mb-1.5">Email</label>
-                      <input id="cf-email" type="email" placeholder="jane@example.com" required value={form.email}
-                        onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                        className="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 transition-colors" />
+                      <Input id="cf-email" type="email" placeholder="jane@example.com" required value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
                     </div>
                   </div>
                   <div>
@@ -521,9 +518,7 @@ export default function LandingClient({
                           <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 6.338c0-.966.784-1.75 1.75-1.75h1.386c.478 0 .9.296 1.063.742l1.172 3.292a1.125 1.125 0 01-.253 1.198l-.924.924a.75.75 0 00-.196.72 10.507 10.507 0 005.458 5.458.75.75 0 00.72-.197l.924-.923a1.125 1.125 0 011.198-.253l3.292 1.172c.446.163.742.585.742 1.063v1.386c0 .966-.784 1.75-1.75 1.75h-.25C9.164 21.75 2.25 14.836 2.25 6.588v-.25z"/>
                         </svg>
                       </span>
-                      <input id="cf-phone" type="tel" placeholder="+1 (555) 000-0000" value={form.phone}
-                        onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                        className="block w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 py-3 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 transition-colors" />
+                      <Input id="cf-phone" type="tel" placeholder="+1 (555) 000-0000" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} className="pl-10" />
                     </div>
                   </div>
                   <div>
@@ -544,9 +539,7 @@ export default function LandingClient({
                   </div>
                   <div>
                     <label htmlFor="cf-message" className="block text-sm font-medium text-gray-700 mb-1.5">Message</label>
-                    <textarea id="cf-message" rows={5} placeholder="Tell us how we can help…" required value={form.message}
-                      onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
-                      className="block w-full rounded-xl border border-slate-200 bg-white/70 backdrop-blur-sm px-4 py-3 text-sm text-gray-900 shadow-sm placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none transition-colors" />
+                    <Textarea id="cf-message" rows={5} placeholder="Tell us how we can help…" required value={form.message} onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))} />
                   </div>
                   {/* Honeypot — hidden from real users, traps bots */}
                   <div aria-hidden="true" style={{ position: 'absolute', opacity: 0, top: '-9999px', left: '-9999px', height: 0, overflow: 'hidden' }}>
@@ -572,11 +565,10 @@ export default function LandingClient({
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <input
-                          id="cf-captcha" type="text" inputMode="numeric" pattern="[0-9]*"
-                          placeholder="?" required value={captchaAnswer} maxLength={3}
+                        <Input
+                          id="cf-captcha" type="text" placeholder="?" required value={captchaAnswer} maxLength={3}
                           onChange={(e) => setCaptchaAnswer(e.target.value)}
-                          className="w-16 rounded-lg border border-slate-300 bg-white px-3 py-2 text-center text-sm font-bold text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 transition-colors"
+                          className="w-16 text-center font-bold"
                         />
                         <button type="button" onClick={loadCaptcha} title="New question"
                           className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-teal-600 hover:border-teal-300 transition-colors">

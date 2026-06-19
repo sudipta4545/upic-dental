@@ -4,6 +4,7 @@ import { useState, useId, type FormEvent } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { Input } from '@/components/ui/Input'
 
 export default function PatientRegisterPage() {
   const router = useRouter()
@@ -76,28 +77,20 @@ export default function PatientRegisterPage() {
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div>
               <label htmlFor={`${uid}-name`} className="block text-sm font-medium text-slate-700 mb-1.5">Full name</label>
-              <input id={`${uid}-name`} type="text" autoComplete="name" required placeholder="Jane Smith"
-                {...f('name')}
-                className="block w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:opacity-60 transition-colors" />
+              <Input id={`${uid}-name`} type="text" autoComplete="name" required placeholder="Jane Smith" {...f('name')} />
             </div>
             <div>
               <label htmlFor={`${uid}-email`} className="block text-sm font-medium text-slate-700 mb-1.5">Email address</label>
-              <input id={`${uid}-email`} type="email" autoComplete="email" required placeholder="you@example.com"
-                {...f('email')}
-                className="block w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:opacity-60 transition-colors" />
+              <Input id={`${uid}-email`} type="email" autoComplete="email" required placeholder="you@example.com" {...f('email')} />
               <p className="mt-1 text-xs text-gray-500">Use the same email as your intake form to link existing cases.</p>
             </div>
             <div>
               <label htmlFor={`${uid}-password`} className="block text-sm font-medium text-slate-700 mb-1.5">Password</label>
-              <input id={`${uid}-password`} type="password" autoComplete="new-password" required
-                {...f('password')}
-                className="block w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:opacity-60 transition-colors" />
+              <Input id={`${uid}-password`} type="password" autoComplete="new-password" required {...f('password')} />
             </div>
             <div>
               <label htmlFor={`${uid}-confirm`} className="block text-sm font-medium text-slate-700 mb-1.5">Confirm password</label>
-              <input id={`${uid}-confirm`} type="password" autoComplete="new-password" required
-                {...f('confirm')}
-                className="block w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:opacity-60 transition-colors" />
+              <Input id={`${uid}-confirm`} type="password" autoComplete="new-password" required {...f('confirm')} />
             </div>
             <button
               type="submit"
