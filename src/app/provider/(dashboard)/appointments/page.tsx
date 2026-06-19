@@ -18,7 +18,7 @@ const CASE_STATUS: Record<string, { label: string; pill: string }> = {
   closed:                { label: 'Treated / Closed', pill: 'bg-slate-300 text-slate-700 border border-slate-400' },
 }
 
-const UPCOMING_STATUSES = new Set(['provider_accepted', 'handed_off', 'contacted', 'appointment_scheduled'])
+const UPCOMING_STATUSES = new Set(['appointment_scheduled'])
 const COMPLETED_STATUSES = new Set(['closed'])
 
 const NEXT_ACTIONS: Record<string, { status: string; label: string; color: string }[]> = {
