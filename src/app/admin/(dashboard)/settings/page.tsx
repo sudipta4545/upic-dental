@@ -138,11 +138,17 @@ export default function SettingsPage() {
   const [profileLoading, setProfileLoading]       = useState(true)
 
   // Password state
+  const [pwOpen, setPwOpen]                       = useState(false)
   const [curPassword, setCurPassword]             = useState('')
   const [newPassword, setNewPassword]             = useState('')
   const [confirmPassword, setConfirmPassword]     = useState('')
   const [passwordSaving, setPasswordSaving]       = useState(false)
   const [passwordMsg, setPasswordMsg]             = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  function openPasswordForm() {
+    setCurPassword(''); setNewPassword(''); setConfirmPassword('')
+    setPasswordMsg(null); setPwOpen(true)
+  }
 
   const fetchSettings = useCallback(async () => {
     const res = await fetch('/api/admin/settings')
@@ -221,6 +227,7 @@ export default function SettingsPage() {
         setPasswordMsg({ type: 'error', text: data.error === 'wrong_password' ? 'Current password is incorrect.' : 'Could not update password.' })
       } else {
         setCurPassword(''); setNewPassword(''); setConfirmPassword('')
+        setPwOpen(false)
         setPasswordMsg({ type: 'success', text: 'Password updated successfully.' })
       }
     } catch {
@@ -465,46 +472,59 @@ export default function SettingsPage() {
                         </svg>
                       </div>
                       <div>
-                        <h2 className="text-sm font-semibold text-gray-900">Change Password</h2>
-                        <p className="text-xs text-gray-500">Update your login password</p>
+                        <h2 className="text-sm font-semibold text-gray-900">Login &amp; Security</h2>
+                        <p className="text-xs text-gray-500">Change your login password</p>
                       </div>
                     </div>
-                    <div className="p-5">
-                      <form onSubmit={handlePasswordSave} className="space-y-4">
-                        <ProfileField label="Current password" htmlFor="p-cur-pw">
-                          <Input id="p-cur-pw" type="password" required autoComplete="current-password" value={curPassword} onChange={e => setCurPassword(e.target.value)} />
-                        </ProfileField>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <ProfileField label="New password" htmlFor="p-new-pw">
-                            <Input id="p-new-pw" type="password" required autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
-                          </ProfileField>
-                          <ProfileField label="Confirm new password" htmlFor="p-confirm-pw">
-                            <Input id="p-confirm-pw" type="password" required autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
-                          </ProfileField>
+                    <div className="p-5 space-y-3">
+                      {passwordMsg && (
+                        <div role={passwordMsg.type === 'error' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-3 text-sm font-medium ${passwordMsg.type === 'success' ? 'border-teal-200 bg-gradient-to-r from-teal-50 to-emerald-50 text-teal-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
+                          {passwordMsg.text}
                         </div>
+                      )}
 
-                        {passwordMsg && (
-                          <div role={passwordMsg.type === 'error' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-3 text-sm font-medium ${passwordMsg.type === 'success' ? 'border-teal-200 bg-gradient-to-r from-teal-50 to-emerald-50 text-teal-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
-                            {passwordMsg.text}
+                      {!pwOpen && (
+                        <button
+                          onClick={openPasswordForm}
+                          className="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-3 text-left hover:bg-slate-50 hover:border-slate-300 transition-all duration-200"
+                        >
+                          <p className="text-sm font-semibold text-gray-800">Change password</p>
+                          <p className="text-xs text-gray-500 mt-0.5">Update your login password</p>
+                        </button>
+                      )}
+
+                      {pwOpen && (
+                        <form onSubmit={handlePasswordSave} className="space-y-4">
+                          <ProfileField label="Current password" htmlFor="p-cur-pw">
+                            <Input id="p-cur-pw" type="password" required autoComplete="current-password" value={curPassword} onChange={e => setCurPassword(e.target.value)} />
+                          </ProfileField>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <ProfileField label="New password" htmlFor="p-new-pw">
+                              <Input id="p-new-pw" type="password" required autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+                            </ProfileField>
+                            <ProfileField label="Confirm new password" htmlFor="p-confirm-pw">
+                              <Input id="p-confirm-pw" type="password" required autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+                            </ProfileField>
                           </div>
-                        )}
-
-                        <div className="flex justify-end pt-1">
-                          <button
-                            type="submit"
-                            disabled={passwordSaving}
-                            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:from-teal-600 hover:to-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed transition"
-                          >
-                            {passwordSaving && (
-                              <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                              </svg>
-                            )}
-                            Update password
-                          </button>
-                        </div>
-                      </form>
+                          <div className="flex gap-3 pt-1">
+                            <button
+                              type="submit"
+                              disabled={passwordSaving}
+                              className="flex-1 rounded-xl bg-gradient-to-r from-slate-600 to-slate-700 hover:from-slate-700 hover:to-slate-800 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              {passwordSaving ? 'Saving…' : 'Save'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPwOpen(false)}
+                              disabled={passwordSaving}
+                              className="rounded-xl border border-slate-200 bg-white/80 px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-white transition-all duration-200 disabled:opacity-50"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      )}
                     </div>
                   </div>
                 </>

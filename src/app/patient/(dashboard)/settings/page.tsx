@@ -56,11 +56,17 @@ export default function PatientSettingsPage() {
   const [profileMsg, setProfileMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   // Password form state
+  const [pwOpen, setPwOpen]                   = useState(false)
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword]         = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [passwordSaving, setPasswordSaving]   = useState(false)
   const [passwordMsg, setPasswordMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  function openPasswordForm() {
+    setCurrentPassword(''); setNewPassword(''); setConfirmPassword('')
+    setPasswordMsg(null); setPwOpen(true)
+  }
 
   useEffect(() => {
     fetch('/api/patient/me')
@@ -142,9 +148,8 @@ export default function PatientSettingsPage() {
           text: data.error === 'wrong_password' ? 'Current password is incorrect.' : 'Could not update password. Please try again.',
         })
       } else {
-        setCurrentPassword('')
-        setNewPassword('')
-        setConfirmPassword('')
+        setCurrentPassword(''); setNewPassword(''); setConfirmPassword('')
+        setPwOpen(false)
         setPasswordMsg({ type: 'success', text: 'Password updated successfully.' })
       }
     } catch {
@@ -271,7 +276,7 @@ export default function PatientSettingsPage() {
           </div>
         </div>
 
-        {/* ── Password card ─────────────────────────────────────────────────────── */}
+        {/* ── Login & Security card ─────────────────────────────────────────────── */}
         <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden">
           <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-600 to-slate-700 flex items-center justify-center shadow-sm">
@@ -280,35 +285,60 @@ export default function PatientSettingsPage() {
               </svg>
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-gray-900">Change Password</h2>
-              <p className="text-xs text-gray-500">Update your login password</p>
+              <h2 className="text-sm font-semibold text-gray-900">Login &amp; Security</h2>
+              <p className="text-xs text-gray-500">Change your login password</p>
             </div>
           </div>
 
-          <div className="p-5">
-            <form onSubmit={handlePasswordSave} className="space-y-4">
-              <Field label="Current password" htmlFor="s-cur-pw">
-                <Input id="s-cur-pw" type="password" required autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
-              </Field>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field label="New password" htmlFor="s-new-pw">
-                  <Input id="s-new-pw" type="password" required autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
-                </Field>
-                <Field label="Confirm new password" htmlFor="s-confirm-pw">
-                  <Input id="s-confirm-pw" type="password" required autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
-                </Field>
+          <div className="p-5 space-y-3">
+            {passwordMsg && (
+              <div role={passwordMsg.type === 'error' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-3 text-sm font-medium ${passwordMsg.type === 'success' ? 'border-teal-200 bg-gradient-to-r from-teal-50 to-emerald-50 text-teal-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
+                {passwordMsg.text}
               </div>
+            )}
 
-              {passwordMsg && (
-                <div role={passwordMsg.type === 'error' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-3 text-sm font-medium ${passwordMsg.type === 'success' ? 'border-teal-200 bg-gradient-to-r from-teal-50 to-emerald-50 text-teal-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
-                  {passwordMsg.text}
+            {!pwOpen && (
+              <button
+                onClick={openPasswordForm}
+                className="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-3 text-left hover:bg-slate-50 hover:border-slate-300 transition-all duration-200"
+              >
+                <p className="text-sm font-semibold text-gray-800">Change password</p>
+                <p className="text-xs text-gray-500 mt-0.5">Update your login password</p>
+              </button>
+            )}
+
+            {pwOpen && (
+              <form onSubmit={handlePasswordSave} className="space-y-4">
+                <Field label="Current password" htmlFor="s-cur-pw">
+                  <Input id="s-cur-pw" type="password" required autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+                </Field>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Field label="New password" htmlFor="s-new-pw">
+                    <Input id="s-new-pw" type="password" required autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                  </Field>
+                  <Field label="Confirm new password" htmlFor="s-confirm-pw">
+                    <Input id="s-confirm-pw" type="password" required autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+                  </Field>
                 </div>
-              )}
-
-              <div className="flex justify-end pt-1">
-                <SaveButton saving={passwordSaving} label="Update password" />
-              </div>
-            </form>
+                <div className="flex gap-3 pt-1">
+                  <button
+                    type="submit"
+                    disabled={passwordSaving}
+                    className="flex-1 rounded-xl bg-gradient-to-r from-slate-600 to-slate-700 hover:from-slate-700 hover:to-slate-800 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {passwordSaving ? 'Saving…' : 'Save'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPwOpen(false)}
+                    disabled={passwordSaving}
+                    className="rounded-xl border border-slate-200 bg-white/80 px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-white transition-all duration-200 disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
 
