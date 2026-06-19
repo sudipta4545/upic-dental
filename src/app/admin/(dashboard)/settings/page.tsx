@@ -3,10 +3,43 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { SystemSettings, NotifyChannel, OutreachChannel } from '@/lib/settings'
 import { Input } from '@/components/ui/Input'
+import DatePicker from '@/components/ui/DatePicker'
+import Select from '@/components/ui/Select'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
-type Tab = 'notifications' | 'outreach' | 'services' | 'issues'
+type Tab = 'profile' | 'notifications' | 'outreach' | 'services' | 'issues'
+
+interface AdminProfile {
+  id: string
+  name: string
+  email: string
+  dob: string | null
+  sex: string | null
+  phone: string | null
+  addressStreet: string | null
+  addressCity: string | null
+  addressState: string | null
+  addressZip: string | null
+}
+
+const US_STATES = [
+  'AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA',
+  'HI','ID','IL','IN','IA','KS','KY','LA','ME','MD',
+  'MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ',
+  'NM','NY','NC','ND','OH','OK','OR','PA','RI','SC',
+  'SD','TN','TX','UT','VT','VA','WA','WV','WI','WY','DC',
+]
+
+function computeAge(dob: string): number | null {
+  if (!dob) return null
+  const birth = new Date(dob)
+  const today = new Date()
+  let age = today.getFullYear() - birth.getFullYear()
+  const m = today.getMonth() - birth.getMonth()
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--
+  return age >= 0 ? age : null
+}
 
 interface AddItemState {
   key: string
@@ -54,6 +87,15 @@ function SectionCard({ title, description, children }: { title: string; descript
   )
 }
 
+function ProfileField({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label htmlFor={htmlFor} className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">{label}</label>
+      {children}
+    </div>
+  )
+}
+
 function SaveButton({ saving, dirty, onClick }: { saving: boolean; dirty: boolean; onClick: () => void }) {
   return (
     <button
@@ -77,9 +119,36 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab>('notifications')
+  const [tab, setTab] = useState<Tab>('profile')
   const [addService, setAddService] = useState<AddItemState | null>(null)
   const [addIssue, setAddIssue] = useState<AddItemState | null>(null)
+
+  // Profile state
+  const [profileName, setProfileName]             = useState('')
+  const [profileEmail, setProfileEmail]           = useState('')
+  const [profileDob, setProfileDob]               = useState('')
+  const [profileSex, setProfileSex]               = useState('')
+  const [profilePhone, setProfilePhone]           = useState('')
+  const [profileStreet, setProfileStreet]         = useState('')
+  const [profileCity, setProfileCity]             = useState('')
+  const [profileState, setProfileState]           = useState('')
+  const [profileZip, setProfileZip]               = useState('')
+  const [profileSaving, setProfileSaving]         = useState(false)
+  const [profileMsg, setProfileMsg]               = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [profileLoading, setProfileLoading]       = useState(true)
+
+  // Password state
+  const [pwOpen, setPwOpen]                       = useState(false)
+  const [curPassword, setCurPassword]             = useState('')
+  const [newPassword, setNewPassword]             = useState('')
+  const [confirmPassword, setConfirmPassword]     = useState('')
+  const [passwordSaving, setPasswordSaving]       = useState(false)
+  const [passwordMsg, setPasswordMsg]             = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  function openPasswordForm() {
+    setCurPassword(''); setNewPassword(''); setConfirmPassword('')
+    setPasswordMsg(null); setPwOpen(true)
+  }
 
   const fetchSettings = useCallback(async () => {
     const res = await fetch('/api/admin/settings')
@@ -90,6 +159,83 @@ export default function SettingsPage() {
   }, [])
 
   useEffect(() => { fetchSettings() }, [fetchSettings])
+
+  useEffect(() => {
+    fetch('/api/admin/me')
+      .then(r => r.json() as Promise<AdminProfile>)
+      .then(d => {
+        setProfileName(d.name ?? '')
+        setProfileEmail(d.email ?? '')
+        setProfileDob(d.dob ?? '')
+        setProfileSex(d.sex ?? '')
+        setProfilePhone(d.phone ?? '')
+        setProfileStreet(d.addressStreet ?? '')
+        setProfileCity(d.addressCity ?? '')
+        setProfileState(d.addressState ?? '')
+        setProfileZip(d.addressZip ?? '')
+      })
+      .finally(() => setProfileLoading(false))
+  }, [])
+
+  async function handleProfileSave(e: React.FormEvent) {
+    e.preventDefault()
+    setProfileSaving(true)
+    setProfileMsg(null)
+    try {
+      const res = await fetch('/api/admin/me', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: profileName.trim(),
+          email: profileEmail.trim(),
+          dob: profileDob || null,
+          sex: profileSex || null,
+          phone: profilePhone.trim() || null,
+          addressStreet: profileStreet.trim() || null,
+          addressCity: profileCity.trim() || null,
+          addressState: profileState || null,
+          addressZip: profileZip.trim() || null,
+        }),
+      })
+      const data = await res.json() as { error?: string }
+      if (!res.ok) {
+        setProfileMsg({ type: 'error', text: data.error === 'email_taken' ? 'That email is already in use.' : 'Could not save changes.' })
+      } else {
+        setProfileMsg({ type: 'success', text: 'Profile updated successfully.' })
+      }
+    } catch {
+      setProfileMsg({ type: 'error', text: 'Network error. Please try again.' })
+    } finally {
+      setProfileSaving(false)
+    }
+  }
+
+  async function handlePasswordSave(e: React.FormEvent) {
+    e.preventDefault()
+    if (newPassword !== confirmPassword) { setPasswordMsg({ type: 'error', text: 'New passwords do not match.' }); return }
+    if (newPassword.length < 8) { setPasswordMsg({ type: 'error', text: 'New password must be at least 8 characters.' }); return }
+    setPasswordSaving(true)
+    setPasswordMsg(null)
+    try {
+      const res = await fetch('/api/admin/me', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword: curPassword, newPassword }),
+      })
+      const data = await res.json() as { error?: string }
+      if (!res.ok) {
+        setPasswordMsg({ type: 'error', text: data.error === 'wrong_password' ? 'Current password is incorrect.' : 'Could not update password.' })
+      } else {
+        setCurPassword(''); setNewPassword(''); setConfirmPassword('')
+        setPwOpen(false)
+        setPasswordMsg({ type: 'success', text: 'Password updated successfully.' })
+      }
+    } catch {
+      setPasswordMsg({ type: 'error', text: 'Network error. Please try again.' })
+    } finally {
+      setPasswordSaving(false)
+    }
+  }
 
   function setDraftValue(key: keyof SystemSettings, value: string) {
     setDraft((prev) => ({ ...prev, [key]: value }))
@@ -148,6 +294,7 @@ export default function SettingsPage() {
   }
 
   const TABS: { id: Tab; label: string }[] = [
+    { id: 'profile',       label: 'My Profile' },
     { id: 'notifications', label: 'Notifications' },
     { id: 'outreach',      label: 'Outreach' },
     { id: 'services',      label: 'Services' },
@@ -207,6 +354,183 @@ export default function SettingsPage() {
           </div>
         ) : (
           <div className="space-y-4">
+            {/* ── Profile tab ────────────────────────────────────────────────── */}
+            {tab === 'profile' && (
+              profileLoading ? (
+                <div className="flex justify-center py-16">
+                  <svg className="h-8 w-8 animate-spin text-teal-500" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                </div>
+              ) : (
+                <>
+                  <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden">
+                    <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center shadow-sm">
+                        <svg className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                        </svg>
+                      </div>
+                      <div>
+                        <h2 className="text-sm font-semibold text-gray-900">Profile Information</h2>
+                        <p className="text-xs text-gray-500">Update your personal details and contact information</p>
+                      </div>
+                    </div>
+                    <div className="p-5">
+                      <form onSubmit={handleProfileSave} className="space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <ProfileField label="Full name" htmlFor="p-name">
+                            <Input id="p-name" type="text" required maxLength={100} value={profileName} onChange={e => setProfileName(e.target.value)} />
+                          </ProfileField>
+                          <ProfileField label="Email address" htmlFor="p-email">
+                            <Input id="p-email" type="email" required maxLength={200} value={profileEmail} onChange={e => setProfileEmail(e.target.value)} />
+                          </ProfileField>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                          <ProfileField label="Date of birth" htmlFor="p-dob">
+                            <DatePicker
+                              id="p-dob"
+                              value={profileDob}
+                              onChange={setProfileDob}
+                              max={new Date().toISOString().slice(0, 10)}
+                              placeholder="Select date"
+                            />
+                          </ProfileField>
+                          <ProfileField label="Age" htmlFor="p-age">
+                            <Input id="p-age" type="text" readOnly value={computeAge(profileDob) !== null ? `${computeAge(profileDob)} years` : '—'} className="bg-gray-100 text-gray-500 cursor-default" />
+                          </ProfileField>
+                          <ProfileField label="Sex" htmlFor="p-sex">
+                            <Select
+                              id="p-sex"
+                              value={profileSex}
+                              onChange={setProfileSex}
+                              placeholder="Select"
+                              options={[
+                                { value: 'male',              label: 'Male' },
+                                { value: 'female',            label: 'Female' },
+                                { value: 'other',             label: 'Other' },
+                                { value: 'prefer_not_to_say', label: 'Prefer not to say' },
+                              ]}
+                            />
+                          </ProfileField>
+                        </div>
+
+                        <ProfileField label="Phone number" htmlFor="p-phone">
+                          <Input id="p-phone" type="tel" maxLength={30} placeholder="(555) 000-0000" value={profilePhone} onChange={e => setProfilePhone(e.target.value)} />
+                        </ProfileField>
+
+                        <div>
+                          <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Address</p>
+                          <div className="space-y-3">
+                            <Input type="text" placeholder="Street address" maxLength={200} value={profileStreet} onChange={e => setProfileStreet(e.target.value)} aria-label="Street address" />
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                              <Input type="text" placeholder="City" maxLength={100} value={profileCity} onChange={e => setProfileCity(e.target.value)} aria-label="City" />
+                              <Select
+                                value={profileState}
+                                onChange={setProfileState}
+                                placeholder="State"
+                                aria-label="State"
+                                options={US_STATES.map(s => ({ value: s, label: s }))}
+                              />
+                              <Input type="text" placeholder="ZIP" maxLength={10} value={profileZip} onChange={e => setProfileZip(e.target.value)} aria-label="ZIP code" />
+                            </div>
+                          </div>
+                        </div>
+
+                        {profileMsg && (
+                          <div role={profileMsg.type === 'error' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-3 text-sm font-medium ${profileMsg.type === 'success' ? 'border-teal-200 bg-gradient-to-r from-teal-50 to-emerald-50 text-teal-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
+                            {profileMsg.text}
+                          </div>
+                        )}
+
+                        <div className="flex justify-end pt-1">
+                          <button
+                            type="submit"
+                            disabled={profileSaving}
+                            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:from-teal-600 hover:to-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed transition"
+                          >
+                            {profileSaving && (
+                              <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                              </svg>
+                            )}
+                            Save changes
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden">
+                    <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-600 to-slate-700 flex items-center justify-center shadow-sm">
+                        <svg className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                        </svg>
+                      </div>
+                      <div>
+                        <h2 className="text-sm font-semibold text-gray-900">Login &amp; Security</h2>
+                        <p className="text-xs text-gray-500">Change your login password</p>
+                      </div>
+                    </div>
+                    <div className="p-5 space-y-3">
+                      {passwordMsg && (
+                        <div role={passwordMsg.type === 'error' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-3 text-sm font-medium ${passwordMsg.type === 'success' ? 'border-teal-200 bg-gradient-to-r from-teal-50 to-emerald-50 text-teal-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
+                          {passwordMsg.text}
+                        </div>
+                      )}
+
+                      {!pwOpen && (
+                        <button
+                          onClick={openPasswordForm}
+                          className="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-3 text-left hover:bg-slate-50 hover:border-slate-300 transition-all duration-200"
+                        >
+                          <p className="text-sm font-semibold text-gray-800">Change password</p>
+                          <p className="text-xs text-gray-500 mt-0.5">Update your login password</p>
+                        </button>
+                      )}
+
+                      {pwOpen && (
+                        <form onSubmit={handlePasswordSave} className="space-y-4">
+                          <ProfileField label="Current password" htmlFor="p-cur-pw">
+                            <Input id="p-cur-pw" type="password" required autoComplete="current-password" value={curPassword} onChange={e => setCurPassword(e.target.value)} />
+                          </ProfileField>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <ProfileField label="New password" htmlFor="p-new-pw">
+                              <Input id="p-new-pw" type="password" required autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+                            </ProfileField>
+                            <ProfileField label="Confirm new password" htmlFor="p-confirm-pw">
+                              <Input id="p-confirm-pw" type="password" required autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+                            </ProfileField>
+                          </div>
+                          <div className="flex gap-3 pt-1">
+                            <button
+                              type="submit"
+                              disabled={passwordSaving}
+                              className="flex-1 rounded-xl bg-gradient-to-r from-slate-600 to-slate-700 hover:from-slate-700 hover:to-slate-800 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              {passwordSaving ? 'Saving…' : 'Save'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPwOpen(false)}
+                              disabled={passwordSaving}
+                              className="rounded-xl border border-slate-200 bg-white/80 px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-white transition-all duration-200 disabled:opacity-50"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )
+            )}
+
             {/* ── Notifications tab ──────────────────────────────────────────── */}
             {tab === 'notifications' && (
               <>

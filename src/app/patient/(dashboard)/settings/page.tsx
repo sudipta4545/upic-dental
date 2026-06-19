@@ -56,11 +56,17 @@ export default function PatientSettingsPage() {
   const [profileMsg, setProfileMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   // Password form state
+  const [pwOpen, setPwOpen]                   = useState(false)
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword]         = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [passwordSaving, setPasswordSaving]   = useState(false)
   const [passwordMsg, setPasswordMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  function openPasswordForm() {
+    setCurrentPassword(''); setNewPassword(''); setConfirmPassword('')
+    setPasswordMsg(null); setPwOpen(true)
+  }
 
   useEffect(() => {
     fetch('/api/patient/me')
@@ -142,9 +148,8 @@ export default function PatientSettingsPage() {
           text: data.error === 'wrong_password' ? 'Current password is incorrect.' : 'Could not update password. Please try again.',
         })
       } else {
-        setCurrentPassword('')
-        setNewPassword('')
-        setConfirmPassword('')
+        setCurrentPassword(''); setNewPassword(''); setConfirmPassword('')
+        setPwOpen(false)
         setPasswordMsg({ type: 'success', text: 'Password updated successfully.' })
       }
     } catch {
@@ -156,129 +161,187 @@ export default function PatientSettingsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-24">
-        <svg className="h-7 w-7 animate-spin text-teal-500" fill="none" viewBox="0 0 24 24">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-        </svg>
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 flex items-center justify-center">
+        <div className="w-14 h-14 bg-gradient-to-br from-teal-500 to-emerald-600 rounded-2xl flex items-center justify-center shadow-lg">
+          <svg className="h-7 w-7 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+          </svg>
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Account Settings</h1>
-        <p className="mt-1 text-sm text-gray-500">Update your profile and login credentials.</p>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
+
+      {/* Hero */}
+      <div className="relative overflow-hidden bg-gradient-to-r from-slate-700 via-slate-600 to-slate-700 px-6 pt-8 pb-20 sm:px-8">
+        <div className="absolute -top-8 -right-8 h-48 w-48 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
+        <div className="relative">
+          <p className="text-slate-300 text-xs font-semibold uppercase tracking-widest mb-1">Patient Portal</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white">Account Settings</h1>
+          <p className="mt-1 text-slate-300 text-sm">Update your profile and login credentials</p>
+        </div>
       </div>
 
-      {/* ── Profile card ──────────────────────────────────────────────────────── */}
-      <div className="rounded-2xl bg-white shadow-sm border border-gray-100 p-6">
-        <h2 className="text-base font-semibold text-gray-900 mb-6">Profile Information</h2>
-        <form onSubmit={handleProfileSave} className="space-y-5">
+      <div className="relative px-4 sm:px-6 -mt-12 pb-12 space-y-5">
 
-          {/* Name + Email */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="Full name" htmlFor="s-name">
-              <Input id="s-name" type="text" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
-            </Field>
-            <Field label="Email address" htmlFor="s-email">
-              <Input id="s-email" type="email" required maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} />
-            </Field>
-          </div>
-
-          {/* DOB + Age + Sex */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Field label="Date of birth" htmlFor="s-dob">
-              <DatePicker
-                id="s-dob"
-                value={dob}
-                onChange={setDob}
-                max={new Date().toISOString().slice(0, 10)}
-                placeholder="Select date"
-              />
-            </Field>
-            <Field label="Age" htmlFor="s-age">
-              <Input id="s-age" type="text" readOnly value={age !== null ? `${age} years` : '—'} className="bg-gray-100 text-gray-500 cursor-default" />
-            </Field>
-            <Field label="Sex" htmlFor="s-sex">
-              <Select
-                id="s-sex"
-                value={sex}
-                onChange={setSex}
-                placeholder="Select"
-                options={[
-                  { value: 'male',              label: 'Male' },
-                  { value: 'female',            label: 'Female' },
-                  { value: 'other',             label: 'Other' },
-                  { value: 'prefer_not_to_say', label: 'Prefer not to say' },
-                ]}
-              />
-            </Field>
-          </div>
-
-          {/* Phone */}
-          <Field label="Phone number" htmlFor="s-phone">
-            <Input id="s-phone" type="tel" maxLength={30} placeholder="(555) 000-0000" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          </Field>
-
-          {/* Address */}
-          <div>
-            <p className="text-sm font-medium text-gray-700 mb-2">Address</p>
-            <div className="space-y-3">
-              <Input type="text" placeholder="Street address" maxLength={200} value={addressStreet} onChange={(e) => setAddressStreet(e.target.value)} aria-label="Street address" />
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                <Input type="text" placeholder="City" maxLength={100} value={addressCity} onChange={(e) => setAddressCity(e.target.value)} aria-label="City" />
-                <Select
-                  value={addressState}
-                  onChange={setAddressState}
-                  placeholder="State"
-                  aria-label="State"
-                  options={US_STATES.map((s) => ({ value: s, label: s }))}
-                />
-                <Input type="text" placeholder="ZIP" maxLength={10} value={addressZip} onChange={(e) => setAddressZip(e.target.value)} aria-label="ZIP code" />
-              </div>
+        {/* ── Profile card ──────────────────────────────────────────────────────── */}
+        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center shadow-sm">
+              <svg className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+              </svg>
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-gray-900">Profile Information</h2>
+              <p className="text-xs text-gray-500">Update your personal details and contact information</p>
             </div>
           </div>
 
-          {profileMsg && (
-            <p className={`text-sm rounded-lg px-3 py-2 ${profileMsg.type === 'success' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
-              {profileMsg.text}
-            </p>
-          )}
+          <div className="p-5">
+            <form onSubmit={handleProfileSave} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="Full name" htmlFor="s-name">
+                  <Input id="s-name" type="text" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+                </Field>
+                <Field label="Email address" htmlFor="s-email">
+                  <Input id="s-email" type="email" required maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} />
+                </Field>
+              </div>
 
-          <div className="flex justify-end pt-1">
-            <SaveButton saving={profileSaving} label="Save changes" />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Field label="Date of birth" htmlFor="s-dob">
+                  <DatePicker
+                    id="s-dob"
+                    value={dob}
+                    onChange={setDob}
+                    max={new Date().toISOString().slice(0, 10)}
+                    placeholder="Select date"
+                  />
+                </Field>
+                <Field label="Age" htmlFor="s-age">
+                  <Input id="s-age" type="text" readOnly value={age !== null ? `${age} years` : '—'} className="bg-gray-100 text-gray-500 cursor-default" />
+                </Field>
+                <Field label="Sex" htmlFor="s-sex">
+                  <Select
+                    id="s-sex"
+                    value={sex}
+                    onChange={setSex}
+                    placeholder="Select"
+                    options={[
+                      { value: 'male',              label: 'Male' },
+                      { value: 'female',            label: 'Female' },
+                      { value: 'other',             label: 'Other' },
+                      { value: 'prefer_not_to_say', label: 'Prefer not to say' },
+                    ]}
+                  />
+                </Field>
+              </div>
+
+              <Field label="Phone number" htmlFor="s-phone">
+                <Input id="s-phone" type="tel" maxLength={30} placeholder="(555) 000-0000" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              </Field>
+
+              <div>
+                <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Address</p>
+                <div className="space-y-3">
+                  <Input type="text" placeholder="Street address" maxLength={200} value={addressStreet} onChange={(e) => setAddressStreet(e.target.value)} aria-label="Street address" />
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <Input type="text" placeholder="City" maxLength={100} value={addressCity} onChange={(e) => setAddressCity(e.target.value)} aria-label="City" />
+                    <Select
+                      value={addressState}
+                      onChange={setAddressState}
+                      placeholder="State"
+                      aria-label="State"
+                      options={US_STATES.map((s) => ({ value: s, label: s }))}
+                    />
+                    <Input type="text" placeholder="ZIP" maxLength={10} value={addressZip} onChange={(e) => setAddressZip(e.target.value)} aria-label="ZIP code" />
+                  </div>
+                </div>
+              </div>
+
+              {profileMsg && (
+                <div role={profileMsg.type === 'error' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-3 text-sm font-medium ${profileMsg.type === 'success' ? 'border-teal-200 bg-gradient-to-r from-teal-50 to-emerald-50 text-teal-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
+                  {profileMsg.text}
+                </div>
+              )}
+
+              <div className="flex justify-end pt-1">
+                <SaveButton saving={profileSaving} label="Save changes" />
+              </div>
+            </form>
           </div>
-        </form>
-      </div>
+        </div>
 
-      {/* ── Password card ─────────────────────────────────────────────────────── */}
-      <div className="rounded-2xl bg-white shadow-sm border border-gray-100 p-6">
-        <h2 className="text-base font-semibold text-gray-900 mb-6">Change Password</h2>
-        <form onSubmit={handlePasswordSave} className="space-y-4">
-          <Field label="Current password" htmlFor="s-cur-pw">
-            <Input id="s-cur-pw" type="password" required autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
-          </Field>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="New password" htmlFor="s-new-pw">
-              <Input id="s-new-pw" type="password" required autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
-            </Field>
-            <Field label="Confirm new password" htmlFor="s-confirm-pw">
-              <Input id="s-confirm-pw" type="password" required autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
-            </Field>
+        {/* ── Login & Security card ─────────────────────────────────────────────── */}
+        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-600 to-slate-700 flex items-center justify-center shadow-sm">
+              <svg className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+              </svg>
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-gray-900">Login &amp; Security</h2>
+              <p className="text-xs text-gray-500">Change your login password</p>
+            </div>
           </div>
 
-          {passwordMsg && (
-            <p className={`text-sm rounded-lg px-3 py-2 ${passwordMsg.type === 'success' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
-              {passwordMsg.text}
-            </p>
-          )}
+          <div className="p-5 space-y-3">
+            {passwordMsg && (
+              <div role={passwordMsg.type === 'error' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-3 text-sm font-medium ${passwordMsg.type === 'success' ? 'border-teal-200 bg-gradient-to-r from-teal-50 to-emerald-50 text-teal-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
+                {passwordMsg.text}
+              </div>
+            )}
 
-          <div className="flex justify-end pt-1">
-            <SaveButton saving={passwordSaving} label="Update password" />
+            {!pwOpen && (
+              <button
+                onClick={openPasswordForm}
+                className="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-3 text-left hover:bg-slate-50 hover:border-slate-300 transition-all duration-200"
+              >
+                <p className="text-sm font-semibold text-gray-800">Change password</p>
+                <p className="text-xs text-gray-500 mt-0.5">Update your login password</p>
+              </button>
+            )}
+
+            {pwOpen && (
+              <form onSubmit={handlePasswordSave} className="space-y-4">
+                <Field label="Current password" htmlFor="s-cur-pw">
+                  <Input id="s-cur-pw" type="password" required autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+                </Field>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Field label="New password" htmlFor="s-new-pw">
+                    <Input id="s-new-pw" type="password" required autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                  </Field>
+                  <Field label="Confirm new password" htmlFor="s-confirm-pw">
+                    <Input id="s-confirm-pw" type="password" required autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+                  </Field>
+                </div>
+                <div className="flex gap-3 pt-1">
+                  <button
+                    type="submit"
+                    disabled={passwordSaving}
+                    className="flex-1 rounded-xl bg-gradient-to-r from-slate-600 to-slate-700 hover:from-slate-700 hover:to-slate-800 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {passwordSaving ? 'Saving…' : 'Save'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPwOpen(false)}
+                    disabled={passwordSaving}
+                    className="rounded-xl border border-slate-200 bg-white/80 px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-white transition-all duration-200 disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
-        </form>
+        </div>
+
       </div>
     </div>
   )
@@ -290,7 +353,7 @@ export default function PatientSettingsPage() {
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+      <label htmlFor={htmlFor} className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">{label}</label>
       {children}
     </div>
   )
