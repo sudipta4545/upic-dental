@@ -104,7 +104,9 @@ export async function GET(
         orderBy: { createdAt: 'asc' },
         select: {
           id: true,
+          authorId: true,
           body: true,
+          followUp: true,
           createdAt: true,
           author: { select: { name: true } },
         },
@@ -192,8 +194,10 @@ export async function GET(
     })),
     notes: c.notes.map((n) => ({
       id: n.id,
+      author_id: n.authorId,
       author: n.author.name,
       body: n.body,
+      follow_up: n.followUp,
       created_at: n.createdAt.toISOString(),
     })),
     follow_up_responses: c.followUpResponses.map((r) => ({

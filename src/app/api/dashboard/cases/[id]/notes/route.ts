@@ -36,11 +36,10 @@ export async function POST(
       caseId: id,
       authorId: session.user.id,
       body: parsed.data.body,
+      followUp: parsed.data.followUp ?? false,
     },
     select: {
-      id: true,
-      body: true,
-      createdAt: true,
+      id: true, authorId: true, body: true, followUp: true, createdAt: true,
       author: { select: { name: true } },
     },
   })
@@ -48,8 +47,10 @@ export async function POST(
   return NextResponse.json(
     {
       id: note.id,
+      author_id: note.authorId,
       author: note.author.name,
       body: note.body,
+      follow_up: note.followUp,
       created_at: note.createdAt.toISOString(),
     },
     { status: 201 }

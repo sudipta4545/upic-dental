@@ -96,6 +96,12 @@ export async function POST(req: NextRequest) {
   // ── Create case ──────────────────────────────────────────────────────────────
   const caseNumber = await generateCaseNumber()
 
+  // Auto-link to patient account if email matches an existing patient user
+  const patientUser = await db.user.findFirst({
+    where: { email: data.patient_email.toLowerCase(), role: 'patient', active: true },
+    select: { id: true },
+  })
+
   const newCase = await db.case.create({
     data: {
       caseNumber,
@@ -110,6 +116,7 @@ export async function POST(req: NextRequest) {
       patientEmail: data.patient_email,
       patientZip: data.zip,
       insuranceText: data.insurance_text ?? null,
+      patientId: patientUser?.id ?? null,
     },
   })
 
