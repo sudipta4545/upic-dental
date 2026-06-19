@@ -1,6 +1,6 @@
 # PRD: UPIC Emergency Dental Matching Platform
 
-**Version:** 2.2  
+**Version:** 2.3  
 **Date:** 2026-06-19  
 **Status:** Implemented (reflects actual codebase)  
 **Owner:** UPIC Product
@@ -27,9 +27,10 @@
 16. [Worker Architecture](#16-worker-architecture)
 17. [Real-Time (WebSocket)](#17-real-time-websocket)
 18. [External Integrations](#18-external-integrations)
-19. [Non-Functional Requirements](#19-non-functional-requirements)
-20. [Functional Requirements](#20-functional-requirements)
-21. [Acceptance Criteria](#21-acceptance-criteria)
+19. [UI Component System](#19-ui-component-system)
+20. [Non-Functional Requirements](#20-non-functional-requirements)
+21. [Functional Requirements](#21-functional-requirements)
+22. [Acceptance Criteria](#22-acceptance-criteria)
 
 ---
 
@@ -66,7 +67,7 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 - Toggles availability via tokenized URL `/provider/toggle/:token` (no login required)
 - Responds to outreach via tokenized accept/decline links (no login required)
 - Updates case status (`contacted`, `appointment_scheduled`, `closed`) via `/provider/cases`
-- Manages appointments (Appt. Scheduled and closed only) at `/provider/appointments`
+- Manages appointments (Appointment Scheduled and closed only) at `/provider/appointments`
 - Adds notes to accepted cases; marks notes as follow-up messages for patient reply
 - Triggers post-close follow-up (within 7 days of case close)
 
@@ -191,6 +192,7 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 | Geocoding | Google Maps Geocoding API (ZIP → lat/lng) |
 | Validation | Zod |
 | Styling | Tailwind CSS 3 |
+| UI Components | Custom component system — `Input`, `Textarea`, `Select`, `DatePicker`, `TimePicker` |
 | Language | TypeScript 5 |
 | Runtime | Node.js ≥20 |
 
@@ -217,6 +219,7 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 | `/patient/register` | Patient registration; auto-links existing cases by email |
 | `/patient/cases` | List of all cases linked to the patient account |
 | `/patient/cases/:id` | Case detail — status, provider info, appointment, notes + reply thread, follow-up responses, timeline |
+| `/patient/settings` | Patient profile settings — DOB, sex, phone, full address; auto-fills intake form on next visit |
 
 ### Provider
 
@@ -224,8 +227,8 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 |-------|-------------|
 | `/provider/login` | Provider login (email + password) |
 | `/provider` | Dashboard — availability toggle, stats, recent case activity, read-only practice info |
-| `/provider/cases` | My Cases — tabbed by status (All, Pending, Accepted, Declined, Expired, Contacted, Appt. Scheduled, Closed); update status, add/edit notes |
-| `/provider/appointments` | Appointments — shows only `appointment_scheduled` (upcoming) and `closed` (completed) cases; Mark as Treated action |
+| `/provider/cases` | My Cases — tabbed by status (All, Pending, Accepted, Declined, Expired, Contacted, Appointment Scheduled, Closed); status update via right-side slide-over with icon cards; date/time picker shown on "Schedule Appointment"; add/edit notes |
+| `/provider/appointments` | Appointments — shows only `appointment_scheduled` (upcoming) and `closed` (completed) cases; Reschedule (DatePicker + TimePicker) and Mark as Treated actions |
 | `/provider/settings` | Edit practice info + manage login credentials (change password / email) |
 | `/provider/toggle/:token` | Token-gated availability toggle (no login required) |
 
@@ -271,6 +274,8 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 | Method | Path | Description |
 |--------|------|-------------|
 | POST | `/api/patient/register` | Create patient account (bcrypt 12); bulk-links unlinked cases by email |
+| GET | `/api/patient/me` | Fetch logged-in patient's profile (DOB, sex, phone, address) |
+| PATCH | `/api/patient/me` | Update patient profile fields |
 | GET | `/api/patient/cases` | List all cases linked to `session.user.id` |
 | GET | `/api/patient/cases/:id` | Case detail; 403 if `patientId !== session.user.id` |
 | POST | `/api/patient/cases/:id/notes` | Reply to a follow-up note (`parentId` required; parent must have `followUp: true`) |
@@ -340,6 +345,11 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 | patientPhone | String | E.164 format |
 | patientEmail | String | |
 | patientZip | String | 5-digit |
+| patientDob | DateTime? | Date of birth; saved from intake or patient settings |
+| patientSex | String? | `male` \| `female` \| `other` \| `prefer_not_to_say` |
+| patientAddressStreet | String? | Street address; saved from intake or patient settings |
+| patientAddressCity | String? | City |
+| patientAddressState | String? | 2-char state code |
 | patientLocation | geometry(Point,4326) | PostGIS; geocoded from ZIP |
 | insuranceText | String? | Free text |
 | photoUrl | String? | AWS S3 URL |
@@ -381,6 +391,10 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 | role | String | `ops` \| `provider` \| `patient` |
 | active | Boolean | |
 | providerId | UUID? | FK → Provider (provider role only) |
+| dob | DateTime? | Patient date of birth (patient role) |
+| sex | String? | Patient sex (patient role) |
+| phone | String? | Patient phone (patient role) |
+| addressStreet/City/State/Zip | String? | Patient address (patient role) |
 
 ### CaseNote
 
@@ -754,7 +768,24 @@ All workers include:
 
 ---
 
-## 19. Non-Functional Requirements
+## 19. UI Component System
+
+**Location:** `src/components/ui/`
+
+All form controls share a unified visual language: `rounded-xl`, `border-gray-200`, `bg-gray-50`, teal focus ring (`focus:ring-1 focus:ring-teal-400`). Dropdowns and popovers are portaled to `document.body` via `createPortal` + `position: fixed` so they never clip behind modals or cards with `overflow: hidden`.
+
+| Component | File | Description |
+|-----------|------|-------------|
+| `Input` | `Input.tsx` | ForwardRef `<input>` covering types: text, email, tel, password, number, url, time. `invalid` prop switches to red border/ring. `className` prop appends to base styles for size/padding overrides. |
+| `Textarea` | `Input.tsx` | ForwardRef `<textarea>` with `resize-none` and same base styles as `Input`. |
+| `Select` | `Select.tsx` | Custom listbox with keyboard navigation (Arrow Up/Down, Enter, Escape, Tab). Dropdown portaled to body; repositions on scroll/resize. |
+| `DatePicker` | `DatePicker.tsx` | Calendar popover — month navigation, year quick-jump input, min/max constraints, today highlight. Returns `YYYY-MM-DD`. Flips above trigger if insufficient space below. Portaled to body. |
+| `TimePicker` | `TimePicker.tsx` | 12-hour format picker with AM/PM toggle, scrollable hours (1–12) and minutes (5-min steps: 00–55), Done button. Stores as `HH:MM` (24-hour). Portaled to body. |
+
+---
+
+## 20. Non-Functional Requirements
+
 
 ### Performance
 
@@ -796,7 +827,7 @@ All workers include:
 
 ---
 
-## 20. Functional Requirements
+## 21. Functional Requirements
 
 ### FR-1: Patient Intake
 
@@ -855,7 +886,7 @@ All workers include:
 
 - **FR-7.1** Provider dashboard shows availability toggle, stats (pending/accepted/declined cases), recent activity, read-only practice info
 - **FR-7.2** Settings page: editable practice info, change password, change login email (both require current password)
-- **FR-7.3** My Cases page: view assigned cases with tabs (All, Pending, Accepted, Declined, Expired, Contacted, Appt. Scheduled, Closed); update status; add/edit own notes; mark note as follow-up for patient
+- **FR-7.3** My Cases page: view assigned cases with tabs (All, Pending, Accepted, Declined, Expired, Contacted, Appointment Scheduled, Closed); update status via right-side slide-over; add/edit own notes; mark note as follow-up for patient
 - **FR-7.4** Appointments page: shows only `appointment_scheduled` (upcoming) and `closed` (completed) cases; Mark as Treated action
 - **FR-7.5** Provider can trigger post-close follow-up on closed cases within the 7-day window
 
@@ -878,6 +909,8 @@ All workers include:
 - **FR-9.5** Patient can reply to notes marked `followUp=true`; reply is stored as a CaseNote with `parentId` pointing to the parent note
 - **FR-9.6** Patient can edit own replies; cannot edit provider or ops notes
 - **FR-9.7** Case ownership enforced: patient can only view and reply to cases where `patientId === session.user.id`
+- **FR-9.8** Patient settings page at `/patient/settings` allows editing DOB, sex, phone, street address, city, state, ZIP; fields saved to `User` record
+- **FR-9.9** Intake form auto-fills first name, last name, phone, email, ZIP, DOB, sex, and address when patient is logged in (`GET /api/patient/me`)
 
 ### FR-10: Contact Form
 
@@ -896,7 +929,7 @@ All workers include:
 
 ---
 
-## 21. Acceptance Criteria
+## 22. Acceptance Criteria
 
 ### AC-1: Intake & Case Creation
 
@@ -991,5 +1024,5 @@ All workers include:
 
 ---
 
-*End of PRD — UPIC Emergency Dental Matching Platform v2.2*  
+*End of PRD — UPIC Emergency Dental Matching Platform v2.3*  
 *Reflects codebase state as of 2026-06-19*
