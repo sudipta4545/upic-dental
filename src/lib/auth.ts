@@ -36,6 +36,31 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
     }),
 
+    // ── Patient login ────────────────────────────────────────────────────────
+    Credentials({
+      id: 'patient',
+      credentials: {
+        email: { label: 'Email', type: 'email' },
+        password: { label: 'Password', type: 'password' },
+      },
+      async authorize(credentials) {
+        const parsed = credSchema.safeParse(credentials)
+        if (!parsed.success) return null
+
+        const user = await db.user.findUnique({
+          where: { email: parsed.data.email.toLowerCase() },
+          select: { id: true, email: true, name: true, passwordHash: true, role: true, active: true },
+        })
+
+        if (!user || !user.active || user.role !== 'patient') return null
+
+        const valid = await bcrypt.compare(parsed.data.password, user.passwordHash)
+        if (!valid) return null
+
+        return { id: user.id, email: user.email, name: user.name, role: 'patient' } as never
+      },
+    }),
+
     // ── Provider login ───────────────────────────────────────────────────────
     Credentials({
       id: 'provider',
@@ -102,7 +127,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     session({ session, token }) {
       if (token.id) session.user.id = token.id as string
-      session.user.role = (token.role ?? 'ops') as 'ops' | 'provider'
+      session.user.role = (token.role ?? 'ops') as 'ops' | 'provider' | 'patient'
       if (token.providerId) session.user.providerId = token.providerId as string
       return session
     },

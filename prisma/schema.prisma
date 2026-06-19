@@ -30,6 +30,7 @@ model Case {
   insuranceText      String?   @map("insurance_text")
   photoUrl           String?   @map("photo_url")
   acceptedProviderId String?   @db.Uuid @map("accepted_provider_id")
+  patientId          String?   @db.Uuid @map("patient_id")
   opsNotes           String?   @map("ops_notes")
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
@@ -38,6 +39,7 @@ model Case {
   closedAt           DateTime? @map("closed_at")
 
   acceptedProvider      Provider?              @relation("AcceptedCases", fields: [acceptedProviderId], references: [id])
+  patient               User?                  @relation("PatientCases", fields: [patientId], references: [id])
   statusHistory         CaseStatusHistory[]
   matches               CaseMatch[]
   outreachLogs          OutreachLog[]
@@ -48,6 +50,7 @@ model Case {
   // Standard btree indexes — GIST on patient_location added via raw SQL in migration
   @@index([status])
   @@index([urgency])
+  @@index([patientId])
   @@index([createdAt(sort: Desc)])
   @@index([status, urgency, createdAt(sort: Desc)])
   @@map("cases")
@@ -201,6 +204,7 @@ model User {
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
   provider Provider? @relation(fields: [providerId], references: [id])
+  cases    Case[]    @relation("PatientCases")
   notes    CaseNote[]
 
   @@index([email])
