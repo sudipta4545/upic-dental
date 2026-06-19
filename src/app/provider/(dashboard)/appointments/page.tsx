@@ -17,7 +17,7 @@ const CASE_STATUS: Record<string, { label: string; pill: string }> = {
   provider_accepted:     { label: 'Accepted',          pill: 'bg-teal-500 text-white border border-teal-400' },
   handed_off:            { label: 'Handed Off',        pill: 'bg-green-500 text-white border border-green-400' },
   contacted:             { label: 'Contacted',         pill: 'bg-blue-500 text-white border border-blue-400' },
-  appointment_scheduled: { label: 'Appt. Scheduled',  pill: 'bg-violet-500 text-white border border-violet-400' },
+  appointment_scheduled: { label: 'Appointment Scheduled',  pill: 'bg-violet-500 text-white border border-violet-400' },
   closed:                { label: 'Treated / Closed', pill: 'bg-slate-300 text-slate-700 border border-slate-400' },
 }
 

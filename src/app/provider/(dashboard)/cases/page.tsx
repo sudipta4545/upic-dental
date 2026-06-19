@@ -17,7 +17,7 @@ const TABS: { label: string; filter: string | null; by: 'log' | 'case' | null }[
   { label: 'Declined',        filter: 'declined',             by: 'log'  },
   { label: 'Expired',         filter: 'expired',              by: 'log'  },
   { label: 'Contacted',       filter: 'contacted',            by: 'case' },
-  { label: 'Appt. Scheduled', filter: 'appointment_scheduled', by: 'case' },
+  { label: 'Appointment Scheduled', filter: 'appointment_scheduled', by: 'case' },
   { label: 'Closed',          filter: 'closed',               by: 'case' },
 ]
 
@@ -39,7 +39,7 @@ const OUTREACH: Record<string, { pill: string; label: string }> = {
 
 const CASE_STATUS: Record<string, { pill: string; label: string }> = {
   contacted:             { pill: 'bg-blue-100 text-blue-700 border border-blue-200',     label: 'Contacted' },
-  appointment_scheduled: { pill: 'bg-violet-100 text-violet-700 border border-violet-200', label: 'Appt. scheduled' },
+  appointment_scheduled: { pill: 'bg-violet-100 text-violet-700 border border-violet-200', label: 'Appointment Scheduled' },
   closed:                { pill: 'bg-emerald-100 text-emerald-700 border border-emerald-200', label: 'Treated' },
 }
 

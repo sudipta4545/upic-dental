@@ -15,7 +15,7 @@ const TABS: { label: string; short: string; status: CaseStatus | null }[] = [
   { label: 'Accepted',           short: 'Accepted', status: 'provider_accepted' },
   { label: 'Handed Off',         short: 'Handed',   status: 'handed_off' },
   { label: 'Contacted',          short: 'Contacted',status: 'contacted' },
-  { label: 'Appt. Scheduled',    short: 'Appt.',    status: 'appointment_scheduled' },
+  { label: 'Appointment Scheduled',    short: 'Appt.',    status: 'appointment_scheduled' },
   { label: 'Closed',             short: 'Closed',   status: 'closed' },
 ]
 
@@ -34,7 +34,7 @@ const STATUS_STYLE: Record<CaseStatus, { pill: string; label: string }> = {
   provider_accepted:        { pill: 'bg-teal-500 text-white border border-teal-400',         label: 'Accepted' },
   handed_off:               { pill: 'bg-green-500 text-white border border-green-400',       label: 'Handed off' },
   contacted:                { pill: 'bg-blue-400 text-white border border-blue-300',          label: 'Contacted' },
-  appointment_scheduled:    { pill: 'bg-violet-500 text-white border border-violet-400',     label: 'Appt. scheduled' },
+  appointment_scheduled:    { pill: 'bg-violet-500 text-white border border-violet-400',     label: 'Appointment Scheduled' },
   closed:                   { pill: 'bg-slate-300 text-slate-700 border border-slate-400',   label: 'Closed' },
   duplicate:                { pill: 'bg-slate-300 text-slate-700 border border-slate-400',   label: 'Duplicate' },
 }
