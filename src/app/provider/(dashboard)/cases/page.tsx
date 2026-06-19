@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback } from 'react'
 import CaseSlideOver from '@/app/admin/(dashboard)/CaseSlideOver'
 import type { ProviderOutreachLog as OutreachLog } from '@/types'
 import { useLabels } from '@/lib/labelsContext'
-import { Textarea } from '@/components/ui/Input'
+import { Input, Textarea } from '@/components/ui/Input'
+import DatePicker from '@/components/ui/DatePicker'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -77,6 +78,9 @@ export default function ProviderCasesPage() {
   // id of the log whose status-update panel is open
   const [updatePanelId, setUpdatePanelId] = useState<string | null>(null)
   const [updateNote, setUpdateNote] = useState('')
+  const [apptDate, setApptDate] = useState('')
+  const [apptTime, setApptTime] = useState('')
+  const [apptError, setApptError] = useState<string | null>(null)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
@@ -85,6 +89,9 @@ export default function ProviderCasesPage() {
   function openUpdatePanel(logId: string) {
     setUpdatePanelId(logId)
     setUpdateNote('')
+    setApptDate('')
+    setApptTime('')
+    setApptError(null)
   }
 
   async function handleRespond(log: OutreachLog, action: 'accept' | 'decline') {
@@ -102,15 +109,31 @@ export default function ProviderCasesPage() {
   }
 
   async function handleUpdateStatus(log: OutreachLog, status: string) {
+    if (status === 'appointment_scheduled') {
+      if (!apptDate || !apptTime) {
+        setApptError('Please select an appointment date and time.')
+        return
+      }
+    }
+    setApptError(null)
     setUpdatingId(log.id)
+    const appointmentAt = status === 'appointment_scheduled' && apptDate && apptTime
+      ? new Date(`${apptDate}T${apptTime}`).toISOString()
+      : undefined
     try {
       await fetch(`/api/provider/cases/${log.case.id}/update-status`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status, note: updateNote.trim() || undefined }),
+        body: JSON.stringify({
+          status,
+          note: updateNote.trim() || undefined,
+          ...(appointmentAt ? { appointment_at: appointmentAt } : {}),
+        }),
       })
       setUpdatePanelId(null)
       setUpdateNote('')
+      setApptDate('')
+      setApptTime('')
       refresh()
     } finally {
       setUpdatingId(null)
@@ -430,6 +453,28 @@ export default function ProviderCasesPage() {
                           {updatePanelId === log.id && log.status === 'accepted' && log.case.status !== 'closed' && (
                             <div className="mt-3 rounded-xl border border-slate-200 bg-white/90 p-4 shadow-sm space-y-3">
                               <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Update case status</p>
+
+                              {/* Appointment date & time — shown when scheduling is an available action */}
+                              {log.case.status !== 'appointment_scheduled' && (
+                                <div className="space-y-1.5">
+                                  <p className="text-[11px] font-semibold text-slate-600">
+                                    Appointment date &amp; time <span className="font-normal text-slate-400">(required for scheduling)</span>
+                                  </p>
+                                  <div className="grid grid-cols-2 gap-2">
+                                    <div>
+                                      <label className="block text-[10px] text-slate-500 mb-1">Date</label>
+                                      <DatePicker value={apptDate} onChange={setApptDate} placeholder="Select date" />
+                                    </div>
+                                    <div>
+                                      <label className="block text-[10px] text-slate-500 mb-1">Time</label>
+                                      <Input type="time" value={apptTime} onChange={(e) => setApptTime(e.target.value)} />
+                                    </div>
+                                  </div>
+                                  {apptError && (
+                                    <p className="text-[11px] text-red-600">{apptError}</p>
+                                  )}
+                                </div>
+                              )}
 
                               {/* Note field */}
                               <Textarea rows={2} maxLength={500} value={updateNote} onChange={(e) => setUpdateNote(e.target.value)} placeholder="Add a note (optional) — e.g. Left voicemail, appointment set for Thursday…" />
