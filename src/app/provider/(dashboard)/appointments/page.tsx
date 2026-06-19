@@ -3,6 +3,9 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { ProviderOutreachLog } from '@/types'
 import { useLabels } from '@/lib/labelsContext'
+import { Textarea } from '@/components/ui/Input'
+import DatePicker from '@/components/ui/DatePicker'
+import TimePicker from '@/components/ui/TimePicker'
 
 const URGENCY: Record<string, { pill: string; label: string }> = {
   urgent:   { pill: 'bg-red-500 text-white border border-red-400',         label: 'Urgent' },
@@ -14,7 +17,7 @@ const CASE_STATUS: Record<string, { label: string; pill: string }> = {
   provider_accepted:     { label: 'Accepted',          pill: 'bg-teal-500 text-white border border-teal-400' },
   handed_off:            { label: 'Handed Off',        pill: 'bg-green-500 text-white border border-green-400' },
   contacted:             { label: 'Contacted',         pill: 'bg-blue-500 text-white border border-blue-400' },
-  appointment_scheduled: { label: 'Appt. Scheduled',  pill: 'bg-violet-500 text-white border border-violet-400' },
+  appointment_scheduled: { label: 'Appointment Scheduled',  pill: 'bg-violet-500 text-white border border-violet-400' },
   closed:                { label: 'Treated / Closed', pill: 'bg-slate-300 text-slate-700 border border-slate-400' },
 }
 
@@ -42,16 +45,24 @@ function fmtAppt(iso: string) {
   })
 }
 
-function localToIso(local: string): string {
-  if (!local) return ''
-  return new Date(local).toISOString()
-}
 
 function isoToLocal(iso: string | null): string {
   if (!iso) return ''
   const d = new Date(iso)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function isoToDateParts(iso: string | null): { date: string; time: string } {
+  const local = isoToLocal(iso)
+  if (!local) return { date: '', time: '' }
+  const [date, time] = local.split('T')
+  return { date: date ?? '', time: time ?? '' }
+}
+
+function dateTimeToIso(date: string, time: string): string {
+  if (!date || !time) return ''
+  return new Date(`${date}T${time}`).toISOString()
 }
 
 // ── Status Update Modal (schedule / contacted / closed) ───────────────────────
@@ -71,12 +82,15 @@ function StatusModal({
 }) {
   const isScheduling = action.status === 'appointment_scheduled'
   const [note, setNote] = useState('')
-  const [apptLocal, setApptLocal] = useState('')
+  const [apptDate, setApptDate] = useState('')
+  const [apptTime, setApptTime] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const apptIso = apptDate && apptTime ? dateTimeToIso(apptDate, apptTime) : ''
+
   async function handleSubmit() {
-    if (isScheduling && !apptLocal) {
+    if (isScheduling && !apptIso) {
       setError('Please select an appointment date and time.')
       return
     }
@@ -89,7 +103,7 @@ function StatusModal({
         body: JSON.stringify({
           status: action.status,
           note: note.trim() || undefined,
-          ...(isScheduling && apptLocal ? { appointment_at: localToIso(apptLocal) } : {}),
+          ...(isScheduling && apptIso ? { appointment_at: apptIso } : {}),
         }),
       })
       if (!res.ok) {
@@ -97,7 +111,7 @@ function StatusModal({
         setError((body as { error?: string }).error ?? 'Something went wrong')
         return
       }
-      onSuccess(caseId, action.status, isScheduling && apptLocal ? localToIso(apptLocal) : undefined)
+      onSuccess(caseId, action.status, isScheduling && apptIso ? apptIso : undefined)
       onClose()
     } catch {
       setError('Network error. Please try again.')
@@ -115,23 +129,27 @@ function StatusModal({
         </div>
         <div className="px-5 py-4 space-y-3">
           {isScheduling && (
-            <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-gray-600">
                 Appointment date &amp; time <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="datetime-local"
-                value={apptLocal}
-                onChange={(e) => setApptLocal(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-violet-500"
-              />
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] text-gray-500 mb-1">Date</label>
+                  <DatePicker value={apptDate} onChange={setApptDate} placeholder="Select date" />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-gray-500 mb-1">Time</label>
+                  <TimePicker value={apptTime} onChange={setApptTime} />
+                </div>
+              </div>
             </div>
           )}
           <div>
             <label className="block text-xs font-semibold text-gray-600 mb-1">
               Note <span className="font-normal text-gray-400">(optional)</span>
             </label>
-            <textarea
+            <Textarea
               value={note}
               onChange={(e) => setNote(e.target.value)}
               maxLength={500}
@@ -143,7 +161,6 @@ function StatusModal({
                   ? 'e.g. Left voicemail, patient will call back'
                   : 'Optional notes about the visit outcome'
               }
-              className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 resize-none"
             />
             <p className="text-right text-[10px] text-gray-400 mt-0.5">{note.length}/500</p>
           </div>
@@ -186,13 +203,17 @@ function RescheduleModal({
   onClose: () => void
   onSuccess: (caseId: string, newApptAt: string) => void
 }) {
-  const [apptLocal, setApptLocal] = useState(isoToLocal(currentApptAt))
+  const { date: initDate, time: initTime } = isoToDateParts(currentApptAt)
+  const [apptDate, setApptDate] = useState(initDate)
+  const [apptTime, setApptTime] = useState(initTime)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const apptIso = apptDate && apptTime ? dateTimeToIso(apptDate, apptTime) : ''
+
   async function handleSubmit() {
-    if (!apptLocal) {
+    if (!apptIso) {
       setError('Please select a new date and time.')
       return
     }
@@ -203,7 +224,7 @@ function RescheduleModal({
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          appointment_at: localToIso(apptLocal),
+          appointment_at: apptIso,
           note: note.trim() || undefined,
         }),
       })
@@ -212,7 +233,7 @@ function RescheduleModal({
         setError((body as { error?: string }).error ?? 'Something went wrong')
         return
       }
-      onSuccess(caseId, localToIso(apptLocal))
+      onSuccess(caseId, apptIso)
       onClose()
     } catch {
       setError('Network error. Please try again.')
@@ -235,29 +256,26 @@ function RescheduleModal({
               <p className="text-xs text-amber-800 font-medium">{fmtAppt(currentApptAt)}</p>
             </div>
           )}
-          <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-gray-600">
               New date &amp; time <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="datetime-local"
-              value={apptLocal}
-              onChange={(e) => setApptLocal(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-violet-500"
-            />
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-gray-500 mb-1">Date</label>
+                <DatePicker value={apptDate} onChange={setApptDate} placeholder="Select date" />
+              </div>
+              <div>
+                <label className="block text-[10px] text-gray-500 mb-1">Time</label>
+                <TimePicker value={apptTime} onChange={setApptTime} />
+              </div>
+            </div>
           </div>
           <div>
             <label className="block text-xs font-semibold text-gray-600 mb-1">
               Reason <span className="font-normal text-gray-400">(optional)</span>
             </label>
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              maxLength={500}
-              rows={2}
-              placeholder="e.g. Patient requested a later time"
-              className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 resize-none"
-            />
+            <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder="e.g. Patient requested a later time" />
           </div>
           {error && (
             <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>

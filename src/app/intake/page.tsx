@@ -2,19 +2,28 @@
 
 import { useState, useEffect, useId, type ChangeEvent, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 import { z } from 'zod'
 import type { Urgency, ProviderOption } from '@/types'
 import { DEFAULT_ISSUE_LABELS, DEFAULT_SERVICE_LABELS } from '@/lib/labelDefaults'
+import DatePicker from '@/components/ui/DatePicker'
+import Select from '@/components/ui/Select'
+import { Input, Textarea } from '@/components/ui/Input'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 interface FormValues {
   zip: string
+  address_street: string
+  address_city: string
+  address_state: string
   issue_categories: string[]
   issue_other_text: string
   urgency: Urgency | ''
   patient_first: string
   patient_last: string
+  patient_dob: string
+  patient_sex: string
   patient_phone: string
   patient_email: string
   insurance_text: string
@@ -34,6 +43,14 @@ const URGENCY_OPTIONS: { value: Urgency; label: string; sub: string }[] = [
 const CLIENT_PHOTO_MAX_BYTES = 5 * 1024 * 1024 // 5 MB
 const ACCEPTED_PHOTO_TYPES = ['image/jpeg', 'image/png']
 
+const US_STATES = [
+  'AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA',
+  'HI','ID','IL','IN','IA','KS','KY','LA','ME','MD',
+  'MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ',
+  'NM','NY','NC','ND','OH','OK','OR','PA','RI','SC',
+  'SD','TN','TX','UT','VT','VA','WA','WV','WI','WY','DC',
+]
+
 function normalizePhone(raw: string): string {
   const digits = raw.replace(/\D/g, '')
   if (digits.length === 10) return `+1${digits}`
@@ -44,6 +61,9 @@ function normalizePhone(raw: string): string {
 const clientSchema = z
   .object({
     zip: z.string().regex(/^\d{5}$/, 'Must be a 5-digit ZIP code'),
+    address_street: z.string().max(200).optional().or(z.literal('')),
+    address_city: z.string().max(100).optional().or(z.literal('')),
+    address_state: z.string().max(2).optional().or(z.literal('')),
     issue_categories: z.array(z.string()).min(1, 'Select at least one issue type'),
     issue_other_text: z.string().max(500, 'Max 500 characters').optional(),
     urgency: z.enum(['urgent', 'same_day', 'next_day'], {
@@ -51,6 +71,8 @@ const clientSchema = z
     }),
     patient_first: z.string().min(1, 'First name is required').max(50),
     patient_last: z.string().min(1, 'Last name is required').max(50),
+    patient_dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date').optional().or(z.literal('')),
+    patient_sex: z.enum(['male', 'female', 'other', 'prefer_not_to_say', '']).optional(),
     patient_phone: z
       .string()
       .regex(/^\+1\d{10}$/, 'Enter a valid 10-digit US phone number'),
@@ -69,6 +91,7 @@ const clientSchema = z
 export default function IntakePage() {
   const router = useRouter()
   const uid = useId()
+  const { data: session } = useSession()
 
   const [issueOptions, setIssueOptions] = useState(
     Object.entries(DEFAULT_ISSUE_LABELS).map(([value, label]) => ({ value, label }))
@@ -87,15 +110,51 @@ export default function IntakePage() {
 
   const [values, setValues] = useState<FormValues>({
     zip: '',
+    address_street: '',
+    address_city: '',
+    address_state: '',
     issue_categories: [],
     issue_other_text: '',
     urgency: '',
     patient_first: '',
     patient_last: '',
+    patient_dob: '',
+    patient_sex: '',
     patient_phone: '',
     patient_email: '',
     insurance_text: '',
   })
+
+  // Auto-fill contact fields from patient profile when logged in
+  useEffect(() => {
+    if (session?.user?.role !== 'patient') return
+    fetch('/api/patient/me')
+      .then((r) => r.json() as Promise<{
+        name: string; email: string; phone: string | null;
+        dob: string | null; sex: string | null;
+        addressStreet: string | null; addressCity: string | null;
+        addressState: string | null; addressZip: string | null
+      }>)
+      .then((profile) => {
+        const [first = '', ...rest] = (profile.name ?? '').split(' ')
+        const last = rest.join(' ')
+        const rawPhone = profile.phone?.replace(/^\+1/, '') ?? ''
+        setValues((prev) => ({
+          ...prev,
+          patient_first:  prev.patient_first  || first,
+          patient_last:   prev.patient_last   || last,
+          patient_email:  prev.patient_email  || (profile.email ?? ''),
+          patient_phone:  prev.patient_phone  || rawPhone,
+          patient_dob:    prev.patient_dob    || (profile.dob ?? ''),
+          patient_sex:    prev.patient_sex    || (profile.sex ?? ''),
+          address_street: prev.address_street || (profile.addressStreet ?? ''),
+          address_city:   prev.address_city   || (profile.addressCity ?? ''),
+          address_state:  prev.address_state  || (profile.addressState ?? ''),
+          zip:            prev.zip            || (profile.addressZip ?? ''),
+        }))
+      })
+      .catch(() => undefined)
+  }, [session])
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null)
   const [photoError, setPhotoError] = useState<string | null>(null)
@@ -191,6 +250,11 @@ export default function IntakePage() {
       urgency: values.urgency || undefined,
       issue_other_text: values.issue_other_text || undefined,
       insurance_text: values.insurance_text || undefined,
+      address_street: values.address_street || undefined,
+      address_city: values.address_city || undefined,
+      address_state: values.address_state || undefined,
+      patient_dob: values.patient_dob || undefined,
+      patient_sex: values.patient_sex || undefined,
     }
 
     const result = clientSchema.safeParse(payload)
@@ -596,7 +660,7 @@ export default function IntakePage() {
                   Please describe your issue{' '}
                   <span className="text-red-500" aria-hidden="true">*</span>
                 </label>
-                <textarea
+                <Textarea
                   id={fieldId('issue_other_text')}
                   name="issue_other_text"
                   rows={3}
@@ -604,16 +668,11 @@ export default function IntakePage() {
                   value={values.issue_other_text}
                   onChange={(e) => set('issue_other_text', e.target.value)}
                   aria-required="true"
-                  aria-invalid={!!errors.issue_other_text}
+                  invalid={!!errors.issue_other_text}
                   aria-describedby={[
                     errors.issue_other_text ? errorId('issue_other_text') : null,
                     `${uid}-other-count`,
                   ].filter(Boolean).join(' ') || undefined}
-                  className={`mt-1 block w-full rounded-lg border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 ${
-                    errors.issue_other_text
-                      ? 'border-red-400 bg-red-50'
-                      : 'border-gray-300 bg-white'
-                  }`}
                   placeholder="Describe your emergency in a few words…"
                 />
                 <div className="flex justify-between mt-1">
@@ -670,30 +729,90 @@ export default function IntakePage() {
           {/* ── Section 3: Location ─────────────────────────────────── */}
           <div className="bg-white/70 backdrop-blur-sm border border-white/50 rounded-xl p-4 sm:p-5 shadow-sm mb-4 sm:mb-6">
             <h2 className="mb-4 text-lg sm:text-xl font-semibold text-gray-900">Your location</h2>
-            <Field
-              id={fieldId('zip')}
-              label="ZIP code"
-              required
-              error={errors.zip}
-              errorId={errorId('zip')}
-            >
-              <input
-                id={fieldId('zip')}
-                name="zip"
-                type="text"
-                inputMode="numeric"
-                pattern="\d{5}"
-                maxLength={5}
-                placeholder="90210"
-                value={values.zip}
-                onChange={(e) => set('zip', e.target.value.replace(/\D/g, '').slice(0, 5))}
-                autoComplete="postal-code"
-                aria-required="true"
-                aria-invalid={!!errors.zip}
-                aria-describedby={errors.zip ? errorId('zip') : undefined}
-                className={inputClass(!!errors.zip)}
-              />
-            </Field>
+            <div className="space-y-4">
+              <Field
+                id={fieldId('address_street')}
+                label="Street address"
+                error={errors.address_street}
+                errorId={errorId('address_street')}
+              >
+                <Input
+                  id={fieldId('address_street')}
+                  name="address_street"
+                  type="text"
+                  maxLength={200}
+                  placeholder="123 Main St"
+                  value={values.address_street}
+                  onChange={(e) => set('address_street', e.target.value)}
+                  autoComplete="street-address"
+                  invalid={!!errors.address_street}
+                  aria-describedby={errors.address_street ? errorId('address_street') : undefined}
+                />
+              </Field>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div className="col-span-2 sm:col-span-1">
+                  <Field
+                    id={fieldId('address_city')}
+                    label="City"
+                    error={errors.address_city}
+                    errorId={errorId('address_city')}
+                  >
+                    <Input
+                      id={fieldId('address_city')}
+                      name="address_city"
+                      type="text"
+                      maxLength={100}
+                      placeholder="Los Angeles"
+                      value={values.address_city}
+                      onChange={(e) => set('address_city', e.target.value)}
+                      autoComplete="address-level2"
+                      invalid={!!errors.address_city}
+                      aria-describedby={errors.address_city ? errorId('address_city') : undefined}
+                    />
+                  </Field>
+                </div>
+
+                <Field
+                  id={fieldId('address_state')}
+                  label="State"
+                  error={errors.address_state}
+                  errorId={errorId('address_state')}
+                >
+                  <Select
+                    id={fieldId('address_state')}
+                    value={values.address_state}
+                    onChange={(v) => set('address_state', v)}
+                    placeholder="State"
+                    invalid={!!errors.address_state}
+                    aria-describedby={errors.address_state ? errorId('address_state') : undefined}
+                    options={US_STATES.map((s) => ({ value: s, label: s }))}
+                  />
+                </Field>
+
+                <Field
+                  id={fieldId('zip')}
+                  label="ZIP code"
+                  required
+                  error={errors.zip}
+                  errorId={errorId('zip')}
+                >
+                  <Input
+                    id={fieldId('zip')}
+                    name="zip"
+                    type="text"
+                    maxLength={5}
+                    placeholder="90210"
+                    value={values.zip}
+                    onChange={(e) => set('zip', e.target.value.replace(/\D/g, '').slice(0, 5))}
+                    autoComplete="postal-code"
+                    aria-required="true"
+                    invalid={!!errors.zip}
+                    aria-describedby={errors.zip ? errorId('zip') : undefined}
+                  />
+                </Field>
+              </div>
+            </div>
           </div>
 
           {/* ── Section 4: Contact info ─────────────────────────────── */}
@@ -708,7 +827,7 @@ export default function IntakePage() {
                 error={errors.patient_first}
                 errorId={errorId('patient_first')}
               >
-                <input
+                <Input
                   id={fieldId('patient_first')}
                   name="patient_first"
                   type="text"
@@ -717,9 +836,8 @@ export default function IntakePage() {
                   value={values.patient_first}
                   onChange={(e) => set('patient_first', e.target.value)}
                   aria-required="true"
-                  aria-invalid={!!errors.patient_first}
+                  invalid={!!errors.patient_first}
                   aria-describedby={errors.patient_first ? errorId('patient_first') : undefined}
-                  className={inputClass(!!errors.patient_first)}
                 />
               </Field>
 
@@ -730,7 +848,7 @@ export default function IntakePage() {
                 error={errors.patient_last}
                 errorId={errorId('patient_last')}
               >
-                <input
+                <Input
                   id={fieldId('patient_last')}
                   name="patient_last"
                   type="text"
@@ -739,9 +857,48 @@ export default function IntakePage() {
                   value={values.patient_last}
                   onChange={(e) => set('patient_last', e.target.value)}
                   aria-required="true"
-                  aria-invalid={!!errors.patient_last}
+                  invalid={!!errors.patient_last}
                   aria-describedby={errors.patient_last ? errorId('patient_last') : undefined}
-                  className={inputClass(!!errors.patient_last)}
+                />
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 mb-4">
+              <Field
+                id={fieldId('patient_dob')}
+                label="Date of birth"
+                error={errors.patient_dob}
+                errorId={errorId('patient_dob')}
+              >
+                <DatePicker
+                  id={fieldId('patient_dob')}
+                  value={values.patient_dob}
+                  onChange={(v) => set('patient_dob', v)}
+                  max={new Date().toISOString().slice(0, 10)}
+                  invalid={!!errors.patient_dob}
+                  aria-describedby={errors.patient_dob ? errorId('patient_dob') : undefined}
+                />
+              </Field>
+
+              <Field
+                id={fieldId('patient_sex')}
+                label="Sex"
+                error={errors.patient_sex}
+                errorId={errorId('patient_sex')}
+              >
+                <Select
+                  id={fieldId('patient_sex')}
+                  value={values.patient_sex}
+                  onChange={(v) => set('patient_sex', v)}
+                  placeholder="Select"
+                  invalid={!!errors.patient_sex}
+                  aria-describedby={errors.patient_sex ? errorId('patient_sex') : undefined}
+                  options={[
+                    { value: 'male',              label: 'Male' },
+                    { value: 'female',            label: 'Female' },
+                    { value: 'other',             label: 'Other' },
+                    { value: 'prefer_not_to_say', label: 'Prefer not to say' },
+                  ]}
                 />
               </Field>
             </div>
@@ -755,7 +912,7 @@ export default function IntakePage() {
               hint="10-digit US number, any format"
               className="mb-4"
             >
-              <input
+              <Input
                 id={fieldId('patient_phone')}
                 name="patient_phone"
                 type="tel"
@@ -764,11 +921,10 @@ export default function IntakePage() {
                 value={values.patient_phone}
                 onChange={(e) => set('patient_phone', e.target.value)}
                 aria-required="true"
-                aria-invalid={!!errors.patient_phone}
+                invalid={!!errors.patient_phone}
                 aria-describedby={
                   errors.patient_phone ? errorId('patient_phone') : `${uid}-phone-hint`
                 }
-                className={inputClass(!!errors.patient_phone)}
               />
               {!errors.patient_phone && (
                 <span id={`${uid}-phone-hint`} className="sr-only">
@@ -784,7 +940,7 @@ export default function IntakePage() {
               error={errors.patient_email}
               errorId={errorId('patient_email')}
             >
-              <input
+              <Input
                 id={fieldId('patient_email')}
                 name="patient_email"
                 type="email"
@@ -793,9 +949,8 @@ export default function IntakePage() {
                 value={values.patient_email}
                 onChange={(e) => set('patient_email', e.target.value)}
                 aria-required="true"
-                aria-invalid={!!errors.patient_email}
+                invalid={!!errors.patient_email}
                 aria-describedby={errors.patient_email ? errorId('patient_email') : undefined}
-                className={inputClass(!!errors.patient_email)}
               />
             </Field>
           </div>
@@ -815,7 +970,7 @@ export default function IntakePage() {
               hint="E.g. Delta Dental, Cigna, Aetna"
               className="mb-4"
             >
-              <input
+              <Input
                 id={fieldId('insurance_text')}
                 name="insurance_text"
                 type="text"
@@ -824,13 +979,12 @@ export default function IntakePage() {
                 placeholder="Delta Dental"
                 value={values.insurance_text}
                 onChange={(e) => set('insurance_text', e.target.value)}
-                aria-invalid={!!errors.insurance_text}
+                invalid={!!errors.insurance_text}
                 aria-describedby={
                   errors.insurance_text
                     ? errorId('insurance_text')
                     : `${uid}-insurance-hint`
                 }
-                className={inputClass(!!errors.insurance_text)}
               />
               {!errors.insurance_text && (
                 <span id={`${uid}-insurance-hint`} className="mt-1 block text-xs text-gray-400">
@@ -954,13 +1108,6 @@ export default function IntakePage() {
 
 // ── Small reusable Field wrapper ───────────────────────────────────────────────
 
-function inputClass(hasError: boolean) {
-  return [
-    'mt-1 block w-full rounded-lg border px-3 py-2.5 text-sm shadow-sm',
-    'focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500',
-    hasError ? 'border-red-400 bg-red-50 text-red-900' : 'border-gray-300 bg-white text-gray-900',
-  ].join(' ')
-}
 
 interface FieldProps {
   id: string

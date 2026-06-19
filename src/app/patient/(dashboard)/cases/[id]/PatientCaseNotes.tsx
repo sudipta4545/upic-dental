@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useSession } from 'next-auth/react'
+import { Textarea } from '@/components/ui/Input'
 
 interface NoteReply {
   id: string
@@ -55,13 +56,7 @@ function ReplyForm({ caseId, parentId, onSaved }: { caseId: string; parentId: st
 
   return (
     <div className="mt-3 space-y-2">
-      <textarea
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        rows={3}
-        placeholder="Write your reply…"
-        className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 placeholder-gray-400 focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400 resize-none"
-      />
+      <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} placeholder="Write your reply…" />
       {error && <p className="text-xs text-red-600">{error}</p>}
       <button
         onClick={submit}
@@ -102,12 +97,7 @@ function EditReplyForm({
 
   return (
     <div className="space-y-2">
-      <textarea
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        rows={3}
-        className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400 resize-none"
-      />
+      <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} />
       {error && <p className="text-xs text-red-600">{error}</p>}
       <div className="flex gap-2">
         <button

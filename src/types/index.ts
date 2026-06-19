@@ -284,6 +284,22 @@ export interface CaseAdminDetail {
   patient_phone: string
   patient_email: string
   patient_zip: string
+  patient_address_street: string | null
+  patient_address_city: string | null
+  patient_address_state: string | null
+  patient_dob: string | null
+  patient_sex: string | null
+  patient_user: {
+    id: string
+    name: string
+    dob: string | null
+    sex: string | null
+    phone: string | null
+    address_street: string | null
+    address_city: string | null
+    address_state: string | null
+    address_zip: string | null
+  } | null
   insurance_text: string | null
   photo_url: string | null
   ops_notes: string | null

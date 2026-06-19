@@ -4,6 +4,9 @@ import { useState, useEffect, useCallback } from 'react'
 import CaseSlideOver from '@/app/admin/(dashboard)/CaseSlideOver'
 import type { ProviderOutreachLog as OutreachLog } from '@/types'
 import { useLabels } from '@/lib/labelsContext'
+import { Textarea } from '@/components/ui/Input'
+import DatePicker from '@/components/ui/DatePicker'
+import TimePicker from '@/components/ui/TimePicker'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -14,7 +17,7 @@ const TABS: { label: string; filter: string | null; by: 'log' | 'case' | null }[
   { label: 'Declined',        filter: 'declined',             by: 'log'  },
   { label: 'Expired',         filter: 'expired',              by: 'log'  },
   { label: 'Contacted',       filter: 'contacted',            by: 'case' },
-  { label: 'Appt. Scheduled', filter: 'appointment_scheduled', by: 'case' },
+  { label: 'Appointment Scheduled', filter: 'appointment_scheduled', by: 'case' },
   { label: 'Closed',          filter: 'closed',               by: 'case' },
 ]
 
@@ -36,7 +39,7 @@ const OUTREACH: Record<string, { pill: string; label: string }> = {
 
 const CASE_STATUS: Record<string, { pill: string; label: string }> = {
   contacted:             { pill: 'bg-blue-100 text-blue-700 border border-blue-200',     label: 'Contacted' },
-  appointment_scheduled: { pill: 'bg-violet-100 text-violet-700 border border-violet-200', label: 'Appt. scheduled' },
+  appointment_scheduled: { pill: 'bg-violet-100 text-violet-700 border border-violet-200', label: 'Appointment Scheduled' },
   closed:                { pill: 'bg-emerald-100 text-emerald-700 border border-emerald-200', label: 'Treated' },
 }
 
@@ -62,6 +65,275 @@ function fmtDate(iso: string) {
   })
 }
 
+// ── Update Status Slide-Over ───────────────────────────────────────────────────
+
+const STATUS_ACTIONS = [
+  {
+    status: 'contacted',
+    label: 'Contacted Patient',
+    desc: 'Mark that you have reached out to the patient',
+    icon: (
+      <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
+      </svg>
+    ),
+    iconBg: 'bg-blue-100 text-blue-600',
+    border: 'border-blue-100 hover:border-blue-300 hover:bg-blue-50/50',
+    hidden: (s: string) => ['contacted', 'appointment_scheduled'].includes(s),
+  },
+  {
+    status: 'appointment_scheduled',
+    label: 'Schedule Appointment',
+    desc: 'Set a date and time for the patient visit',
+    icon: (
+      <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+      </svg>
+    ),
+    iconBg: 'bg-violet-100 text-violet-600',
+    border: 'border-violet-100 hover:border-violet-300 hover:bg-violet-50/50',
+    hidden: (s: string) => s === 'appointment_scheduled',
+  },
+  {
+    status: 'closed',
+    label: 'Treatment Done',
+    desc: 'Close the case — patient has been treated',
+    icon: (
+      <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    ),
+    iconBg: 'bg-emerald-100 text-emerald-600',
+    border: 'border-emerald-100 hover:border-emerald-300 hover:bg-emerald-50/50',
+    hidden: () => false,
+  },
+]
+
+function UpdateStatusSlideOver({
+  log,
+  onClose,
+  onSuccess,
+}: {
+  log: OutreachLog
+  onClose: () => void
+  onSuccess: () => void
+}) {
+  const [note, setNote] = useState('')
+  const [pendingStatus, setPendingStatus] = useState<string | null>(null)
+  const [apptDate, setApptDate] = useState('')
+  const [apptTime, setApptTime] = useState('')
+  const [apptError, setApptError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const urgency = URGENCY[log.case.urgency]
+  const visibleActions = STATUS_ACTIONS.filter(a => !a.hidden(log.case.status))
+
+  async function handleUpdateStatus(status: string) {
+    if (status === 'appointment_scheduled' && (!apptDate || !apptTime)) {
+      setApptError('Please select a date and time.')
+      return
+    }
+    setApptError(null)
+    setSaving(true)
+    const appointmentAt = status === 'appointment_scheduled' && apptDate && apptTime
+      ? new Date(`${apptDate}T${apptTime}`).toISOString()
+      : undefined
+    try {
+      await fetch(`/api/provider/cases/${log.case.id}/update-status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status,
+          note: note.trim() || undefined,
+          ...(appointmentAt ? { appointment_at: appointmentAt } : {}),
+        }),
+      })
+      onSuccess()
+      onClose()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end">
+      {/* Backdrop */}
+      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+
+      {/* Panel */}
+      <div className="relative flex h-full w-full max-w-sm flex-col bg-white shadow-2xl">
+
+        {/* Header — dark gradient matching page hero */}
+        <div className="bg-gradient-to-r from-slate-800 via-slate-700 to-slate-800 px-5 py-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400 mb-1">Update Case</p>
+              <h3 className="text-lg font-bold text-white leading-tight">{log.case.case_number}</h3>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {urgency && (
+                  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold border ${urgency.pill}`}>
+                    {urgency.label}
+                  </span>
+                )}
+                {CASE_STATUS[log.case.status] && (
+                  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold border ${CASE_STATUS[log.case.status].pill}`}>
+                    {CASE_STATUS[log.case.status].label}
+                  </span>
+                )}
+              </div>
+            </div>
+            <button
+              onClick={onClose}
+              aria-label="Close"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white transition"
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto">
+
+          {pendingStatus === 'appointment_scheduled' ? (
+            /* ── Step 2: date & time ── */
+            <div className="px-5 py-5 space-y-4">
+              <div className="flex items-center gap-3 rounded-2xl bg-violet-50 border border-violet-200 px-4 py-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600">
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                  </svg>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-violet-800">Schedule Appointment</p>
+                  <p className="text-[11px] text-violet-600">Choose a date and time for the visit</p>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">Date <span className="text-red-500">*</span></label>
+                  <DatePicker value={apptDate} onChange={setApptDate} placeholder="Select date" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">Time <span className="text-red-500">*</span></label>
+                  <TimePicker value={apptTime} onChange={setApptTime} />
+                </div>
+              </div>
+
+              {apptError && (
+                <p className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-600">{apptError}</p>
+              )}
+
+              {/* Note for appointment */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  Note <span className="font-normal text-gray-400">(optional)</span>
+                </label>
+                <Textarea
+                  rows={3}
+                  maxLength={500}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="e.g. Confirmed via phone, patient should bring ID…"
+                />
+                <p className="text-right text-[10px] text-gray-400 mt-1">{note.length}/500</p>
+              </div>
+            </div>
+          ) : (
+            /* ── Step 1: action cards + note ── */
+            <div className="px-5 py-5 space-y-4">
+              {/* Note */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  Note <span className="font-normal text-gray-400">(optional)</span>
+                </label>
+                <Textarea
+                  rows={3}
+                  maxLength={500}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="e.g. Left voicemail, patient will call back…"
+                />
+                <p className="text-right text-[10px] text-gray-400 mt-1">{note.length}/500</p>
+              </div>
+
+              {/* Divider */}
+              <div className="flex items-center gap-3">
+                <div className="flex-1 h-px bg-gray-100" />
+                <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">Choose action</span>
+                <div className="flex-1 h-px bg-gray-100" />
+              </div>
+
+              {/* Action cards */}
+              <div className="space-y-2">
+                {visibleActions.map((action) => (
+                  <button
+                    key={action.status}
+                    onClick={() => action.status === 'appointment_scheduled'
+                      ? setPendingStatus('appointment_scheduled')
+                      : handleUpdateStatus(action.status)
+                    }
+                    disabled={saving}
+                    className={`w-full flex items-center gap-4 rounded-2xl border bg-white px-4 py-3.5 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed ${action.border}`}
+                  >
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${action.iconBg}`}>
+                      {action.icon}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-gray-900">{action.label}</p>
+                      <p className="text-xs text-gray-500 mt-0.5">{action.desc}</p>
+                    </div>
+                    <svg className="h-4 w-4 shrink-0 text-gray-300" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                    </svg>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="border-t border-gray-100 bg-gray-50/80 px-5 py-4 flex gap-2">
+          {pendingStatus === 'appointment_scheduled' ? (
+            <>
+              <button
+                onClick={() => { setPendingStatus(null); setApptDate(''); setApptTime(''); setApptError(null) }}
+                className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-100 transition"
+              >
+                ← Back
+              </button>
+              <button
+                onClick={() => handleUpdateStatus('appointment_scheduled')}
+                disabled={saving}
+                className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-purple-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              >
+                {saving ? (
+                  <svg className="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                ) : null}
+                Confirm Appointment
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={onClose}
+              className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-100 transition"
+            >
+              Cancel
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export default function ProviderCasesPage() {
@@ -73,18 +345,10 @@ export default function ProviderCasesPage() {
   const [activeCaseId, setActiveCaseId] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
   const [respondingId, setRespondingId] = useState<string | null>(null)
-  // id of the log whose status-update panel is open
-  const [updatePanelId, setUpdatePanelId] = useState<string | null>(null)
-  const [updateNote, setUpdateNote] = useState('')
-  const [updatingId, setUpdatingId] = useState<string | null>(null)
+  const [updateLog, setUpdateLog] = useState<OutreachLog | null>(null)
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
   const activeLog = activeCaseId ? logs.find((l) => l.case.id === activeCaseId) ?? null : null
-
-  function openUpdatePanel(logId: string) {
-    setUpdatePanelId(logId)
-    setUpdateNote('')
-  }
 
   async function handleRespond(log: OutreachLog, action: 'accept' | 'decline') {
     setRespondingId(log.id)
@@ -97,22 +361,6 @@ export default function ProviderCasesPage() {
       refresh()
     } finally {
       setRespondingId(null)
-    }
-  }
-
-  async function handleUpdateStatus(log: OutreachLog, status: string) {
-    setUpdatingId(log.id)
-    try {
-      await fetch(`/api/provider/cases/${log.case.id}/update-status`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status, note: updateNote.trim() || undefined }),
-      })
-      setUpdatePanelId(null)
-      setUpdateNote('')
-      refresh()
-    } finally {
-      setUpdatingId(null)
     }
   }
 
@@ -398,73 +646,20 @@ export default function ProviderCasesPage() {
 
                       {/* Non-pending actions */}
                       {!isPending && (
-                        <div className="mt-2">
-                          <div className="flex items-center gap-3 flex-wrap">
+                        <div className="mt-2 flex items-center gap-3 flex-wrap">
+                          <button
+                            onClick={() => setActiveCaseId(log.case.id)}
+                            className="text-xs font-medium text-teal-600 hover:text-teal-800 transition-colors"
+                          >
+                            View details →
+                          </button>
+                          {log.status === 'accepted' && log.case.status !== 'closed' && (
                             <button
-                              onClick={() => setActiveCaseId(log.case.id)}
-                              className="text-xs font-medium text-teal-600 hover:text-teal-800 transition-colors"
+                              onClick={() => setUpdateLog(log)}
+                              className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-all duration-200"
                             >
-                              View details →
+                              Update status
                             </button>
-                            {log.status === 'accepted' && log.case.status !== 'closed' && (
-                              updatePanelId === log.id ? (
-                                <button
-                                  onClick={() => setUpdatePanelId(null)}
-                                  className="text-xs font-medium text-slate-400 hover:text-slate-600 transition-colors"
-                                >
-                                  Cancel
-                                </button>
-                              ) : (
-                                <button
-                                  onClick={() => openUpdatePanel(log.id)}
-                                  className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-all duration-200"
-                                >
-                                  Update status
-                                </button>
-                              )
-                            )}
-                          </div>
-
-                          {/* Status update panel */}
-                          {updatePanelId === log.id && log.status === 'accepted' && log.case.status !== 'closed' && (
-                            <div className="mt-3 rounded-xl border border-slate-200 bg-white/90 p-4 shadow-sm space-y-3">
-                              <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Update case status</p>
-
-                              {/* Note field */}
-                              <textarea
-                                rows={2}
-                                maxLength={500}
-                                value={updateNote}
-                                onChange={(e) => setUpdateNote(e.target.value)}
-                                placeholder="Add a note (optional) — e.g. Left voicemail, appointment set for Thursday…"
-                                className="block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-gray-900 shadow-sm placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"
-                              />
-                              <p className="text-right text-[10px] text-slate-400 -mt-2">{updateNote.length}/500</p>
-
-                              {/* Status buttons */}
-                              <div className="flex flex-wrap gap-2">
-                                {[
-                                  { status: 'contacted',             label: 'Contacted patient',    color: 'from-blue-500 to-indigo-500',   hidden: ['contacted', 'appointment_scheduled'].includes(log.case.status) },
-                                  { status: 'appointment_scheduled', label: 'Appointment scheduled', color: 'from-violet-500 to-purple-600', hidden: log.case.status === 'appointment_scheduled' },
-                                  { status: 'closed',                label: '✓ Treatment done',      color: 'from-emerald-500 to-green-600', hidden: false },
-                                ].filter(s => !s.hidden).map(({ status, label, color }) => (
-                                  <button
-                                    key={status}
-                                    onClick={() => handleUpdateStatus(log, status)}
-                                    disabled={updatingId === log.id}
-                                    className={`flex items-center gap-1.5 rounded-lg bg-gradient-to-r ${color} px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed`}
-                                  >
-                                    {updatingId === log.id ? (
-                                      <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
-                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                                      </svg>
-                                    ) : null}
-                                    {label}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
                           )}
                         </div>
                       )}
@@ -490,6 +685,15 @@ export default function ProviderCasesPage() {
           isProviderView
           providerLogId={activeLog?.status === 'sent' ? activeLog.id : undefined}
           onRespond={() => { setActiveCaseId(null); refresh() }}
+        />
+      )}
+
+      {/* Update status slide-over */}
+      {updateLog && (
+        <UpdateStatusSlideOver
+          log={updateLog}
+          onClose={() => setUpdateLog(null)}
+          onSuccess={refresh}
         />
       )}
     </div>

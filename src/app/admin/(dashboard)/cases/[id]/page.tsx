@@ -38,7 +38,18 @@ export default async function CaseDetailPage({ params }: Props) {
       patientPhone: true,
       patientEmail: true,
       patientZip: true,
+      patientAddressStreet: true,
+      patientAddressCity: true,
+      patientAddressState: true,
+      patientDob: true,
+      patientSex: true,
       insuranceText: true,
+      patient: {
+        select: {
+          dob: true, sex: true, phone: true,
+          addressStreet: true, addressCity: true, addressState: true, addressZip: true,
+        },
+      },
       photoUrl: true,
       opsNotes: true,
       createdAt: true,
@@ -127,6 +138,17 @@ export default async function CaseDetailPage({ params }: Props) {
           minute: '2-digit',
         })
       : '—'
+
+  const calcAge = (dob: Date) => {
+    const today = new Date()
+    let age = today.getFullYear() - dob.getFullYear()
+    if (today.getMonth() - dob.getMonth() < 0 ||
+      (today.getMonth() === dob.getMonth() && today.getDate() < dob.getDate())) age--
+    return age >= 0 ? age : null
+  }
+  const SEX_LABEL: Record<string, string> = {
+    male: 'Male', female: 'Female', other: 'Other', prefer_not_to_say: 'Prefer not to say',
+  }
 
   const URGENCY_BADGE: Record<string, string> = {
     urgent: 'bg-red-500 text-white',
@@ -249,9 +271,25 @@ export default async function CaseDetailPage({ params }: Props) {
           <Section title="Patient">
             <Grid>
               <Field label="Name" value={`${c.patientFirst} ${c.patientLast}`} />
-              <Field label="Phone" value={c.patientPhone} />
+              <Field label="Phone" value={c.patient?.phone ?? c.patientPhone} />
               <Field label="Email" value={c.patientEmail} />
-              <Field label="ZIP" value={c.patientZip} />
+              {(() => {
+                const dob = c.patientDob ?? c.patient?.dob
+                const sex = c.patientSex ?? c.patient?.sex
+                const addrStreet = c.patientAddressStreet ?? c.patient?.addressStreet
+                const addrParts = [
+                  addrStreet,
+                  c.patientAddressCity ?? c.patient?.addressCity,
+                  c.patientAddressState ?? c.patient?.addressState,
+                  c.patientZip,
+                ].filter(Boolean)
+                return (<>
+                  {dob && <Field label="DOB" value={dob.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} />}
+                  {dob && <Field label="Age" value={`${calcAge(dob) ?? '—'} yrs`} />}
+                  {sex && <Field label="Sex" value={SEX_LABEL[sex] ?? sex} />}
+                  <Field label="Address" value={addrParts.join(', ') || c.patientZip} className="col-span-2" />
+                </>)
+              })()}
               <Field label="Insurance" value={c.insuranceText ?? '—'} />
               <Field label="Submitted" value={fmtDate(c.createdAt)} />
             </Grid>
@@ -428,9 +466,9 @@ function Grid({ children }: { children: React.ReactNode }) {
   return <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">{children}</dl>
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+function Field({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
-    <div>
+    <div className={className}>
       <dt className="text-xs font-medium text-slate-500">{label}</dt>
       <dd className="mt-0.5 text-sm text-slate-800 break-words">{value}</dd>
     </div>

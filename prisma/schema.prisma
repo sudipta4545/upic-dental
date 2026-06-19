@@ -25,6 +25,11 @@ model Case {
   patientPhone       String    @map("patient_phone")
   patientEmail       String    @map("patient_email")
   patientZip         String    @map("patient_zip")
+  patientAddressStreet String? @map("patient_address_street")
+  patientAddressCity   String? @map("patient_address_city")
+  patientAddressState  String? @map("patient_address_state")
+  patientDob           DateTime? @map("patient_dob") @db.Date
+  patientSex           String?   @map("patient_sex")
   // PostGIS GEOMETRY — queried via prisma.$queryRaw with ST_Distance / ST_DWithin
   patientLocation    Unsupported("geometry(Point,4326)")? @map("patient_location")
   insuranceText      String?   @map("insurance_text")
@@ -193,15 +198,22 @@ model FollowUpResponse {
 // ── Users (unified: ops | provider | patient) ────────────────────────────────
 
 model User {
-  id           String    @id @default(uuid()) @db.Uuid
-  email        String    @unique
-  passwordHash String    @map("password_hash")
-  role         String    @default("ops") // ops | provider | patient
-  name         String
-  active       Boolean   @default(true)
-  providerId   String?   @db.Uuid @map("provider_id")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
+  id            String    @id @default(uuid()) @db.Uuid
+  email         String    @unique
+  passwordHash  String    @map("password_hash")
+  role          String    @default("ops") // ops | provider | patient
+  name          String
+  active        Boolean   @default(true)
+  providerId    String?   @db.Uuid @map("provider_id")
+  dob           DateTime? @map("dob") @db.Date
+  sex           String?   @map("sex") // male | female | other | prefer_not_to_say
+  phone         String?   @map("phone")
+  addressStreet String?   @map("address_street")
+  addressCity   String?   @map("address_city")
+  addressState  String?   @map("address_state")
+  addressZip    String?   @map("address_zip")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
   provider Provider? @relation(fields: [providerId], references: [id])
   cases    Case[]    @relation("PatientCases")

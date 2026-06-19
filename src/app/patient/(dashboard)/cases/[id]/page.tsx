@@ -61,9 +61,17 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
     select: {
       id: true, caseNumber: true, status: true, urgency: true,
       issueCategories: true, issueOtherText: true,
-      patientFirst: true, patientLast: true, patientZip: true,
+      patientFirst: true, patientLast: true, patientPhone: true, patientEmail: true,
+      patientZip: true, patientAddressStreet: true, patientAddressCity: true, patientAddressState: true,
+      patientDob: true, patientSex: true,
       insuranceText: true, patientId: true,
       createdAt: true, handedOffAt: true, appointmentAt: true, closedAt: true,
+      patient: {
+        select: {
+          dob: true, sex: true, phone: true,
+          addressStreet: true, addressCity: true, addressState: true, addressZip: true,
+        },
+      },
       acceptedProvider: {
         select: {
           practiceName: true, dentistFirst: true, dentistLast: true,
@@ -138,6 +146,36 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
             ))}
           </div>
           {c.issueOtherText && <p className="mt-2 text-sm text-gray-600">{c.issueOtherText}</p>}
+        </div>
+
+        {/* Patient info */}
+        <div className="px-5 py-4 border-b border-gray-100">
+          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Your Information</p>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+            <InfoField label="Name" value={`${c.patientFirst} ${c.patientLast}`} />
+            <InfoField label="Phone" value={c.patient?.phone ?? c.patientPhone} />
+            <InfoField label="Email" value={c.patientEmail} />
+            {(() => {
+              const dob = c.patientDob ?? c.patient?.dob
+              const sex = c.patientSex ?? c.patient?.sex
+              const SEX: Record<string, string> = { male: 'Male', female: 'Female', other: 'Other', prefer_not_to_say: 'Prefer not to say' }
+              const addrParts = [
+                c.patientAddressStreet ?? c.patient?.addressStreet,
+                c.patientAddressCity ?? c.patient?.addressCity,
+                c.patientAddressState ?? c.patient?.addressState,
+                c.patientZip,
+              ].filter(Boolean)
+              return (<>
+                {dob && <InfoField label="Date of Birth" value={dob.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} />}
+                {sex && <InfoField label="Sex" value={SEX[sex] ?? sex} />}
+                <div className="col-span-2">
+                  <dt className="text-xs font-medium text-gray-500">Address</dt>
+                  <dd className="mt-0.5 text-gray-800">{addrParts.join(', ') || c.patientZip}</dd>
+                </div>
+              </>)
+            })()}
+            {c.insuranceText && <InfoField label="Insurance" value={c.insuranceText} />}
+          </dl>
         </div>
 
         {/* Appointment */}
@@ -251,6 +289,16 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
           </ol>
         </div>
       )}
+    </div>
+  )
+}
+
+function InfoField({ label, value }: { label: string; value: string | null | undefined }) {
+  if (!value) return null
+  return (
+    <div>
+      <dt className="text-xs font-medium text-gray-500">{label}</dt>
+      <dd className="mt-0.5 text-gray-800 break-words">{value}</dd>
     </div>
   )
 }

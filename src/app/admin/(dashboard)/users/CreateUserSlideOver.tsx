@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Select from '@/components/ui/Select'
+import { Input } from '@/components/ui/Input'
 
 type UserRole = 'ops' | 'provider' | 'patient'
 
@@ -173,7 +174,7 @@ export default function CreateUserSlideOver({ providers, onClose, onCreated }: P
 
               <div>
                 <label htmlFor="cu-name" className="block text-sm font-medium text-slate-700 mb-1">Full name</label>
-                <input
+                <Input
                   id="cu-name"
                   ref={nameRef}
                   type="text"
@@ -181,10 +182,9 @@ export default function CreateUserSlideOver({ providers, onClose, onCreated }: P
                   value={form.name}
                   onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
                   aria-describedby={fieldError('name') ? 'cu-name-error' : undefined}
-                  aria-invalid={!!fieldError('name')}
+                  invalid={!!fieldError('name')}
                   required
                   placeholder="Jane Smith"
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 placeholder-gray-400 transition focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400"
                 />
                 {fieldError('name') && (
                   <p id="cu-name-error" className="mt-1 text-xs text-red-600">{fieldError('name')}</p>
@@ -193,17 +193,16 @@ export default function CreateUserSlideOver({ providers, onClose, onCreated }: P
 
               <div>
                 <label htmlFor="cu-email" className="block text-sm font-medium text-slate-700 mb-1">Email address</label>
-                <input
+                <Input
                   id="cu-email"
                   type="email"
                   autoComplete="email"
                   value={form.email}
                   onChange={e => setForm(p => ({ ...p, email: e.target.value }))}
                   aria-describedby={fieldError('email') ? 'cu-email-error' : undefined}
-                  aria-invalid={!!fieldError('email')}
+                  invalid={!!fieldError('email')}
                   required
                   placeholder="jane@clinic.com"
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 placeholder-gray-400 transition focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400"
                 />
                 {fieldError('email') && (
                   <p id="cu-email-error" className="mt-1 text-xs text-red-600">{fieldError('email')}</p>
@@ -212,18 +211,16 @@ export default function CreateUserSlideOver({ providers, onClose, onCreated }: P
 
               <div>
                 <label htmlFor="cu-password" className="block text-sm font-medium text-slate-700 mb-1">Temporary password</label>
-                <input
+                <Input
                   id="cu-password"
                   type="password"
                   autoComplete="new-password"
                   value={form.password}
                   onChange={e => setForm(p => ({ ...p, password: e.target.value }))}
                   aria-describedby={fieldError('password') ? 'cu-password-error' : 'cu-password-hint'}
-                  aria-invalid={!!fieldError('password')}
+                  invalid={!!fieldError('password')}
                   required
-                  minLength={8}
                   placeholder="Min. 8 characters"
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 placeholder-gray-400 transition focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400"
                 />
                 <p id="cu-password-hint" className="mt-1 text-xs text-gray-400">
                   Share securely — user should change this after first login.

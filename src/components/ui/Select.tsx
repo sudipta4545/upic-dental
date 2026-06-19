@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 export interface SelectOption {
   value: string
@@ -35,29 +36,52 @@ export default function Select({
   const listboxId = `${triggerId}-listbox`
 
   const [open, setOpen] = useState(false)
-  const containerRef = useRef<HTMLDivElement>(null)
+  const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({})
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const listboxRef = useRef<HTMLUListElement>(null)
 
   const selected = options.find(o => o.value === value) ?? null
+
+  function computePosition() {
+    if (!triggerRef.current) return
+    const rect = triggerRef.current.getBoundingClientRect()
+    setDropdownStyle({
+      position: 'fixed',
+      top: rect.bottom + 6,
+      left: rect.left,
+      width: rect.width,
+      zIndex: 9999,
+    })
+  }
 
   // Close on outside click
   useEffect(() => {
     if (!open) return
     function handleClick(e: MouseEvent) {
-      if (!containerRef.current?.contains(e.target as Node)) setOpen(false)
+      const target = e.target as Node
+      if (!triggerRef.current?.contains(target) && !listboxRef.current?.contains(target)) {
+        setOpen(false)
+      }
     }
     document.addEventListener('mousedown', handleClick)
     return () => document.removeEventListener('mousedown', handleClick)
   }, [open])
 
-  // Close on Escape
+  // Close on Escape; reposition on scroll/resize
   useEffect(() => {
     if (!open) return
     function handleKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') { setOpen(false) }
+      if (e.key === 'Escape') setOpen(false)
     }
     document.addEventListener('keydown', handleKey)
-    return () => document.removeEventListener('keydown', handleKey)
+    window.addEventListener('scroll', computePosition, true)
+    window.addEventListener('resize', computePosition)
+    return () => {
+      document.removeEventListener('keydown', handleKey)
+      window.removeEventListener('scroll', computePosition, true)
+      window.removeEventListener('resize', computePosition)
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   // Keyboard navigation inside listbox
@@ -67,6 +91,7 @@ export default function Select({
     if (!open) {
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
+        computePosition()
         setOpen(true)
       }
       return
@@ -93,13 +118,53 @@ export default function Select({
   function select(val: string) {
     onChange(val)
     setOpen(false)
-    containerRef.current?.querySelector<HTMLButtonElement>('[role="combobox"]')?.focus()
+    triggerRef.current?.focus()
   }
 
+  const dropdown = (
+    <ul
+      ref={listboxRef}
+      id={listboxId}
+      role="listbox"
+      aria-label={ariaLabel ?? placeholder}
+      style={{ ...dropdownStyle, maxHeight: '14rem', overflowY: 'auto' }}
+      className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg ring-1 ring-black/5 focus:outline-none"
+    >
+      {options.length === 0 ? (
+        <li className="px-3 py-2.5 text-sm text-gray-400">No options available</li>
+      ) : (
+        options.map(opt => {
+          const isSelected = opt.value === value
+          return (
+            <li
+              key={opt.value}
+              role="option"
+              aria-selected={isSelected}
+              onClick={() => select(opt.value)}
+              className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-sm transition-colors ${
+                isSelected
+                  ? 'bg-teal-50 text-teal-800 font-medium'
+                  : 'text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              <span className="min-w-0 truncate">{opt.label}</span>
+              {isSelected && (
+                <svg className="h-4 w-4 shrink-0 text-teal-500" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                </svg>
+              )}
+            </li>
+          )
+        })
+      )}
+    </ul>
+  )
+
   return (
-    <div ref={containerRef} className="relative">
+    <div className="relative">
       {/* Trigger */}
       <button
+        ref={triggerRef}
         id={triggerId}
         type="button"
         role="combobox"
@@ -110,7 +175,11 @@ export default function Select({
         aria-describedby={describedBy}
         aria-invalid={invalid}
         disabled={disabled}
-        onClick={() => !disabled && setOpen(prev => !prev)}
+        onClick={() => {
+          if (disabled) return
+          if (!open) computePosition()
+          setOpen(prev => !prev)
+        }}
         onKeyDown={handleKeyDown}
         className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-gray-50 px-3 py-2 text-sm transition focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-50 ${
           invalid
@@ -135,45 +204,7 @@ export default function Select({
         </svg>
       </button>
 
-      {/* Dropdown */}
-      {open && (
-        <ul
-          ref={listboxRef}
-          id={listboxId}
-          role="listbox"
-          aria-label={ariaLabel ?? placeholder}
-          className="absolute z-50 mt-1.5 w-full overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg ring-1 ring-black/5 focus:outline-none"
-          style={{ maxHeight: '14rem', overflowY: 'auto' }}
-        >
-          {options.length === 0 ? (
-            <li className="px-3 py-2.5 text-sm text-gray-400">No options available</li>
-          ) : (
-            options.map(opt => {
-              const isSelected = opt.value === value
-              return (
-                <li
-                  key={opt.value}
-                  role="option"
-                  aria-selected={isSelected}
-                  onClick={() => select(opt.value)}
-                  className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-sm transition-colors ${
-                    isSelected
-                      ? 'bg-teal-50 text-teal-800 font-medium'
-                      : 'text-gray-700 hover:bg-gray-50'
-                  }`}
-                >
-                  <span className="min-w-0 truncate">{opt.label}</span>
-                  {isSelected && (
-                    <svg className="h-4 w-4 shrink-0 text-teal-500" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                    </svg>
-                  )}
-                </li>
-              )
-            })
-          )}
-        </ul>
-      )}
+      {open && typeof document !== 'undefined' && createPortal(dropdown, document.body)}
     </div>
   )
 }

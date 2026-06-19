@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useId } from 'react'
 import { useRealtimeTick } from '@/components/dashboard/RealTimeProvider'
 import type { ProviderListItem, ProviderAdminDetail } from '@/types'
 import { useLabels } from '@/lib/labelsContext'
+import { Input } from '@/components/ui/Input'
 
 interface EditForm {
   practice_name: string
@@ -561,50 +562,50 @@ function ProviderFormFields({
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField id={`${uid}-practice_name`} label="Practice name" required error={errors.practice_name} className="sm:col-span-2">
-          <input id={`${uid}-practice_name`} type="text" value={form.practice_name as string} onChange={(e) => onField('practice_name', e.target.value)} className={inputCls(!!errors.practice_name)} />
+          <Input id={`${uid}-practice_name`} type="text" value={form.practice_name as string} onChange={(e) => onField('practice_name', e.target.value)} invalid={!!errors.practice_name} />
         </FormField>
 
         <FormField id={`${uid}-dentist_first`} label="First name" required error={errors.dentist_first}>
-          <input id={`${uid}-dentist_first`} type="text" value={form.dentist_first as string} onChange={(e) => onField('dentist_first', e.target.value)} className={inputCls(!!errors.dentist_first)} />
+          <Input id={`${uid}-dentist_first`} type="text" value={form.dentist_first as string} onChange={(e) => onField('dentist_first', e.target.value)} invalid={!!errors.dentist_first} />
         </FormField>
 
         <FormField id={`${uid}-dentist_last`} label="Last name" required error={errors.dentist_last}>
-          <input id={`${uid}-dentist_last`} type="text" value={form.dentist_last as string} onChange={(e) => onField('dentist_last', e.target.value)} className={inputCls(!!errors.dentist_last)} />
+          <Input id={`${uid}-dentist_last`} type="text" value={form.dentist_last as string} onChange={(e) => onField('dentist_last', e.target.value)} invalid={!!errors.dentist_last} />
         </FormField>
 
         <FormField id={`${uid}-phone`} label="Phone" required error={errors.phone}>
-          <input id={`${uid}-phone`} type="tel" placeholder="+13105551234" value={form.phone as string} onChange={(e) => onField('phone', e.target.value)} className={inputCls(!!errors.phone)} />
+          <Input id={`${uid}-phone`} type="tel" placeholder="+13105551234" value={form.phone as string} onChange={(e) => onField('phone', e.target.value)} invalid={!!errors.phone} />
         </FormField>
 
         <FormField id={`${uid}-email`} label="Email" required error={errors.email}>
-          <input id={`${uid}-email`} type="email" value={form.email as string} onChange={(e) => onField('email', e.target.value)} className={inputCls(!!errors.email)} />
+          <Input id={`${uid}-email`} type="email" value={form.email as string} onChange={(e) => onField('email', e.target.value)} invalid={!!errors.email} />
         </FormField>
 
         {showAddress && (
           <>
             <FormField id={`${uid}-address_street`} label="Street" required error={errors.address_street} className="sm:col-span-2">
-              <input id={`${uid}-address_street`} type="text" value={(form.address_street as string) ?? ''} onChange={(e) => onField('address_street', e.target.value)} className={inputCls(!!errors.address_street)} />
+              <Input id={`${uid}-address_street`} type="text" value={(form.address_street as string) ?? ''} onChange={(e) => onField('address_street', e.target.value)} invalid={!!errors.address_street} />
             </FormField>
             <FormField id={`${uid}-address_city`} label="City" required error={errors.address_city}>
-              <input id={`${uid}-address_city`} type="text" value={(form.address_city as string) ?? ''} onChange={(e) => onField('address_city', e.target.value)} className={inputCls(!!errors.address_city)} />
+              <Input id={`${uid}-address_city`} type="text" value={(form.address_city as string) ?? ''} onChange={(e) => onField('address_city', e.target.value)} invalid={!!errors.address_city} />
             </FormField>
             <div className="grid grid-cols-2 gap-2">
               <FormField id={`${uid}-address_state`} label="State" required error={errors.address_state}>
-                <input id={`${uid}-address_state`} type="text" maxLength={2} placeholder="CA" value={(form.address_state as string) ?? ''} onChange={(e) => onField('address_state', e.target.value.toUpperCase())} className={inputCls(!!errors.address_state)} />
+                <Input id={`${uid}-address_state`} type="text" maxLength={2} placeholder="CA" value={(form.address_state as string) ?? ''} onChange={(e) => onField('address_state', e.target.value.toUpperCase())} invalid={!!errors.address_state} />
               </FormField>
               <FormField id={`${uid}-address_zip`} label="ZIP" required error={errors.address_zip}>
-                <input id={`${uid}-address_zip`} type="text" inputMode="numeric" maxLength={5} value={(form.address_zip as string) ?? ''} onChange={(e) => onField('address_zip', e.target.value.replace(/\D/g, ''))} className={inputCls(!!errors.address_zip)} />
+                <Input id={`${uid}-address_zip`} type="text" maxLength={5} value={(form.address_zip as string) ?? ''} onChange={(e) => onField('address_zip', e.target.value.replace(/\D/g, ''))} invalid={!!errors.address_zip} />
               </FormField>
             </div>
           </>
         )}
 
         <FormField id={`${uid}-service_radius_miles`} label="Service radius (miles)" required error={errors.service_radius_miles}>
-          <input id={`${uid}-service_radius_miles`} type="number" min={1} max={100} value={form.service_radius_miles as string} onChange={(e) => onField('service_radius_miles', e.target.value)} className={inputCls(!!errors.service_radius_miles)} />
+          <Input id={`${uid}-service_radius_miles`} type="number" min={1} max={100} value={form.service_radius_miles as string} onChange={(e) => onField('service_radius_miles', e.target.value)} invalid={!!errors.service_radius_miles} />
         </FormField>
 
         <FormField id={`${uid}-availability_notes`} label="Availability notes" error={errors.availability_notes}>
-          <input id={`${uid}-availability_notes`} type="text" maxLength={500} placeholder="e.g. Mon–Fri 9 AM–5 PM" value={form.availability_notes as string} onChange={(e) => onField('availability_notes', e.target.value)} className={inputCls(false)} />
+          <Input id={`${uid}-availability_notes`} type="text" maxLength={500} placeholder="e.g. Mon–Fri 9 AM–5 PM" value={form.availability_notes as string} onChange={(e) => onField('availability_notes', e.target.value)} />
         </FormField>
       </div>
 
@@ -703,9 +704,6 @@ function DetailField({ label, value }: { label: string; value: string }) {
   )
 }
 
-function inputCls(hasError: boolean) {
-  return `mt-1 block w-full rounded-lg border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 ${hasError ? 'border-red-400 bg-red-50' : 'border-slate-300 bg-white'}`
-}
 
 function FormField({ id, label, required, error, className, children }: {
   id: string

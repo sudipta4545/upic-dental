@@ -12,6 +12,11 @@ const usPhoneE164 = z
 export const CaseCreateSchema = z
   .object({
     zip: z.string().regex(/^\d{5}$/, 'ZIP code must be exactly 5 digits'),
+    address_street: z.string().max(200).optional(),
+    address_city: z.string().max(100).optional(),
+    address_state: z.string().max(2).optional(),
+    patient_dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    patient_sex: z.enum(['male', 'female', 'other', 'prefer_not_to_say']).optional(),
     issue_categories: z
       .array(IssueCategoryEnum)
       .min(1, 'Select at least one issue type'),

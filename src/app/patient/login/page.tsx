@@ -4,6 +4,7 @@ import { useState, useId, type FormEvent } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { Input } from '@/components/ui/Input'
 
 export default function PatientLoginPage() {
   const router = useRouter()
@@ -63,22 +64,13 @@ export default function PatientLoginPage() {
               <label htmlFor={`${uid}-email`} className="block text-sm font-medium text-slate-700 mb-1.5">
                 Email address
               </label>
-              <input
-                id={`${uid}-email`} type="email" autoComplete="email" required
-                value={email} onChange={(e) => setEmail(e.target.value)} disabled={submitting}
-                placeholder="you@example.com"
-                className="block w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:opacity-60 transition-colors"
-              />
+              <Input id={`${uid}-email`} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} disabled={submitting} placeholder="you@example.com" />
             </div>
             <div className="mb-6">
               <label htmlFor={`${uid}-password`} className="block text-sm font-medium text-slate-700 mb-1.5">
                 Password
               </label>
-              <input
-                id={`${uid}-password`} type="password" autoComplete="current-password" required
-                value={password} onChange={(e) => setPassword(e.target.value)} disabled={submitting}
-                className="block w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:opacity-60 transition-colors"
-              />
+              <Input id={`${uid}-password`} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} disabled={submitting} />
             </div>
             <button
               type="submit" disabled={submitting || !email || !password}

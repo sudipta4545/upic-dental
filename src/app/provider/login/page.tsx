@@ -4,6 +4,7 @@ import { useState, useId, type FormEvent } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { Input } from '@/components/ui/Input'
 
 export default function ProviderLoginPage() {
   const router = useRouter()
@@ -61,12 +62,12 @@ export default function ProviderLoginPage() {
           <form onSubmit={handleSubmit} noValidate aria-label="Provider sign-in">
             <div className="mb-4">
               <label htmlFor={`${uid}-email`} className="block text-sm font-medium text-slate-700">Email address</label>
-              <input id={`${uid}-email`} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} disabled={isSubmitting} placeholder="you@yourpractice.com" className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:opacity-60" />
+              <Input id={`${uid}-email`} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} disabled={isSubmitting} placeholder="you@yourpractice.com" className="mt-1" />
             </div>
 
             <div className="mb-6">
               <label htmlFor={`${uid}-password`} className="block text-sm font-medium text-slate-700">Password</label>
-              <input id={`${uid}-password`} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} disabled={isSubmitting} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:opacity-60" />
+              <Input id={`${uid}-password`} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} disabled={isSubmitting} className="mt-1" />
             </div>
 
             <button type="submit" disabled={isSubmitting || !email || !password} aria-busy={isSubmitting} className="w-full bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 text-white shadow-sm transition-all duration-200 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">

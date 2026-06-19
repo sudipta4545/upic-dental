@@ -3,7 +3,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import type { CaseAdminDetail, CaseNoteEntry } from '@/types'
+import { Textarea } from '@/components/ui/Input'
 import { useLabels } from '@/lib/labelsContext'
+
+// ── Helpers ────────────────────────────────────────────────────────────────────
+
+function calcAge(dob: string): number | null {
+  const birth = new Date(dob)
+  const today = new Date()
+  let age = today.getFullYear() - birth.getFullYear()
+  if (today.getMonth() - birth.getMonth() < 0 ||
+    (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) age--
+  return age >= 0 ? age : null
+}
+
+const SEX_LABEL: Record<string, string> = {
+  male: 'Male', female: 'Female', other: 'Other', prefer_not_to_say: 'Prefer not to say',
+}
 
 // ── Badge maps ─────────────────────────────────────────────────────────────────
 
@@ -86,9 +102,9 @@ function Pill({ cls, children }: { cls: string; children: React.ReactNode }) {
   )
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+function Field({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
-    <div>
+    <div className={className}>
       <dt className="text-[10px] font-bold uppercase tracking-widest text-gray-400">{label}</dt>
       <dd className="mt-0.5 text-sm text-gray-800 break-words">{value}</dd>
     </div>
@@ -137,10 +153,6 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
   // ops actions
   const [actionBusy, setActionBusy]   = useState<string | null>(null) // action key being submitted
   const [actionError, setActionError] = useState<string | null>(null)
-
-  // provider match filters
-  const [matchAvailOnly, setMatchAvailOnly] = useState(false)
-  const [matchMaxDist, setMatchMaxDist]     = useState<number | null>(null)
 
   // notes
   const [notes, setNotes]         = useState<CaseNoteEntry[]>([])
@@ -488,9 +500,25 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                     </div>
                   </div>
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-                    <Field label="Phone" value={data.patient_phone} />
-                    <Field label="ZIP" value={data.patient_zip} />
+                    <Field label="Phone" value={data.patient_user?.phone ?? data.patient_phone} />
                     <Field label="Email" value={data.patient_email} />
+                    {(() => {
+                      const dob = data.patient_dob ?? data.patient_user?.dob
+                      const sex = data.patient_sex ?? data.patient_user?.sex
+                      const addrStreet = data.patient_address_street ?? data.patient_user?.address_street
+                      const addrParts = [
+                        addrStreet,
+                        data.patient_address_city ?? data.patient_user?.address_city,
+                        data.patient_address_state ?? data.patient_user?.address_state,
+                        data.patient_zip,
+                      ].filter(Boolean)
+                      return (<>
+                        {dob && <Field label="DOB" value={new Date(dob).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} />}
+                        {dob && <Field label="Age" value={`${calcAge(dob) ?? '—'} yrs`} />}
+                        {sex && <Field label="Sex" value={SEX_LABEL[sex] ?? sex} />}
+                        <Field label="Address" value={addrParts.join(', ') || '—'} className="col-span-2" />
+                      </>)
+                    })()}
                     <Field label="Insurance" value={data.insurance_text ?? '—'} />
                   </dl>
                 </div>
@@ -581,19 +609,7 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
               )}
 
               {/* ── Provider matches — hidden from provider view ──────────── */}
-              {!isProviderView && data.matches.length > 0 && (() => {
-                const filtered = data.matches.filter((m) => {
-                  if (matchAvailOnly && !m.provider.available) return false
-                  if (matchMaxDist !== null && m.distance_miles > matchMaxDist) return false
-                  return true
-                })
-                const DIST_OPTIONS: { label: string; value: number | null }[] = [
-                  { label: 'All', value: null },
-                  { label: '≤5 mi', value: 5 },
-                  { label: '≤10 mi', value: 10 },
-                  { label: '≤20 mi', value: 20 },
-                ]
-                return (
+              {!isProviderView && data.matches.length > 0 && (
                   <div className="rounded-2xl bg-white border border-gray-100 shadow-sm overflow-hidden">
                     <div className="px-4 pt-4 pb-2">
                       <SectionHeader
@@ -606,43 +622,9 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                           </svg>
                         }
                       />
-                      {/* Filter bar */}
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {/* Available-only toggle */}
-                        <button
-                          onClick={() => setMatchAvailOnly((v) => !v)}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
-                            matchAvailOnly
-                              ? 'bg-teal-500 text-white border-teal-400'
-                              : 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200'
-                          }`}
-                        >
-                          <span className={`h-1.5 w-1.5 rounded-full ${matchAvailOnly ? 'bg-white' : 'bg-teal-400'}`} />
-                          Available only
-                        </button>
-                        {/* Distance filter pills */}
-                        <div className="flex items-center gap-1">
-                          {DIST_OPTIONS.map((opt) => (
-                            <button
-                              key={opt.label}
-                              onClick={() => setMatchMaxDist(opt.value)}
-                              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
-                                matchMaxDist === opt.value
-                                  ? 'bg-violet-500 text-white border-violet-400'
-                                  : 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
                     </div>
                     <div className="divide-y divide-gray-50">
-                      {filtered.length === 0 ? (
-                        <p className="px-4 py-4 text-xs text-gray-400 italic">No matches with current filters.</p>
-                      ) : (
-                        filtered.map((m) => (
+                      {data.matches.map((m) => (
                           <div key={m.id} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors">
                             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">
                               {m.rank}
@@ -679,12 +661,10 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                               )}
                             </div>
                           </div>
-                        ))
-                      )}
+                        ))}
                     </div>
                   </div>
-                )
-              })()}
+              )}
 
               {/* ── Outreach log ──────────────────────────────────────────── */}
               {data.outreach_logs.length > 0 && (
@@ -779,12 +759,7 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                           <div key={n.id} className="px-4 py-3">
                             {isEditing ? (
                               <div className="space-y-2">
-                                <textarea
-                                  value={editNoteBody}
-                                  onChange={(e) => setEditNoteBody(e.target.value)}
-                                  rows={3}
-                                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400 resize-none"
-                                />
+                                <Textarea value={editNoteBody} onChange={(e) => setEditNoteBody(e.target.value)} rows={3} />
                                 {editError && <p className="text-xs text-red-600">{editError}</p>}
                                 <div className="flex gap-2">
                                   <button
@@ -849,14 +824,7 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                   {(showOpsActions || isProviderView) && <div className="px-4 py-3 border-t border-gray-50">
                     {noteOpen ? (
                       <div className="space-y-2">
-                        <textarea
-                          ref={noteRef}
-                          value={noteBody}
-                          onChange={(e) => setNoteBody(e.target.value)}
-                          rows={3}
-                          placeholder="Add a note…"
-                          className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 placeholder-gray-400 focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400 resize-none"
-                        />
+                        <Textarea ref={noteRef} value={noteBody} onChange={(e) => setNoteBody(e.target.value)} rows={3} placeholder="Add a note…" />
                         <label className="flex items-center gap-2 cursor-pointer select-none">
                           <input
                             type="checkbox"
