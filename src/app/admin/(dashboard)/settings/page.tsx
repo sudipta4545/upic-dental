@@ -90,7 +90,7 @@ function SectionCard({ title, description, children }: { title: string; descript
 function ProfileField({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+      <label htmlFor={htmlFor} className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">{label}</label>
       {children}
     </div>
   )
@@ -358,129 +358,155 @@ export default function SettingsPage() {
                 </div>
               ) : (
                 <>
-                  <SectionCard title="Profile Information" description="Update your personal details and contact information.">
-                    <form onSubmit={handleProfileSave} className="space-y-5">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <ProfileField label="Full name" htmlFor="p-name">
-                          <Input id="p-name" type="text" required maxLength={100} value={profileName} onChange={e => setProfileName(e.target.value)} />
-                        </ProfileField>
-                        <ProfileField label="Email address" htmlFor="p-email">
-                          <Input id="p-email" type="email" required maxLength={200} value={profileEmail} onChange={e => setProfileEmail(e.target.value)} />
-                        </ProfileField>
+                  <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden">
+                    <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center shadow-sm">
+                        <svg className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                        </svg>
                       </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <ProfileField label="Date of birth" htmlFor="p-dob">
-                          <DatePicker
-                            id="p-dob"
-                            value={profileDob}
-                            onChange={setProfileDob}
-                            max={new Date().toISOString().slice(0, 10)}
-                            placeholder="Select date"
-                          />
-                        </ProfileField>
-                        <ProfileField label="Age" htmlFor="p-age">
-                          <Input id="p-age" type="text" readOnly value={computeAge(profileDob) !== null ? `${computeAge(profileDob)} years` : '—'} className="bg-gray-100 text-gray-500 cursor-default" />
-                        </ProfileField>
-                        <ProfileField label="Sex" htmlFor="p-sex">
-                          <Select
-                            id="p-sex"
-                            value={profileSex}
-                            onChange={setProfileSex}
-                            placeholder="Select"
-                            options={[
-                              { value: 'male',              label: 'Male' },
-                              { value: 'female',            label: 'Female' },
-                              { value: 'other',             label: 'Other' },
-                              { value: 'prefer_not_to_say', label: 'Prefer not to say' },
-                            ]}
-                          />
-                        </ProfileField>
-                      </div>
-
-                      <ProfileField label="Phone number" htmlFor="p-phone">
-                        <Input id="p-phone" type="tel" maxLength={30} placeholder="(555) 000-0000" value={profilePhone} onChange={e => setProfilePhone(e.target.value)} />
-                      </ProfileField>
-
                       <div>
-                        <p className="text-sm font-medium text-gray-700 mb-2">Address</p>
-                        <div className="space-y-3">
-                          <Input type="text" placeholder="Street address" maxLength={200} value={profileStreet} onChange={e => setProfileStreet(e.target.value)} aria-label="Street address" />
-                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                            <Input type="text" placeholder="City" maxLength={100} value={profileCity} onChange={e => setProfileCity(e.target.value)} aria-label="City" />
-                            <Select
-                              value={profileState}
-                              onChange={setProfileState}
-                              placeholder="State"
-                              aria-label="State"
-                              options={US_STATES.map(s => ({ value: s, label: s }))}
+                        <h2 className="text-sm font-semibold text-gray-900">Profile Information</h2>
+                        <p className="text-xs text-gray-500">Update your personal details and contact information</p>
+                      </div>
+                    </div>
+                    <div className="p-5">
+                      <form onSubmit={handleProfileSave} className="space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <ProfileField label="Full name" htmlFor="p-name">
+                            <Input id="p-name" type="text" required maxLength={100} value={profileName} onChange={e => setProfileName(e.target.value)} />
+                          </ProfileField>
+                          <ProfileField label="Email address" htmlFor="p-email">
+                            <Input id="p-email" type="email" required maxLength={200} value={profileEmail} onChange={e => setProfileEmail(e.target.value)} />
+                          </ProfileField>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                          <ProfileField label="Date of birth" htmlFor="p-dob">
+                            <DatePicker
+                              id="p-dob"
+                              value={profileDob}
+                              onChange={setProfileDob}
+                              max={new Date().toISOString().slice(0, 10)}
+                              placeholder="Select date"
                             />
-                            <Input type="text" placeholder="ZIP" maxLength={10} value={profileZip} onChange={e => setProfileZip(e.target.value)} aria-label="ZIP code" />
+                          </ProfileField>
+                          <ProfileField label="Age" htmlFor="p-age">
+                            <Input id="p-age" type="text" readOnly value={computeAge(profileDob) !== null ? `${computeAge(profileDob)} years` : '—'} className="bg-gray-100 text-gray-500 cursor-default" />
+                          </ProfileField>
+                          <ProfileField label="Sex" htmlFor="p-sex">
+                            <Select
+                              id="p-sex"
+                              value={profileSex}
+                              onChange={setProfileSex}
+                              placeholder="Select"
+                              options={[
+                                { value: 'male',              label: 'Male' },
+                                { value: 'female',            label: 'Female' },
+                                { value: 'other',             label: 'Other' },
+                                { value: 'prefer_not_to_say', label: 'Prefer not to say' },
+                              ]}
+                            />
+                          </ProfileField>
+                        </div>
+
+                        <ProfileField label="Phone number" htmlFor="p-phone">
+                          <Input id="p-phone" type="tel" maxLength={30} placeholder="(555) 000-0000" value={profilePhone} onChange={e => setProfilePhone(e.target.value)} />
+                        </ProfileField>
+
+                        <div>
+                          <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Address</p>
+                          <div className="space-y-3">
+                            <Input type="text" placeholder="Street address" maxLength={200} value={profileStreet} onChange={e => setProfileStreet(e.target.value)} aria-label="Street address" />
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                              <Input type="text" placeholder="City" maxLength={100} value={profileCity} onChange={e => setProfileCity(e.target.value)} aria-label="City" />
+                              <Select
+                                value={profileState}
+                                onChange={setProfileState}
+                                placeholder="State"
+                                aria-label="State"
+                                options={US_STATES.map(s => ({ value: s, label: s }))}
+                              />
+                              <Input type="text" placeholder="ZIP" maxLength={10} value={profileZip} onChange={e => setProfileZip(e.target.value)} aria-label="ZIP code" />
+                            </div>
                           </div>
                         </div>
+
+                        {profileMsg && (
+                          <div role={profileMsg.type === 'error' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-3 text-sm font-medium ${profileMsg.type === 'success' ? 'border-teal-200 bg-gradient-to-r from-teal-50 to-emerald-50 text-teal-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
+                            {profileMsg.text}
+                          </div>
+                        )}
+
+                        <div className="flex justify-end pt-1">
+                          <button
+                            type="submit"
+                            disabled={profileSaving}
+                            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:from-teal-600 hover:to-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed transition"
+                          >
+                            {profileSaving && (
+                              <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                              </svg>
+                            )}
+                            Save changes
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden">
+                    <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-600 to-slate-700 flex items-center justify-center shadow-sm">
+                        <svg className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                        </svg>
                       </div>
-
-                      {profileMsg && (
-                        <p className={`text-sm rounded-lg px-3 py-2 ${profileMsg.type === 'success' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
-                          {profileMsg.text}
-                        </p>
-                      )}
-
-                      <div className="flex justify-end pt-1">
-                        <button
-                          type="submit"
-                          disabled={profileSaving}
-                          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:from-teal-600 hover:to-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed transition"
-                        >
-                          {profileSaving && (
-                            <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                            </svg>
-                          )}
-                          Save changes
-                        </button>
+                      <div>
+                        <h2 className="text-sm font-semibold text-gray-900">Change Password</h2>
+                        <p className="text-xs text-gray-500">Update your login password</p>
                       </div>
-                    </form>
-                  </SectionCard>
-
-                  <SectionCard title="Change Password" description="Update your login password.">
-                    <form onSubmit={handlePasswordSave} className="space-y-4">
-                      <ProfileField label="Current password" htmlFor="p-cur-pw">
-                        <Input id="p-cur-pw" type="password" required autoComplete="current-password" value={curPassword} onChange={e => setCurPassword(e.target.value)} />
-                      </ProfileField>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <ProfileField label="New password" htmlFor="p-new-pw">
-                          <Input id="p-new-pw" type="password" required autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+                    </div>
+                    <div className="p-5">
+                      <form onSubmit={handlePasswordSave} className="space-y-4">
+                        <ProfileField label="Current password" htmlFor="p-cur-pw">
+                          <Input id="p-cur-pw" type="password" required autoComplete="current-password" value={curPassword} onChange={e => setCurPassword(e.target.value)} />
                         </ProfileField>
-                        <ProfileField label="Confirm new password" htmlFor="p-confirm-pw">
-                          <Input id="p-confirm-pw" type="password" required autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
-                        </ProfileField>
-                      </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <ProfileField label="New password" htmlFor="p-new-pw">
+                            <Input id="p-new-pw" type="password" required autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+                          </ProfileField>
+                          <ProfileField label="Confirm new password" htmlFor="p-confirm-pw">
+                            <Input id="p-confirm-pw" type="password" required autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+                          </ProfileField>
+                        </div>
 
-                      {passwordMsg && (
-                        <p className={`text-sm rounded-lg px-3 py-2 ${passwordMsg.type === 'success' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
-                          {passwordMsg.text}
-                        </p>
-                      )}
+                        {passwordMsg && (
+                          <div role={passwordMsg.type === 'error' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-3 text-sm font-medium ${passwordMsg.type === 'success' ? 'border-teal-200 bg-gradient-to-r from-teal-50 to-emerald-50 text-teal-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
+                            {passwordMsg.text}
+                          </div>
+                        )}
 
-                      <div className="flex justify-end pt-1">
-                        <button
-                          type="submit"
-                          disabled={passwordSaving}
-                          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:from-teal-600 hover:to-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed transition"
-                        >
-                          {passwordSaving && (
-                            <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                            </svg>
-                          )}
-                          Update password
-                        </button>
-                      </div>
-                    </form>
-                  </SectionCard>
+                        <div className="flex justify-end pt-1">
+                          <button
+                            type="submit"
+                            disabled={passwordSaving}
+                            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:from-teal-600 hover:to-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed transition"
+                          >
+                            {passwordSaving && (
+                              <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                              </svg>
+                            )}
+                            Update password
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
                 </>
               )
             )}
