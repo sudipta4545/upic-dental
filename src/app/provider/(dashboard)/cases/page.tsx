@@ -66,6 +66,48 @@ function fmtDate(iso: string) {
 
 // ── Update Status Slide-Over ───────────────────────────────────────────────────
 
+const STATUS_ACTIONS = [
+  {
+    status: 'contacted',
+    label: 'Contacted Patient',
+    desc: 'Mark that you have reached out to the patient',
+    icon: (
+      <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
+      </svg>
+    ),
+    iconBg: 'bg-blue-100 text-blue-600',
+    border: 'border-blue-100 hover:border-blue-300 hover:bg-blue-50/50',
+    hidden: (s: string) => ['contacted', 'appointment_scheduled'].includes(s),
+  },
+  {
+    status: 'appointment_scheduled',
+    label: 'Schedule Appointment',
+    desc: 'Set a date and time for the patient visit',
+    icon: (
+      <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+      </svg>
+    ),
+    iconBg: 'bg-violet-100 text-violet-600',
+    border: 'border-violet-100 hover:border-violet-300 hover:bg-violet-50/50',
+    hidden: (s: string) => s === 'appointment_scheduled',
+  },
+  {
+    status: 'closed',
+    label: 'Treatment Done',
+    desc: 'Close the case — patient has been treated',
+    icon: (
+      <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    ),
+    iconBg: 'bg-emerald-100 text-emerald-600',
+    border: 'border-emerald-100 hover:border-emerald-300 hover:bg-emerald-50/50',
+    hidden: () => false,
+  },
+]
+
 function UpdateStatusSlideOver({
   log,
   onClose,
@@ -82,9 +124,12 @@ function UpdateStatusSlideOver({
   const [apptError, setApptError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
+  const urgency = URGENCY[log.case.urgency]
+  const visibleActions = STATUS_ACTIONS.filter(a => !a.hidden(log.case.status))
+
   async function handleUpdateStatus(status: string) {
     if (status === 'appointment_scheduled' && (!apptDate || !apptTime)) {
-      setApptError('Please select an appointment date and time.')
+      setApptError('Please select a date and time.')
       return
     }
     setApptError(null)
@@ -109,94 +154,140 @@ function UpdateStatusSlideOver({
     }
   }
 
-  const statusButtons = [
-    { status: 'contacted',             label: 'Contacted patient',    color: 'from-blue-500 to-indigo-500',   hidden: ['contacted', 'appointment_scheduled'].includes(log.case.status) },
-    { status: 'appointment_scheduled', label: 'Appointment scheduled', color: 'from-violet-500 to-purple-600', hidden: log.case.status === 'appointment_scheduled' },
-    { status: 'closed',                label: '✓ Treatment done',      color: 'from-emerald-500 to-green-600', hidden: false },
-  ].filter(s => !s.hidden)
-
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
 
       {/* Panel */}
       <div className="relative flex h-full w-full max-w-sm flex-col bg-white shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-          <div>
-            <h3 className="text-sm font-bold text-gray-900">Update Case Status</h3>
-            <p className="text-xs text-gray-500 mt-0.5 font-mono">{log.case.case_number}</p>
+
+        {/* Header — dark gradient matching page hero */}
+        <div className="bg-gradient-to-r from-slate-800 via-slate-700 to-slate-800 px-5 py-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400 mb-1">Update Case</p>
+              <h3 className="text-lg font-bold text-white leading-tight">{log.case.case_number}</h3>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {urgency && (
+                  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold border ${urgency.pill}`}>
+                    {urgency.label}
+                  </span>
+                )}
+                {CASE_STATUS[log.case.status] && (
+                  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold border ${CASE_STATUS[log.case.status].pill}`}>
+                    {CASE_STATUS[log.case.status].label}
+                  </span>
+                )}
+              </div>
+            </div>
+            <button
+              onClick={onClose}
+              aria-label="Close"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white transition"
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition"
-            aria-label="Close"
-          >
-            <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
-          {/* Current status badge */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-500">Current status:</span>
-            {CASE_STATUS[log.case.status] ? (
-              <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold border ${CASE_STATUS[log.case.status].pill}`}>
-                {CASE_STATUS[log.case.status].label}
-              </span>
-            ) : (
-              <span className="text-xs font-medium text-gray-700 capitalize">{log.case.status.replace(/_/g, ' ')}</span>
-            )}
-          </div>
+        <div className="flex-1 overflow-y-auto">
 
-          {/* Note */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-              Note <span className="font-normal text-gray-400">(optional)</span>
-            </label>
-            <Textarea
-              rows={3}
-              maxLength={500}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g. Left voicemail, patient will call back…"
-            />
-            <p className="text-right text-[10px] text-gray-400 mt-1">{note.length}/500</p>
-          </div>
-
-          {/* Step 2: date/time after clicking "Appointment scheduled" */}
           {pendingStatus === 'appointment_scheduled' ? (
-            <div className="space-y-3 rounded-xl border border-violet-200 bg-violet-50/60 p-4">
-              <p className="text-xs font-semibold text-violet-700">Set appointment date &amp; time</p>
-              <div className="grid grid-cols-2 gap-3">
+            /* ── Step 2: date & time ── */
+            <div className="px-5 py-5 space-y-4">
+              <div className="flex items-center gap-3 rounded-2xl bg-violet-50 border border-violet-200 px-4 py-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600">
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                  </svg>
+                </div>
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">Date</label>
+                  <p className="text-xs font-bold text-violet-800">Schedule Appointment</p>
+                  <p className="text-[11px] text-violet-600">Choose a date and time for the visit</p>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">Date <span className="text-red-500">*</span></label>
                   <DatePicker value={apptDate} onChange={setApptDate} placeholder="Select date" />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">Time</label>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">Time <span className="text-red-500">*</span></label>
                   <Input type="time" value={apptTime} onChange={(e) => setApptTime(e.target.value)} />
                 </div>
               </div>
-              {apptError && <p className="text-xs text-red-600">{apptError}</p>}
+
+              {apptError && (
+                <p className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-600">{apptError}</p>
+              )}
+
+              {/* Note for appointment */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  Note <span className="font-normal text-gray-400">(optional)</span>
+                </label>
+                <Textarea
+                  rows={3}
+                  maxLength={500}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="e.g. Confirmed via phone, patient should bring ID…"
+                />
+                <p className="text-right text-[10px] text-gray-400 mt-1">{note.length}/500</p>
+              </div>
             </div>
           ) : (
-            /* Step 1: action buttons */
-            <div>
-              <p className="text-xs font-semibold text-gray-700 mb-2">Set new status</p>
-              <div className="flex flex-col gap-2">
-                {statusButtons.map(({ status, label, color }) => (
+            /* ── Step 1: action cards + note ── */
+            <div className="px-5 py-5 space-y-4">
+              {/* Note */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  Note <span className="font-normal text-gray-400">(optional)</span>
+                </label>
+                <Textarea
+                  rows={3}
+                  maxLength={500}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="e.g. Left voicemail, patient will call back…"
+                />
+                <p className="text-right text-[10px] text-gray-400 mt-1">{note.length}/500</p>
+              </div>
+
+              {/* Divider */}
+              <div className="flex items-center gap-3">
+                <div className="flex-1 h-px bg-gray-100" />
+                <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">Choose action</span>
+                <div className="flex-1 h-px bg-gray-100" />
+              </div>
+
+              {/* Action cards */}
+              <div className="space-y-2">
+                {visibleActions.map((action) => (
                   <button
-                    key={status}
-                    onClick={() => status === 'appointment_scheduled' ? setPendingStatus('appointment_scheduled') : handleUpdateStatus(status)}
+                    key={action.status}
+                    onClick={() => action.status === 'appointment_scheduled'
+                      ? setPendingStatus('appointment_scheduled')
+                      : handleUpdateStatus(action.status)
+                    }
                     disabled={saving}
-                    className={`flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r ${color} px-4 py-3 text-sm font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition`}
+                    className={`w-full flex items-center gap-4 rounded-2xl border bg-white px-4 py-3.5 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed ${action.border}`}
                   >
-                    {label}
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${action.iconBg}`}>
+                      {action.icon}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-gray-900">{action.label}</p>
+                      <p className="text-xs text-gray-500 mt-0.5">{action.desc}</p>
+                    </div>
+                    <svg className="h-4 w-4 shrink-0 text-gray-300" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                    </svg>
                   </button>
                 ))}
               </div>
@@ -205,29 +296,38 @@ function UpdateStatusSlideOver({
         </div>
 
         {/* Footer */}
-        {pendingStatus === 'appointment_scheduled' && (
-          <div className="border-t border-gray-100 px-5 py-4 flex gap-2">
+        <div className="border-t border-gray-100 bg-gray-50/80 px-5 py-4 flex gap-2">
+          {pendingStatus === 'appointment_scheduled' ? (
+            <>
+              <button
+                onClick={() => { setPendingStatus(null); setApptDate(''); setApptTime(''); setApptError(null) }}
+                className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-100 transition"
+              >
+                ← Back
+              </button>
+              <button
+                onClick={() => handleUpdateStatus('appointment_scheduled')}
+                disabled={saving}
+                className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-purple-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              >
+                {saving ? (
+                  <svg className="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                ) : null}
+                Confirm Appointment
+              </button>
+            </>
+          ) : (
             <button
-              onClick={() => { setPendingStatus(null); setApptDate(''); setApptTime(''); setApptError(null) }}
-              className="flex-1 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-100 transition"
+              onClick={onClose}
+              className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-100 transition"
             >
-              ← Back
+              Cancel
             </button>
-            <button
-              onClick={() => handleUpdateStatus('appointment_scheduled')}
-              disabled={saving}
-              className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-purple-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition"
-            >
-              {saving && (
-                <svg className="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                </svg>
-              )}
-              Confirm appointment
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   )
