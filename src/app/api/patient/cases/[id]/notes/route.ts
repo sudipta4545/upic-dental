@@ -51,13 +51,13 @@ export async function POST(
       parentId: parsed.data.parentId,
     },
     select: {
-      id: true, body: true, createdAt: true,
+      id: true, authorId: true, body: true, createdAt: true,
       author: { select: { name: true } },
     },
   })
 
   return NextResponse.json(
-    { id: note.id, author: note.author.name, body: note.body, created_at: note.createdAt.toISOString() },
+    { id: note.id, author_id: note.authorId, author: note.author.name, body: note.body, created_at: note.createdAt.toISOString() },
     { status: 201 }
   )
 }

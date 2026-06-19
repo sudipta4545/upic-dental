@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useSession } from 'next-auth/react'
 import type { CaseAdminDetail, CaseNoteEntry } from '@/types'
 import { useLabels } from '@/lib/labelsContext'
 
@@ -124,6 +125,7 @@ const CAN_ASSIGN    = new Set(['new_unassigned', 'matched_outreach_pending', 'ou
 
 export default function CaseSlideOver({ caseId, onClose, showOpsActions = false, isProviderView = false, providerLogId, onRespond }: Props) {
   const { issueLabels } = useLabels()
+  const { data: session } = useSession()
   const [data, setData]         = useState<CaseAdminDetail | null>(null)
   const [loading, setLoading]   = useState(true)
   const [error, setError]       = useState<string | null>(null)
@@ -148,6 +150,11 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
   const [noteSubmitting, setNoteSubmitting] = useState(false)
   const [noteError, setNoteError] = useState<string | null>(null)
   const noteRef = useRef<HTMLTextAreaElement>(null)
+  // edit / delete
+  const [editingNoteId, setEditingNoteId]   = useState<string | null>(null)
+  const [editNoteBody, setEditNoteBody]     = useState('')
+  const [editSubmitting, setEditSubmitting] = useState(false)
+  const [editError, setEditError]           = useState<string | null>(null)
 
   let loadRef: { cancelled: boolean } = { cancelled: false }
 
@@ -322,6 +329,41 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
     } finally {
       setNoteSubmitting(false)
     }
+  }
+
+  async function handleEditNote(noteId: string) {
+    if (!editNoteBody.trim()) return
+    setEditSubmitting(true)
+    setEditError(null)
+    try {
+      const endpoint = isProviderView
+        ? `/api/provider/cases/${caseId}/notes/${noteId}`
+        : `/api/dashboard/cases/${caseId}/notes/${noteId}`
+      const res = await fetch(endpoint, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: editNoteBody.trim() }),
+      })
+      if (!res.ok) {
+        setEditError('Failed to save.')
+        return
+      }
+      const updated = (await res.json()) as CaseNoteEntry
+      setNotes((prev) => prev.map((n) => n.id === noteId ? { ...n, body: updated.body } : n))
+      setEditingNoteId(null)
+    } catch {
+      setEditError('Network error.')
+    } finally {
+      setEditSubmitting(false)
+    }
+  }
+
+  async function handleDeleteNote(noteId: string) {
+    if (!confirm('Delete this note?')) return
+    try {
+      await fetch(`/api/dashboard/cases/${caseId}/notes/${noteId}`, { method: 'DELETE' })
+      setNotes((prev) => prev.filter((n) => n.id !== noteId))
+    } catch { /* non-fatal */ }
   }
 
   async function handleRespond(action: 'accept' | 'decline') {
@@ -730,21 +772,78 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                   </div>
                   {notes.length > 0 && (
                     <div className="divide-y divide-gray-50">
-                      {notes.map((n) => (
-                        <div key={n.id} className="px-4 py-3">
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="text-sm text-gray-800 whitespace-pre-wrap flex-1">{n.body}</p>
-                            {n.follow_up && (
-                              <span className="shrink-0 inline-flex items-center rounded-full bg-teal-50 border border-teal-100 px-2 py-0.5 text-[10px] font-semibold text-teal-700">
-                                Follow-up
-                              </span>
+                      {notes.map((n) => {
+                        const canEdit = showOpsActions || (isProviderView && n.author_id === session?.user?.id)
+                        const isEditing = editingNoteId === n.id
+                        return (
+                          <div key={n.id} className="px-4 py-3">
+                            {isEditing ? (
+                              <div className="space-y-2">
+                                <textarea
+                                  value={editNoteBody}
+                                  onChange={(e) => setEditNoteBody(e.target.value)}
+                                  rows={3}
+                                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400 resize-none"
+                                />
+                                {editError && <p className="text-xs text-red-600">{editError}</p>}
+                                <div className="flex gap-2">
+                                  <button
+                                    onClick={() => handleEditNote(n.id)}
+                                    disabled={editSubmitting || !editNoteBody.trim()}
+                                    className="rounded-lg bg-gradient-to-r from-teal-500 to-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:from-teal-600 hover:to-emerald-700 transition disabled:opacity-40"
+                                  >
+                                    {editSubmitting ? 'Saving…' : 'Save'}
+                                  </button>
+                                  <button
+                                    onClick={() => { setEditingNoteId(null); setEditError(null) }}
+                                    className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50 transition"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <>
+                                <div className="flex items-start justify-between gap-2">
+                                  <p className="text-sm text-gray-800 whitespace-pre-wrap flex-1">{n.body}</p>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    {n.follow_up && (
+                                      <span className="inline-flex items-center rounded-full bg-teal-50 border border-teal-100 px-2 py-0.5 text-[10px] font-semibold text-teal-700">
+                                        Follow-up
+                                      </span>
+                                    )}
+                                    {canEdit && (
+                                      <button
+                                        onClick={() => { setEditingNoteId(n.id); setEditNoteBody(n.body); setEditError(null) }}
+                                        className="rounded p-1 text-gray-400 hover:text-teal-600 hover:bg-gray-100 transition"
+                                        title="Edit note"
+                                      >
+                                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                                          <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                                        </svg>
+                                      </button>
+                                    )}
+                                    {showOpsActions && (
+                                      <button
+                                        onClick={() => handleDeleteNote(n.id)}
+                                        className="rounded p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 transition"
+                                        title="Delete note"
+                                      >
+                                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                                          <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                                        </svg>
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                                <p className="mt-1 text-[10px] text-gray-400">
+                                  {n.author} · {fmtDate(n.created_at)}
+                                </p>
+                              </>
                             )}
                           </div>
-                          <p className="mt-1 text-[10px] text-gray-400">
-                            {n.author} · {fmtDate(n.created_at)}
-                          </p>
-                        </div>
-                      ))}
+                        )
+                      })}
                     </div>
                   )}
                   {(showOpsActions || isProviderView) && <div className="px-4 py-3 border-t border-gray-50">

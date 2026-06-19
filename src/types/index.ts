@@ -125,6 +125,7 @@ export interface OutreachLogEntry {
 
 export interface CaseNoteEntry {
   id: string
+  author_id: string
   author: string
   body: string
   follow_up: boolean
