@@ -3,8 +3,9 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { ProviderOutreachLog } from '@/types'
 import { useLabels } from '@/lib/labelsContext'
-import { Input, Textarea } from '@/components/ui/Input'
+import { Textarea } from '@/components/ui/Input'
 import DatePicker from '@/components/ui/DatePicker'
+import TimePicker from '@/components/ui/TimePicker'
 
 const URGENCY: Record<string, { pill: string; label: string }> = {
   urgent:   { pill: 'bg-red-500 text-white border border-red-400',         label: 'Urgent' },
@@ -139,7 +140,7 @@ function StatusModal({
                 </div>
                 <div>
                   <label className="block text-[10px] text-gray-500 mb-1">Time</label>
-                  <Input type="time" value={apptTime} onChange={(e) => setApptTime(e.target.value)} />
+                  <TimePicker value={apptTime} onChange={setApptTime} />
                 </div>
               </div>
             </div>
@@ -266,7 +267,7 @@ function RescheduleModal({
               </div>
               <div>
                 <label className="block text-[10px] text-gray-500 mb-1">Time</label>
-                <Input type="time" value={apptTime} onChange={(e) => setApptTime(e.target.value)} />
+                <TimePicker value={apptTime} onChange={setApptTime} />
               </div>
             </div>
           </div>

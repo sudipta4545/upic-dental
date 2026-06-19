@@ -4,8 +4,9 @@ import { useState, useEffect, useCallback } from 'react'
 import CaseSlideOver from '@/app/admin/(dashboard)/CaseSlideOver'
 import type { ProviderOutreachLog as OutreachLog } from '@/types'
 import { useLabels } from '@/lib/labelsContext'
-import { Input, Textarea } from '@/components/ui/Input'
+import { Textarea } from '@/components/ui/Input'
 import DatePicker from '@/components/ui/DatePicker'
+import TimePicker from '@/components/ui/TimePicker'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -218,7 +219,7 @@ function UpdateStatusSlideOver({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1.5">Time <span className="text-red-500">*</span></label>
-                  <Input type="time" value={apptTime} onChange={(e) => setApptTime(e.target.value)} />
+                  <TimePicker value={apptTime} onChange={setApptTime} />
                 </div>
               </div>
 
