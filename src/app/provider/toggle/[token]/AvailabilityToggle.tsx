@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useId } from 'react'
+import { Textarea } from '@/components/ui/Input'
 
 interface Props {
   token: string
@@ -119,16 +120,7 @@ export default function AvailabilityToggle({
         >
           Note <span className="font-normal text-slate-400">(optional)</span>
         </label>
-        <textarea
-          id={`${uid}-note`}
-          rows={2}
-          maxLength={200}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="e.g. Extractions only today, back at 2 PM…"
-          className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500"
-          aria-describedby={`${uid}-note-hint`}
-        />
+        <Textarea id={`${uid}-note`} rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Extractions only today, back at 2 PM…" aria-describedby={`${uid}-note-hint`} />
         <p id={`${uid}-note-hint`} className="mt-1 text-right text-xs text-slate-400">
           {note.length}/200
         </p>

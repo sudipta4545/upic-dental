@@ -21,7 +21,7 @@ interface BaseProps {
 }
 
 interface InputProps extends BaseProps {
-  type?: 'text' | 'email' | 'tel' | 'password' | 'number' | 'url'
+  type?: 'text' | 'email' | 'tel' | 'password' | 'number' | 'url' | 'datetime-local'
   value?: string
   defaultValue?: string
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void

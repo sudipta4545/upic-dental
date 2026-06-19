@@ -3,6 +3,7 @@
 import { useState, useEffect, useId } from 'react'
 import type { ProviderOutreachLog as OutreachLog, ProviderProfile } from '@/types'
 import { useLabels } from '@/lib/labelsContext'
+import { Textarea } from '@/components/ui/Input'
 
 const URGENCY_COLOR: Record<string, { pill: string; dot: string }> = {
   urgent:   { pill: 'bg-red-500 text-white border border-red-400',         dot: 'bg-red-500' },
@@ -231,15 +232,7 @@ export default function ProviderHome() {
               <label htmlFor={`${uid}-note`} className="block text-sm font-medium text-gray-700 mb-1.5">
                 Note <span className="font-normal text-gray-400">(optional)</span>
               </label>
-              <textarea
-                id={`${uid}-note`}
-                rows={2}
-                maxLength={200}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="e.g. Extractions only today, back at 2 PM…"
-                className="block w-full rounded-xl border border-slate-200 bg-white/70 backdrop-blur-sm px-3 py-2.5 text-sm text-gray-900 shadow-sm placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"
-              />
+              <Textarea id={`${uid}-note`} rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Extractions only today, back at 2 PM…" />
               <p className="mt-1 text-right text-xs text-slate-400">{note.length}/200</p>
             </div>
 
