@@ -298,7 +298,10 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
     setNoteSubmitting(true)
     setNoteError(null)
     try {
-      const res = await fetch(`/api/dashboard/cases/${caseId}/notes`, {
+      const notesEndpoint = isProviderView
+        ? `/api/provider/cases/${caseId}/notes`
+        : `/api/dashboard/cases/${caseId}/notes`
+      const res = await fetch(notesEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ body: noteBody.trim() }),
@@ -710,7 +713,7 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
               )}
 
               {/* ── Notes ───────────────────────────────────────────────────── */}
-              {(showOpsActions || (isProviderView && notes.length > 0)) && (
+              {(showOpsActions || isProviderView) && (
                 <div className="rounded-2xl bg-white border border-gray-100 shadow-sm overflow-hidden">
                   <div className="px-4 pt-4 pb-2">
                     <SectionHeader
@@ -735,7 +738,7 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                       ))}
                     </div>
                   )}
-                  {showOpsActions && <div className="px-4 py-3 border-t border-gray-50">
+                  {(showOpsActions || isProviderView) && <div className="px-4 py-3 border-t border-gray-50">
                     {noteOpen ? (
                       <div className="space-y-2">
                         <textarea
