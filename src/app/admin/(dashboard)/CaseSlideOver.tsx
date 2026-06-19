@@ -501,23 +501,23 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
                     <Field label="Phone" value={data.patient_user?.phone ?? data.patient_phone} />
                     <Field label="Email" value={data.patient_email} />
-                    {data.patient_user?.dob && (
-                      <Field label="DOB" value={new Date(data.patient_user.dob).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} />
-                    )}
-                    {data.patient_user?.dob && (
-                      <Field label="Age" value={`${calcAge(data.patient_user.dob) ?? '—'} yrs`} />
-                    )}
-                    {data.patient_user?.sex && (
-                      <Field label="Sex" value={SEX_LABEL[data.patient_user.sex] ?? data.patient_user.sex} />
-                    )}
-                    {data.patient_user?.address_street && (
-                      <Field
-                        label="Address"
-                        value={[data.patient_user.address_street, data.patient_user.address_city, data.patient_user.address_state, data.patient_user.address_zip].filter(Boolean).join(', ')}
-                        className="col-span-2"
-                      />
-                    )}
-                    <Field label="ZIP" value={data.patient_zip} />
+                    {(() => {
+                      const dob = data.patient_dob ?? data.patient_user?.dob
+                      const sex = data.patient_sex ?? data.patient_user?.sex
+                      const addrStreet = data.patient_address_street ?? data.patient_user?.address_street
+                      const addrParts = [
+                        addrStreet,
+                        data.patient_address_city ?? data.patient_user?.address_city,
+                        data.patient_address_state ?? data.patient_user?.address_state,
+                        data.patient_zip,
+                      ].filter(Boolean)
+                      return (<>
+                        {dob && <Field label="DOB" value={new Date(dob).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} />}
+                        {dob && <Field label="Age" value={`${calcAge(dob) ?? '—'} yrs`} />}
+                        {sex && <Field label="Sex" value={SEX_LABEL[sex] ?? sex} />}
+                        <Field label="Address" value={addrParts.join(', ') || '—'} className="col-span-2" />
+                      </>)
+                    })()}
                     <Field label="Insurance" value={data.insurance_text ?? '—'} />
                   </dl>
                 </div>

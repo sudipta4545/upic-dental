@@ -13,6 +13,9 @@ import Select from '@/components/ui/Select'
 
 interface FormValues {
   zip: string
+  address_street: string
+  address_city: string
+  address_state: string
   issue_categories: string[]
   issue_other_text: string
   urgency: Urgency | ''
@@ -39,6 +42,14 @@ const URGENCY_OPTIONS: { value: Urgency; label: string; sub: string }[] = [
 const CLIENT_PHOTO_MAX_BYTES = 5 * 1024 * 1024 // 5 MB
 const ACCEPTED_PHOTO_TYPES = ['image/jpeg', 'image/png']
 
+const US_STATES = [
+  'AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA',
+  'HI','ID','IL','IN','IA','KS','KY','LA','ME','MD',
+  'MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ',
+  'NM','NY','NC','ND','OH','OK','OR','PA','RI','SC',
+  'SD','TN','TX','UT','VT','VA','WA','WV','WI','WY','DC',
+]
+
 function normalizePhone(raw: string): string {
   const digits = raw.replace(/\D/g, '')
   if (digits.length === 10) return `+1${digits}`
@@ -49,6 +60,9 @@ function normalizePhone(raw: string): string {
 const clientSchema = z
   .object({
     zip: z.string().regex(/^\d{5}$/, 'Must be a 5-digit ZIP code'),
+    address_street: z.string().max(200).optional().or(z.literal('')),
+    address_city: z.string().max(100).optional().or(z.literal('')),
+    address_state: z.string().max(2).optional().or(z.literal('')),
     issue_categories: z.array(z.string()).min(1, 'Select at least one issue type'),
     issue_other_text: z.string().max(500, 'Max 500 characters').optional(),
     urgency: z.enum(['urgent', 'same_day', 'next_day'], {
@@ -95,6 +109,9 @@ export default function IntakePage() {
 
   const [values, setValues] = useState<FormValues>({
     zip: '',
+    address_street: '',
+    address_city: '',
+    address_state: '',
     issue_categories: [],
     issue_other_text: '',
     urgency: '',
@@ -113,7 +130,9 @@ export default function IntakePage() {
     fetch('/api/patient/me')
       .then((r) => r.json() as Promise<{
         name: string; email: string; phone: string | null;
-        dob: string | null; sex: string | null; addressZip: string | null
+        dob: string | null; sex: string | null;
+        addressStreet: string | null; addressCity: string | null;
+        addressState: string | null; addressZip: string | null
       }>)
       .then((profile) => {
         const [first = '', ...rest] = (profile.name ?? '').split(' ')
@@ -121,13 +140,16 @@ export default function IntakePage() {
         const rawPhone = profile.phone?.replace(/^\+1/, '') ?? ''
         setValues((prev) => ({
           ...prev,
-          patient_first: prev.patient_first || first,
-          patient_last:  prev.patient_last  || last,
-          patient_email: prev.patient_email || (profile.email ?? ''),
-          patient_phone: prev.patient_phone || rawPhone,
-          patient_dob:   prev.patient_dob   || (profile.dob ?? ''),
-          patient_sex:   prev.patient_sex   || (profile.sex ?? ''),
-          zip:           prev.zip           || (profile.addressZip ?? ''),
+          patient_first:  prev.patient_first  || first,
+          patient_last:   prev.patient_last   || last,
+          patient_email:  prev.patient_email  || (profile.email ?? ''),
+          patient_phone:  prev.patient_phone  || rawPhone,
+          patient_dob:    prev.patient_dob    || (profile.dob ?? ''),
+          patient_sex:    prev.patient_sex    || (profile.sex ?? ''),
+          address_street: prev.address_street || (profile.addressStreet ?? ''),
+          address_city:   prev.address_city   || (profile.addressCity ?? ''),
+          address_state:  prev.address_state  || (profile.addressState ?? ''),
+          zip:            prev.zip            || (profile.addressZip ?? ''),
         }))
       })
       .catch(() => undefined)
@@ -227,6 +249,11 @@ export default function IntakePage() {
       urgency: values.urgency || undefined,
       issue_other_text: values.issue_other_text || undefined,
       insurance_text: values.insurance_text || undefined,
+      address_street: values.address_street || undefined,
+      address_city: values.address_city || undefined,
+      address_state: values.address_state || undefined,
+      patient_dob: values.patient_dob || undefined,
+      patient_sex: values.patient_sex || undefined,
     }
 
     const result = clientSchema.safeParse(payload)
@@ -706,30 +733,95 @@ export default function IntakePage() {
           {/* ── Section 3: Location ─────────────────────────────────── */}
           <div className="bg-white/70 backdrop-blur-sm border border-white/50 rounded-xl p-4 sm:p-5 shadow-sm mb-4 sm:mb-6">
             <h2 className="mb-4 text-lg sm:text-xl font-semibold text-gray-900">Your location</h2>
-            <Field
-              id={fieldId('zip')}
-              label="ZIP code"
-              required
-              error={errors.zip}
-              errorId={errorId('zip')}
-            >
-              <input
-                id={fieldId('zip')}
-                name="zip"
-                type="text"
-                inputMode="numeric"
-                pattern="\d{5}"
-                maxLength={5}
-                placeholder="90210"
-                value={values.zip}
-                onChange={(e) => set('zip', e.target.value.replace(/\D/g, '').slice(0, 5))}
-                autoComplete="postal-code"
-                aria-required="true"
-                aria-invalid={!!errors.zip}
-                aria-describedby={errors.zip ? errorId('zip') : undefined}
-                className={inputClass(!!errors.zip)}
-              />
-            </Field>
+            <div className="space-y-4">
+              <Field
+                id={fieldId('address_street')}
+                label="Street address"
+                error={errors.address_street}
+                errorId={errorId('address_street')}
+              >
+                <input
+                  id={fieldId('address_street')}
+                  name="address_street"
+                  type="text"
+                  maxLength={200}
+                  placeholder="123 Main St"
+                  value={values.address_street}
+                  onChange={(e) => set('address_street', e.target.value)}
+                  autoComplete="street-address"
+                  aria-invalid={!!errors.address_street}
+                  aria-describedby={errors.address_street ? errorId('address_street') : undefined}
+                  className={inputClass(!!errors.address_street)}
+                />
+              </Field>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div className="col-span-2 sm:col-span-1">
+                  <Field
+                    id={fieldId('address_city')}
+                    label="City"
+                    error={errors.address_city}
+                    errorId={errorId('address_city')}
+                  >
+                    <input
+                      id={fieldId('address_city')}
+                      name="address_city"
+                      type="text"
+                      maxLength={100}
+                      placeholder="Los Angeles"
+                      value={values.address_city}
+                      onChange={(e) => set('address_city', e.target.value)}
+                      autoComplete="address-level2"
+                      aria-invalid={!!errors.address_city}
+                      aria-describedby={errors.address_city ? errorId('address_city') : undefined}
+                      className={inputClass(!!errors.address_city)}
+                    />
+                  </Field>
+                </div>
+
+                <Field
+                  id={fieldId('address_state')}
+                  label="State"
+                  error={errors.address_state}
+                  errorId={errorId('address_state')}
+                >
+                  <Select
+                    id={fieldId('address_state')}
+                    value={values.address_state}
+                    onChange={(v) => set('address_state', v)}
+                    placeholder="State"
+                    invalid={!!errors.address_state}
+                    aria-describedby={errors.address_state ? errorId('address_state') : undefined}
+                    options={US_STATES.map((s) => ({ value: s, label: s }))}
+                  />
+                </Field>
+
+                <Field
+                  id={fieldId('zip')}
+                  label="ZIP code"
+                  required
+                  error={errors.zip}
+                  errorId={errorId('zip')}
+                >
+                  <input
+                    id={fieldId('zip')}
+                    name="zip"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="\d{5}"
+                    maxLength={5}
+                    placeholder="90210"
+                    value={values.zip}
+                    onChange={(e) => set('zip', e.target.value.replace(/\D/g, '').slice(0, 5))}
+                    autoComplete="postal-code"
+                    aria-required="true"
+                    aria-invalid={!!errors.zip}
+                    aria-describedby={errors.zip ? errorId('zip') : undefined}
+                    className={inputClass(!!errors.zip)}
+                  />
+                </Field>
+              </div>
+            </div>
           </div>
 
           {/* ── Section 4: Contact info ─────────────────────────────── */}

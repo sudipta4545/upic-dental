@@ -25,6 +25,11 @@ model Case {
   patientPhone       String    @map("patient_phone")
   patientEmail       String    @map("patient_email")
   patientZip         String    @map("patient_zip")
+  patientAddressStreet String? @map("patient_address_street")
+  patientAddressCity   String? @map("patient_address_city")
+  patientAddressState  String? @map("patient_address_state")
+  patientDob           DateTime? @map("patient_dob") @db.Date
+  patientSex           String?   @map("patient_sex")
   // PostGIS GEOMETRY — queried via prisma.$queryRaw with ST_Distance / ST_DWithin
   patientLocation    Unsupported("geometry(Point,4326)")? @map("patient_location")
   insuranceText      String?   @map("insurance_text")

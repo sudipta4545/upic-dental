@@ -61,7 +61,9 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
     select: {
       id: true, caseNumber: true, status: true, urgency: true,
       issueCategories: true, issueOtherText: true,
-      patientFirst: true, patientLast: true, patientPhone: true, patientEmail: true, patientZip: true,
+      patientFirst: true, patientLast: true, patientPhone: true, patientEmail: true,
+      patientZip: true, patientAddressStreet: true, patientAddressCity: true, patientAddressState: true,
+      patientDob: true, patientSex: true,
       insuranceText: true, patientId: true,
       createdAt: true, handedOffAt: true, appointmentAt: true, closedAt: true,
       patient: {
@@ -153,18 +155,25 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
             <InfoField label="Name" value={`${c.patientFirst} ${c.patientLast}`} />
             <InfoField label="Phone" value={c.patient?.phone ?? c.patientPhone} />
             <InfoField label="Email" value={c.patientEmail} />
-            {c.patient?.dob && (
-              <InfoField label="Date of Birth" value={c.patient.dob.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} />
-            )}
-            {c.patient?.sex && (
-              <InfoField label="Sex" value={{ male: 'Male', female: 'Female', other: 'Other', prefer_not_to_say: 'Prefer not to say' }[c.patient.sex] ?? c.patient.sex} />
-            )}
-            {c.patient?.addressStreet && (
-              <div className="col-span-2">
-                <dt className="text-xs font-medium text-gray-500">Address</dt>
-                <dd className="mt-0.5 text-gray-800">{[c.patient.addressStreet, c.patient.addressCity, c.patient.addressState, c.patient.addressZip].filter(Boolean).join(', ')}</dd>
-              </div>
-            )}
+            {(() => {
+              const dob = c.patientDob ?? c.patient?.dob
+              const sex = c.patientSex ?? c.patient?.sex
+              const SEX: Record<string, string> = { male: 'Male', female: 'Female', other: 'Other', prefer_not_to_say: 'Prefer not to say' }
+              const addrParts = [
+                c.patientAddressStreet ?? c.patient?.addressStreet,
+                c.patientAddressCity ?? c.patient?.addressCity,
+                c.patientAddressState ?? c.patient?.addressState,
+                c.patientZip,
+              ].filter(Boolean)
+              return (<>
+                {dob && <InfoField label="Date of Birth" value={dob.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} />}
+                {sex && <InfoField label="Sex" value={SEX[sex] ?? sex} />}
+                <div className="col-span-2">
+                  <dt className="text-xs font-medium text-gray-500">Address</dt>
+                  <dd className="mt-0.5 text-gray-800">{addrParts.join(', ') || c.patientZip}</dd>
+                </div>
+              </>)
+            })()}
             {c.insuranceText && <InfoField label="Insurance" value={c.insuranceText} />}
           </dl>
         </div>

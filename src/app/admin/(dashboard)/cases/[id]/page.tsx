@@ -38,6 +38,11 @@ export default async function CaseDetailPage({ params }: Props) {
       patientPhone: true,
       patientEmail: true,
       patientZip: true,
+      patientAddressStreet: true,
+      patientAddressCity: true,
+      patientAddressState: true,
+      patientDob: true,
+      patientSex: true,
       insuranceText: true,
       patient: {
         select: {
@@ -268,19 +273,23 @@ export default async function CaseDetailPage({ params }: Props) {
               <Field label="Name" value={`${c.patientFirst} ${c.patientLast}`} />
               <Field label="Phone" value={c.patient?.phone ?? c.patientPhone} />
               <Field label="Email" value={c.patientEmail} />
-              {c.patient?.dob && (
-                <Field label="DOB" value={c.patient.dob.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} />
-              )}
-              {c.patient?.dob && (
-                <Field label="Age" value={`${calcAge(c.patient.dob) ?? '—'} yrs`} />
-              )}
-              {c.patient?.sex && (
-                <Field label="Sex" value={SEX_LABEL[c.patient.sex] ?? c.patient.sex} />
-              )}
-              {c.patient?.addressStreet && (
-                <Field label="Address" value={[c.patient.addressStreet, c.patient.addressCity, c.patient.addressState, c.patient.addressZip].filter(Boolean).join(', ')} className="col-span-2" />
-              )}
-              <Field label="ZIP" value={c.patientZip} />
+              {(() => {
+                const dob = c.patientDob ?? c.patient?.dob
+                const sex = c.patientSex ?? c.patient?.sex
+                const addrStreet = c.patientAddressStreet ?? c.patient?.addressStreet
+                const addrParts = [
+                  addrStreet,
+                  c.patientAddressCity ?? c.patient?.addressCity,
+                  c.patientAddressState ?? c.patient?.addressState,
+                  c.patientZip,
+                ].filter(Boolean)
+                return (<>
+                  {dob && <Field label="DOB" value={dob.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} />}
+                  {dob && <Field label="Age" value={`${calcAge(dob) ?? '—'} yrs`} />}
+                  {sex && <Field label="Sex" value={SEX_LABEL[sex] ?? sex} />}
+                  <Field label="Address" value={addrParts.join(', ') || c.patientZip} className="col-span-2" />
+                </>)
+              })()}
               <Field label="Insurance" value={c.insuranceText ?? '—'} />
               <Field label="Submitted" value={fmtDate(c.createdAt)} />
             </Grid>
