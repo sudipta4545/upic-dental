@@ -64,6 +64,175 @@ function fmtDate(iso: string) {
   })
 }
 
+// ── Update Status Slide-Over ───────────────────────────────────────────────────
+
+function UpdateStatusSlideOver({
+  log,
+  onClose,
+  onSuccess,
+}: {
+  log: OutreachLog
+  onClose: () => void
+  onSuccess: () => void
+}) {
+  const [note, setNote] = useState('')
+  const [pendingStatus, setPendingStatus] = useState<string | null>(null)
+  const [apptDate, setApptDate] = useState('')
+  const [apptTime, setApptTime] = useState('')
+  const [apptError, setApptError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  async function handleUpdateStatus(status: string) {
+    if (status === 'appointment_scheduled' && (!apptDate || !apptTime)) {
+      setApptError('Please select an appointment date and time.')
+      return
+    }
+    setApptError(null)
+    setSaving(true)
+    const appointmentAt = status === 'appointment_scheduled' && apptDate && apptTime
+      ? new Date(`${apptDate}T${apptTime}`).toISOString()
+      : undefined
+    try {
+      await fetch(`/api/provider/cases/${log.case.id}/update-status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status,
+          note: note.trim() || undefined,
+          ...(appointmentAt ? { appointment_at: appointmentAt } : {}),
+        }),
+      })
+      onSuccess()
+      onClose()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const statusButtons = [
+    { status: 'contacted',             label: 'Contacted patient',    color: 'from-blue-500 to-indigo-500',   hidden: ['contacted', 'appointment_scheduled'].includes(log.case.status) },
+    { status: 'appointment_scheduled', label: 'Appointment scheduled', color: 'from-violet-500 to-purple-600', hidden: log.case.status === 'appointment_scheduled' },
+    { status: 'closed',                label: '✓ Treatment done',      color: 'from-emerald-500 to-green-600', hidden: false },
+  ].filter(s => !s.hidden)
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end">
+      {/* Backdrop */}
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+
+      {/* Panel */}
+      <div className="relative flex h-full w-full max-w-sm flex-col bg-white shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+          <div>
+            <h3 className="text-sm font-bold text-gray-900">Update Case Status</h3>
+            <p className="text-xs text-gray-500 mt-0.5 font-mono">{log.case.case_number}</p>
+          </div>
+          <button
+            onClick={onClose}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition"
+            aria-label="Close"
+          >
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
+          {/* Current status badge */}
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-gray-500">Current status:</span>
+            {CASE_STATUS[log.case.status] ? (
+              <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold border ${CASE_STATUS[log.case.status].pill}`}>
+                {CASE_STATUS[log.case.status].label}
+              </span>
+            ) : (
+              <span className="text-xs font-medium text-gray-700 capitalize">{log.case.status.replace(/_/g, ' ')}</span>
+            )}
+          </div>
+
+          {/* Note */}
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+              Note <span className="font-normal text-gray-400">(optional)</span>
+            </label>
+            <Textarea
+              rows={3}
+              maxLength={500}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g. Left voicemail, patient will call back…"
+            />
+            <p className="text-right text-[10px] text-gray-400 mt-1">{note.length}/500</p>
+          </div>
+
+          {/* Step 2: date/time after clicking "Appointment scheduled" */}
+          {pendingStatus === 'appointment_scheduled' ? (
+            <div className="space-y-3 rounded-xl border border-violet-200 bg-violet-50/60 p-4">
+              <p className="text-xs font-semibold text-violet-700">Set appointment date &amp; time</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] text-gray-500 mb-1">Date</label>
+                  <DatePicker value={apptDate} onChange={setApptDate} placeholder="Select date" />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-gray-500 mb-1">Time</label>
+                  <Input type="time" value={apptTime} onChange={(e) => setApptTime(e.target.value)} />
+                </div>
+              </div>
+              {apptError && <p className="text-xs text-red-600">{apptError}</p>}
+            </div>
+          ) : (
+            /* Step 1: action buttons */
+            <div>
+              <p className="text-xs font-semibold text-gray-700 mb-2">Set new status</p>
+              <div className="flex flex-col gap-2">
+                {statusButtons.map(({ status, label, color }) => (
+                  <button
+                    key={status}
+                    onClick={() => status === 'appointment_scheduled' ? setPendingStatus('appointment_scheduled') : handleUpdateStatus(status)}
+                    disabled={saving}
+                    className={`flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r ${color} px-4 py-3 text-sm font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        {pendingStatus === 'appointment_scheduled' && (
+          <div className="border-t border-gray-100 px-5 py-4 flex gap-2">
+            <button
+              onClick={() => { setPendingStatus(null); setApptDate(''); setApptTime(''); setApptError(null) }}
+              className="flex-1 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-100 transition"
+            >
+              ← Back
+            </button>
+            <button
+              onClick={() => handleUpdateStatus('appointment_scheduled')}
+              disabled={saving}
+              className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-purple-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition"
+            >
+              {saving && (
+                <svg className="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+              )}
+              Confirm appointment
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export default function ProviderCasesPage() {
@@ -75,26 +244,10 @@ export default function ProviderCasesPage() {
   const [activeCaseId, setActiveCaseId] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
   const [respondingId, setRespondingId] = useState<string | null>(null)
-  // id of the log whose status-update panel is open
-  const [updatePanelId, setUpdatePanelId] = useState<string | null>(null)
-  const [updateNote, setUpdateNote] = useState('')
-  const [pendingStatus, setPendingStatus] = useState<string | null>(null)
-  const [apptDate, setApptDate] = useState('')
-  const [apptTime, setApptTime] = useState('')
-  const [apptError, setApptError] = useState<string | null>(null)
-  const [updatingId, setUpdatingId] = useState<string | null>(null)
+  const [updateLog, setUpdateLog] = useState<OutreachLog | null>(null)
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
   const activeLog = activeCaseId ? logs.find((l) => l.case.id === activeCaseId) ?? null : null
-
-  function openUpdatePanel(logId: string) {
-    setUpdatePanelId(logId)
-    setUpdateNote('')
-    setPendingStatus(null)
-    setApptDate('')
-    setApptTime('')
-    setApptError(null)
-  }
 
   async function handleRespond(log: OutreachLog, action: 'accept' | 'decline') {
     setRespondingId(log.id)
@@ -107,37 +260,6 @@ export default function ProviderCasesPage() {
       refresh()
     } finally {
       setRespondingId(null)
-    }
-  }
-
-  async function handleUpdateStatus(log: OutreachLog, status: string) {
-    if (status === 'appointment_scheduled' && (!apptDate || !apptTime)) {
-      setApptError('Please select an appointment date and time.')
-      return
-    }
-    setApptError(null)
-    setUpdatingId(log.id)
-    const appointmentAt = status === 'appointment_scheduled' && apptDate && apptTime
-      ? new Date(`${apptDate}T${apptTime}`).toISOString()
-      : undefined
-    try {
-      await fetch(`/api/provider/cases/${log.case.id}/update-status`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status,
-          note: updateNote.trim() || undefined,
-          ...(appointmentAt ? { appointment_at: appointmentAt } : {}),
-        }),
-      })
-      setUpdatePanelId(null)
-      setUpdateNote('')
-      setPendingStatus(null)
-      setApptDate('')
-      setApptTime('')
-      refresh()
-    } finally {
-      setUpdatingId(null)
     }
   }
 
@@ -423,113 +545,20 @@ export default function ProviderCasesPage() {
 
                       {/* Non-pending actions */}
                       {!isPending && (
-                        <div className="mt-2">
-                          <div className="flex items-center gap-3 flex-wrap">
+                        <div className="mt-2 flex items-center gap-3 flex-wrap">
+                          <button
+                            onClick={() => setActiveCaseId(log.case.id)}
+                            className="text-xs font-medium text-teal-600 hover:text-teal-800 transition-colors"
+                          >
+                            View details →
+                          </button>
+                          {log.status === 'accepted' && log.case.status !== 'closed' && (
                             <button
-                              onClick={() => setActiveCaseId(log.case.id)}
-                              className="text-xs font-medium text-teal-600 hover:text-teal-800 transition-colors"
+                              onClick={() => setUpdateLog(log)}
+                              className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-all duration-200"
                             >
-                              View details →
+                              Update status
                             </button>
-                            {log.status === 'accepted' && log.case.status !== 'closed' && (
-                              updatePanelId === log.id ? (
-                                <button
-                                  onClick={() => setUpdatePanelId(null)}
-                                  className="text-xs font-medium text-slate-400 hover:text-slate-600 transition-colors"
-                                >
-                                  Cancel
-                                </button>
-                              ) : (
-                                <button
-                                  onClick={() => openUpdatePanel(log.id)}
-                                  className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-all duration-200"
-                                >
-                                  Update status
-                                </button>
-                              )
-                            )}
-                          </div>
-
-                          {/* Status update panel */}
-                          {updatePanelId === log.id && log.status === 'accepted' && log.case.status !== 'closed' && (
-                            <div className="mt-3 rounded-xl border border-slate-200 bg-white/90 p-4 shadow-sm space-y-3">
-                              <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Update case status</p>
-
-                              {/* Note field */}
-                              <Textarea rows={2} maxLength={500} value={updateNote} onChange={(e) => setUpdateNote(e.target.value)} placeholder="Add a note (optional) — e.g. Left voicemail, appointment set for Thursday…" />
-                              <p className="text-right text-[10px] text-slate-400 -mt-2">{updateNote.length}/500</p>
-
-                              {/* Step 2: date/time form after clicking "Appointment scheduled" */}
-                              {pendingStatus === 'appointment_scheduled' ? (
-                                <div className="space-y-2 rounded-xl border border-violet-200 bg-violet-50/60 p-3">
-                                  <p className="text-[11px] font-semibold text-violet-700">Set appointment date &amp; time</p>
-                                  <div className="grid grid-cols-2 gap-2">
-                                    <div>
-                                      <label className="block text-[10px] text-slate-500 mb-1">Date</label>
-                                      <DatePicker value={apptDate} onChange={setApptDate} placeholder="Select date" />
-                                    </div>
-                                    <div>
-                                      <label className="block text-[10px] text-slate-500 mb-1">Time</label>
-                                      <Input type="time" value={apptTime} onChange={(e) => setApptTime(e.target.value)} />
-                                    </div>
-                                  </div>
-                                  {apptError && (
-                                    <p className="text-[11px] text-red-600">{apptError}</p>
-                                  )}
-                                  <div className="flex gap-2 pt-1">
-                                    <button
-                                      onClick={() => { setPendingStatus(null); setApptDate(''); setApptTime(''); setApptError(null) }}
-                                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 transition"
-                                    >
-                                      ← Back
-                                    </button>
-                                    <button
-                                      onClick={() => handleUpdateStatus(log, 'appointment_scheduled')}
-                                      disabled={updatingId === log.id}
-                                      className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-500 to-purple-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition"
-                                    >
-                                      {updatingId === log.id && (
-                                        <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
-                                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                                        </svg>
-                                      )}
-                                      Confirm appointment
-                                    </button>
-                                  </div>
-                                </div>
-                              ) : (
-                                /* Step 1: status buttons */
-                                <div className="flex flex-wrap gap-2">
-                                  {[
-                                    { status: 'contacted',             label: 'Contacted patient',     color: 'from-blue-500 to-indigo-500',   hidden: ['contacted', 'appointment_scheduled'].includes(log.case.status) },
-                                    { status: 'appointment_scheduled', label: 'Appointment scheduled',  color: 'from-violet-500 to-purple-600', hidden: log.case.status === 'appointment_scheduled' },
-                                    { status: 'closed',                label: '✓ Treatment done',       color: 'from-emerald-500 to-green-600', hidden: false },
-                                  ].filter(s => !s.hidden).map(({ status, label, color }) => (
-                                    <button
-                                      key={status}
-                                      onClick={() => {
-                                        if (status === 'appointment_scheduled') {
-                                          setPendingStatus('appointment_scheduled')
-                                        } else {
-                                          handleUpdateStatus(log, status)
-                                        }
-                                      }}
-                                      disabled={updatingId === log.id}
-                                      className={`flex items-center gap-1.5 rounded-lg bg-gradient-to-r ${color} px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed`}
-                                    >
-                                      {updatingId === log.id ? (
-                                        <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
-                                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                                        </svg>
-                                      ) : null}
-                                      {label}
-                                    </button>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
                           )}
                         </div>
                       )}
@@ -555,6 +584,15 @@ export default function ProviderCasesPage() {
           isProviderView
           providerLogId={activeLog?.status === 'sent' ? activeLog.id : undefined}
           onRespond={() => { setActiveCaseId(null); refresh() }}
+        />
+      )}
+
+      {/* Update status slide-over */}
+      {updateLog && (
+        <UpdateStatusSlideOver
+          log={updateLog}
+          onClose={() => setUpdateLog(null)}
+          onSuccess={refresh}
         />
       )}
     </div>
