@@ -1544,4 +1544,3 @@ Auto-assignment also fires automatically via `autoAssignDoctorIfSingle()` when a
 ---
 
 *End of PRD — UPIC Emergency Dental Matching Platform v3.1*  
-*Reflects codebase state as of 2026-06-21*
