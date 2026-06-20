@@ -4,8 +4,13 @@ import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 
 const putSchema = z.object({
-  first_name: z.string().trim().min(1).max(50),
-  last_name: z.string().trim().min(1).max(50),
+  first_name:                z.string().trim().min(1).max(50),
+  last_name:                 z.string().trim().min(1).max(50),
+  phone:                     z.string().trim().max(30).optional().nullable(),
+  dob:                       z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+  sex:                       z.enum(['male', 'female', 'other', 'prefer_not_to_say']).optional().nullable(),
+  specialties:               z.array(z.string().trim().min(1)).optional(),
+  accepting_emergency_cases: z.boolean().optional(),
 })
 
 const patchSchema = z.object({
@@ -31,6 +36,11 @@ export async function GET(_req: NextRequest, { params }: Params) {
       id: true,
       firstName: true,
       lastName: true,
+      phone: true,
+      dob: true,
+      sex: true,
+      specialties: true,
+      acceptingEmergencyCases: true,
       active: true,
       createdAt: true,
       provider: { select: { id: true, practiceName: true } },
@@ -43,6 +53,11 @@ export async function GET(_req: NextRequest, { params }: Params) {
     id: doctor.id,
     first_name: doctor.firstName,
     last_name: doctor.lastName,
+    phone: doctor.phone,
+    dob: doctor.dob ? doctor.dob.toISOString().slice(0, 10) : null,
+    sex: doctor.sex,
+    specialties: doctor.specialties,
+    accepting_emergency_cases: doctor.acceptingEmergencyCases,
     active: doctor.active,
     created_at: doctor.createdAt.toISOString(),
     practice_name: doctor.provider.practiceName,
@@ -73,9 +88,19 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const existing = await db.doctor.findUnique({ where: { id }, select: { id: true } })
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
+  const { first_name, last_name, phone, dob, sex, specialties, accepting_emergency_cases } = parsed.data
+
   await db.doctor.update({
     where: { id },
-    data: { firstName: parsed.data.first_name, lastName: parsed.data.last_name },
+    data: {
+      firstName: first_name,
+      lastName: last_name,
+      ...(phone !== undefined && { phone: phone ?? null }),
+      ...(dob !== undefined && { dob: dob ? new Date(dob) : null }),
+      ...(sex !== undefined && { sex: sex ?? null }),
+      ...(specialties !== undefined && { specialties }),
+      ...(accepting_emergency_cases !== undefined && { acceptingEmergencyCases: accepting_emergency_cases }),
+    },
   })
 
   return NextResponse.json({ id })
