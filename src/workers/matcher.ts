@@ -165,6 +165,12 @@ export async function runMatcherJob(job: Job<MatchJobPayload>): Promise<void> {
     CROSS JOIN cases c
     LEFT JOIN provider_capacity pc ON pc.provider_id = p.id
     LEFT JOIN provider_performance pp ON pp.provider_id = p.id
+    -- Business hours: join today's schedule row if one exists.
+    -- Providers with no schedule are treated as always open (backward compat).
+    LEFT JOIN provider_schedules ps
+      ON ps.provider_id = p.id
+      AND ps.day_of_week = EXTRACT(DOW FROM NOW())::int
+      AND ps.active = true
     WHERE c.id = ${caseId}::uuid
       AND p.active = true
       AND p.available = true
@@ -173,6 +179,18 @@ export async function runMatcherJob(job: Job<MatchJobPayload>): Promise<void> {
         p.location::geography,
         c.patient_location::geography,
         p.service_radius_miles * 1609.344
+      )
+      -- Exclude providers that have a schedule for today but are currently closed.
+      -- NULL means no schedule configured → always open.
+      AND (
+        ps.id IS NULL
+        OR (
+          CURRENT_TIME BETWEEN ps.start_time::time AND ps.end_time::time
+          AND NOT (
+            ps.lunch_start IS NOT NULL
+            AND CURRENT_TIME BETWEEN ps.lunch_start::time AND ps.lunch_end::time
+          )
+        )
       )
     ORDER BY p.available_updated_at DESC NULLS LAST
   `

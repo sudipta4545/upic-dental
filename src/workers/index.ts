@@ -6,6 +6,7 @@ import { runOutreachJob } from './outreach'
 import { runNotifierJob } from './notifier'
 import { runFollowupJob } from './followup'
 import { runExpiryCronJob } from './expiryCron'
+import { runPerformanceJob } from './performance'
 
 // pg-boss WorkHandler receives a Job[] batch. processBatch runs them concurrently
 // and logs any individual job failure before re-throwing so pg-boss retries it.
@@ -43,16 +44,19 @@ async function startWorkers(): Promise<void> {
     boss.createQueue('notification'),
     boss.createQueue('followup'),
     boss.createQueue('expiry'),
+    boss.createQueue('performance'),
   ])
 
-  // Register cron schedule (idempotent — pg-boss deduplicates by name)
+  // Register cron schedules (idempotent — pg-boss deduplicates by name)
   await boss.schedule('expiry', '*/5 * * * *')
+  await boss.schedule('performance', '0 2 * * *') // 02:00 UTC nightly
 
   await boss.work<MatchJobPayload>('matching', { localConcurrency: 5 }, processBatch('matching', runMatcherJob))
   await boss.work<OutreachJobPayload>('outreach', { localConcurrency: 5 }, processBatch('outreach', runOutreachJob))
   await boss.work<NotificationJobPayload>('notification', { localConcurrency: 5 }, processBatch('notification', runNotifierJob))
   await boss.work<FollowupJobPayload>('followup', { localConcurrency: 2 }, processBatch('followup', runFollowupJob))
   await boss.work('expiry', { localConcurrency: 1 }, processBatch('expiry', runExpiryCronJob))
+  await boss.work('performance', { localConcurrency: 1 }, processBatch('performance', () => runPerformanceJob()))
 
   boss.on('error', (err: Error) => {
     console.error(JSON.stringify({ level: 'error', event: 'pgboss.error', error: err.message }))
