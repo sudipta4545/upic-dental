@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { validateOutreachToken } from '@/lib/tokens'
 import { enqueueNotification } from '@/lib/queue'
+import { autoAssignDoctorIfSingle } from '@/lib/autoAssignDoctor'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3010'
 
@@ -81,6 +82,9 @@ export async function GET(
       },
     }),
   ])
+
+  // Auto-assign doctor if provider has exactly one
+  await autoAssignDoctorIfSingle(log.id, log.providerId).catch(() => null)
 
   await enqueueNotification(log.caseId)
 

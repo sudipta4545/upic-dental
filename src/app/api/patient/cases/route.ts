@@ -21,7 +21,12 @@ export async function GET() {
       appointmentAt: true,
       closedAt: true,
       acceptedProvider: {
-        select: { practiceName: true, dentistFirst: true, dentistLast: true, addressCity: true, addressState: true },
+        select: {
+          practiceName: true,
+          addressCity: true,
+          addressState: true,
+          doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 },
+        },
       },
     },
   })
@@ -36,13 +41,16 @@ export async function GET() {
     appointment_at:    c.appointmentAt?.toISOString() ?? null,
     closed_at:         c.closedAt?.toISOString() ?? null,
     accepted_provider: c.acceptedProvider
-      ? {
-          practice_name: c.acceptedProvider.practiceName,
-          dentist_first: c.acceptedProvider.dentistFirst,
-          dentist_last:  c.acceptedProvider.dentistLast,
-          address_city:  c.acceptedProvider.addressCity,
-          address_state: c.acceptedProvider.addressState,
-        }
+      ? (() => {
+          const doc = c.acceptedProvider.doctors[0]
+          return {
+            practice_name: c.acceptedProvider.practiceName,
+            dentist_first: doc?.firstName ?? '',
+            dentist_last:  doc?.lastName ?? '',
+            address_city:  c.acceptedProvider.addressCity,
+            address_state: c.acceptedProvider.addressState,
+          }
+        })()
       : null,
   })))
 }

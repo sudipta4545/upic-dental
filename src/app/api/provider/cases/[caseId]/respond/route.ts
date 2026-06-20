@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { notifyNextProvider } from '@/lib/outreachCascade'
 import { enqueueNotification } from '@/lib/queue'
+import { autoAssignDoctorIfSingle } from '@/lib/autoAssignDoctor'
 
 // POST /api/provider/cases/:caseId/respond — accept or decline from provider UI
 export async function POST(
@@ -49,6 +50,8 @@ export async function POST(
   }
 
   if (action === 'accept') {
+    const { doctor_id } = body as Record<string, unknown>
+
     const provider = await db.provider.findUnique({
       where: { id: providerId },
       select: { practiceName: true },
@@ -57,7 +60,11 @@ export async function POST(
     await db.$transaction([
       db.outreachLog.update({
         where: { id: log.id },
-        data: { status: 'accepted', respondedAt: new Date() },
+        data: {
+          status: 'accepted',
+          respondedAt: new Date(),
+          ...(typeof doctor_id === 'string' ? { doctorId: doctor_id } : {}),
+        },
       }),
       db.outreachLog.updateMany({
         where: { caseId, id: { not: log.id }, status: 'sent' },
@@ -77,6 +84,11 @@ export async function POST(
         },
       }),
     ])
+
+    // Auto-assign if no doctor explicitly selected and provider has only one doctor
+    if (typeof doctor_id !== 'string') {
+      await autoAssignDoctorIfSingle(log.id, providerId).catch(() => null)
+    }
 
     await enqueueNotification(caseId)
 

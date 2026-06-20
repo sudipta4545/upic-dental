@@ -90,7 +90,7 @@ async function main() {
       // INSERT with PostGIS geometry — ORM can't render ST_MakePoint
       await db.$executeRaw`
         INSERT INTO providers (
-          id, practice_name, dentist_first, dentist_last,
+          id, practice_name,
           phone, email,
           address_street, address_city, address_state, address_zip,
           location,
@@ -100,7 +100,7 @@ async function main() {
           created_at, updated_at
         ) VALUES (
           gen_random_uuid(),
-          ${p.practice_name}, ${p.dentist_first}, ${p.dentist_last},
+          ${p.practice_name},
           ${p.phone}, ${p.email},
           ${p.address_street}, ${p.address_city}, ${p.address_state}, ${p.address_zip},
           ST_SetSRID(ST_MakePoint(${p.lng}, ${p.lat}), 4326),
@@ -112,9 +112,19 @@ async function main() {
       `
       const created = await db.provider.findFirst({ where: { email: p.email }, select: { id: true } })
       providerId = created!.id
+
+      // Create initial doctor record for this provider
+      await db.doctor.create({ data: { providerId, firstName: p.dentist_first, lastName: p.dentist_last } })
+
       console.warn(`✅ Provider created: ${p.practice_name}`)
     } else {
       providerId = existing.id
+      // Ensure doctor record exists for existing providers (idempotent)
+      const existingDoc = await db.doctor.findFirst({ where: { providerId } })
+      if (!existingDoc) {
+        await db.doctor.create({ data: { providerId, firstName: p.dentist_first, lastName: p.dentist_last } })
+        console.warn(`✅ Doctor migrated for: ${p.practice_name}`)
+      }
       console.warn(`⏭️  Provider exists: ${p.practice_name}`)
     }
 
@@ -131,15 +141,35 @@ async function main() {
         providerId,
       },
     })
+
+    // Ensure a doctor user account exists (login for the doctor portal)
+    const doctorRecord = await db.doctor.findFirst({ where: { providerId }, select: { id: true } })
+    if (doctorRecord) {
+      const doctorEmail = `dr.${p.dentist_last.toLowerCase()}@${p.email.split('@')[1]}`
+      await db.user.upsert({
+        where: { email: doctorEmail },
+        update: {},
+        create: {
+          email: doctorEmail,
+          passwordHash: providerHash,
+          role: 'doctor',
+          name: `${p.dentist_first} ${p.dentist_last}`,
+          active: true,
+          doctorId: doctorRecord.id,
+        },
+      })
+    }
   }
 
   // ── Summary ──────────────────────────────────────────────────────────────────
   const counts = await Promise.all([
     db.user.count({ where: { role: 'ops' } }),
     db.user.count({ where: { role: 'provider' } }),
+    db.user.count({ where: { role: 'doctor' } }),
     db.provider.count(),
+    db.doctor.count(),
   ])
-  console.warn(`\n📊 Database totals: ${counts[0]} ops users, ${counts[1]} provider users, ${counts[2]} provider records`)
+  console.warn(`\n📊 Database totals: ${counts[0]} ops, ${counts[1]} provider, ${counts[2]} doctor users, ${counts[3]} provider records, ${counts[4]} doctor records`)
 }
 
 main()

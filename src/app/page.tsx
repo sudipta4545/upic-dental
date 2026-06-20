@@ -14,12 +14,11 @@ export default async function LandingPage() {
       select: {
         id: true,
         practiceName: true,
-        dentistFirst: true,
-        dentistLast: true,
         addressCity: true,
         addressState: true,
         emergencyServices: true,
         available: true,
+        doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 },
       },
     }),
     getSettings().catch(() => null),

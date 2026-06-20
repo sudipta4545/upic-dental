@@ -46,12 +46,11 @@ export async function GET(
         select: {
           id: true,
           practiceName: true,
-          dentistFirst: true,
-          dentistLast: true,
           phone: true,
           email: true,
           addressCity: true,
           addressState: true,
+          doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 },
         },
       },
       statusHistory: {
@@ -78,11 +77,10 @@ export async function GET(
             select: {
               id: true,
               practiceName: true,
-              dentistFirst: true,
-              dentistLast: true,
               addressCity: true,
               addressState: true,
               available: true,
+              doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 },
             },
           },
         },
@@ -95,12 +93,12 @@ export async function GET(
           status: true,
           sentAt: true,
           respondedAt: true,
+          doctor: { select: { firstName: true, lastName: true } },
           provider: {
             select: {
               id: true,
               practiceName: true,
-              dentistFirst: true,
-              dentistLast: true,
+              doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 },
             },
           },
         },
@@ -178,16 +176,20 @@ export async function GET(
     appointment_at: c.appointmentAt?.toISOString() ?? null,
     closed_at: c.closedAt?.toISOString() ?? null,
     accepted_provider: c.acceptedProvider
-      ? {
-          id: c.acceptedProvider.id,
-          practice_name: c.acceptedProvider.practiceName,
-          dentist_first: c.acceptedProvider.dentistFirst,
-          dentist_last: c.acceptedProvider.dentistLast,
-          phone: c.acceptedProvider.phone,
-          email: c.acceptedProvider.email,
-          address_city: c.acceptedProvider.addressCity,
-          address_state: c.acceptedProvider.addressState,
-        }
+      ? (() => {
+          const assignedDoc = c.outreachLogs.find(l => l.status === 'accepted')?.doctor
+            ?? c.acceptedProvider!.doctors[0]
+          return {
+            id: c.acceptedProvider!.id,
+            practice_name: c.acceptedProvider!.practiceName,
+            dentist_first: assignedDoc?.firstName ?? '',
+            dentist_last: assignedDoc?.lastName ?? '',
+            phone: c.acceptedProvider!.phone,
+            email: c.acceptedProvider!.email,
+            address_city: c.acceptedProvider!.addressCity,
+            address_state: c.acceptedProvider!.addressState,
+          }
+        })()
       : null,
     status_history: c.statusHistory.map((h) => ({
       id: h.id,
@@ -197,35 +199,41 @@ export async function GET(
       note: h.note,
       created_at: h.createdAt.toISOString(),
     })),
-    matches: c.matches.map((m) => ({
-      id: m.id,
-      rank: m.rank,
-      score: Number(m.score),
-      distance_miles: Number(m.distanceMiles),
-      matched_services: m.matchedServices,
-      provider: {
-        id: m.provider.id,
-        practice_name: m.provider.practiceName,
-        dentist_first: m.provider.dentistFirst,
-        dentist_last: m.provider.dentistLast,
-        address_city: m.provider.addressCity,
-        address_state: m.provider.addressState,
-        available: m.provider.available,
-      },
-    })),
-    outreach_logs: c.outreachLogs.map((l) => ({
-      id: l.id,
-      channel: l.channel,
-      status: l.status,
-      sent_at: l.sentAt.toISOString(),
-      responded_at: l.respondedAt?.toISOString() ?? null,
-      provider: {
-        id: l.provider.id,
-        practice_name: l.provider.practiceName,
-        dentist_first: l.provider.dentistFirst,
-        dentist_last: l.provider.dentistLast,
-      },
-    })),
+    matches: c.matches.map((m) => {
+      const doc = m.provider.doctors[0]
+      return {
+        id: m.id,
+        rank: m.rank,
+        score: Number(m.score),
+        distance_miles: Number(m.distanceMiles),
+        matched_services: m.matchedServices,
+        provider: {
+          id: m.provider.id,
+          practice_name: m.provider.practiceName,
+          dentist_first: doc?.firstName ?? '',
+          dentist_last: doc?.lastName ?? '',
+          address_city: m.provider.addressCity,
+          address_state: m.provider.addressState,
+          available: m.provider.available,
+        },
+      }
+    }),
+    outreach_logs: c.outreachLogs.map((l) => {
+      const doc = l.doctor ?? l.provider.doctors[0]
+      return {
+        id: l.id,
+        channel: l.channel,
+        status: l.status,
+        sent_at: l.sentAt.toISOString(),
+        responded_at: l.respondedAt?.toISOString() ?? null,
+        provider: {
+          id: l.provider.id,
+          practice_name: l.provider.practiceName,
+          dentist_first: doc?.firstName ?? '',
+          dentist_last: doc?.lastName ?? '',
+        },
+      }
+    }),
     notes: c.notes.map((n) => ({
       id: n.id,
       author_id: n.authorId,

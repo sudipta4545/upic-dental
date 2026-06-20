@@ -16,8 +16,6 @@ export async function GET() {
     select: {
       id: true,
       practiceName: true,
-      dentistFirst: true,
-      dentistLast: true,
       phone: true,
       email: true,
       addressStreet: true,
@@ -31,6 +29,11 @@ export async function GET() {
       available: true,
       availableUpdatedAt: true,
       availabilityToken: true,
+      doctors: {
+        where: { active: true },
+        select: { id: true, firstName: true, lastName: true, active: true },
+        orderBy: { createdAt: 'asc' },
+      },
       outreachLogs: {
         orderBy: { sentAt: 'desc' },
         select: {
@@ -40,6 +43,9 @@ export async function GET() {
           sentAt: true,
           respondedAt: true,
           tokenExpiresAt: true,
+          doctor: {
+            select: { id: true, firstName: true, lastName: true, active: true },
+          },
           case: {
             select: {
               id: true,
@@ -69,8 +75,7 @@ export async function GET() {
   return NextResponse.json({
     id: p.id,
     practice_name: p.practiceName,
-    dentist_first: p.dentistFirst,
-    dentist_last: p.dentistLast,
+    doctors: p.doctors.map(d => ({ id: d.id, first_name: d.firstName, last_name: d.lastName, active: d.active })),
     phone: p.phone,
     email: p.email,
     address_street: p.addressStreet,
@@ -91,6 +96,9 @@ export async function GET() {
       sent_at: l.sentAt.toISOString(),
       responded_at: l.respondedAt?.toISOString() ?? null,
       token_expires_at: l.tokenExpiresAt?.toISOString() ?? null,
+      doctor: l.doctor
+        ? { id: l.doctor.id, first_name: l.doctor.firstName, last_name: l.doctor.lastName, active: l.doctor.active }
+        : null,
       case: {
         id: l.case.id,
         case_number: l.case.caseNumber,
@@ -106,7 +114,7 @@ export async function GET() {
   })
 }
 
-// PATCH /api/provider/me — update own profile
+// PATCH /api/provider/me — update own profile (practice info only; doctors managed via /api/provider/doctors)
 export async function PATCH(req: NextRequest) {
   const session = await auth()
   if (!session?.user || session.user.role !== 'provider' || !session.user.providerId) {
@@ -127,19 +135,17 @@ export async function PATCH(req: NextRequest) {
   await db.provider.update({
     where: { id: session.user.providerId },
     data: {
-      ...(d.practice_name     !== undefined ? { practiceName: d.practice_name }             : {}),
-      ...(d.dentist_first     !== undefined ? { dentistFirst: d.dentist_first }             : {}),
-      ...(d.dentist_last      !== undefined ? { dentistLast: d.dentist_last }               : {}),
-      ...(d.phone             !== undefined ? { phone: d.phone }                            : {}),
-      ...(d.email             !== undefined ? { email: d.email }                            : {}),
-      ...(d.address_street    !== undefined ? { addressStreet: d.address_street }           : {}),
-      ...(d.address_city      !== undefined ? { addressCity: d.address_city }               : {}),
-      ...(d.address_state     !== undefined ? { addressState: d.address_state }             : {}),
-      ...(d.address_zip       !== undefined ? { addressZip: d.address_zip }                 : {}),
-      ...(d.service_radius_miles !== undefined ? { serviceRadiusMiles: d.service_radius_miles } : {}),
-      ...(d.emergency_services   !== undefined ? { emergencyServices: d.emergency_services }    : {}),
-      ...(d.accepts_new_patients !== undefined ? { acceptsNewPatients: d.accepts_new_patients } : {}),
-      ...(d.availability_notes   !== undefined ? { availabilityNotes: d.availability_notes }    : {}),
+      ...(d.practice_name        !== undefined ? { practiceName: d.practice_name }                : {}),
+      ...(d.phone                !== undefined ? { phone: d.phone }                               : {}),
+      ...(d.email                !== undefined ? { email: d.email }                               : {}),
+      ...(d.address_street       !== undefined ? { addressStreet: d.address_street }              : {}),
+      ...(d.address_city         !== undefined ? { addressCity: d.address_city }                  : {}),
+      ...(d.address_state        !== undefined ? { addressState: d.address_state }                : {}),
+      ...(d.address_zip          !== undefined ? { addressZip: d.address_zip }                    : {}),
+      ...(d.service_radius_miles !== undefined ? { serviceRadiusMiles: d.service_radius_miles }   : {}),
+      ...(d.emergency_services   !== undefined ? { emergencyServices: d.emergency_services }      : {}),
+      ...(d.accepts_new_patients !== undefined ? { acceptsNewPatients: d.accepts_new_patients }   : {}),
+      ...(d.availability_notes   !== undefined ? { availabilityNotes: d.availability_notes }      : {}),
     },
   })
 

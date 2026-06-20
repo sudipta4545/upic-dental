@@ -83,8 +83,6 @@ model CaseStatusHistory {
 model Provider {
   id                 String    @id @default(uuid()) @db.Uuid
   practiceName       String    @map("practice_name")
-  dentistFirst       String    @map("dentist_first")
-  dentistLast        String    @map("dentist_last")
   phone              String
   email              String
   addressStreet      String    @map("address_street")
@@ -108,11 +106,33 @@ model Provider {
   matches       CaseMatch[]
   outreachLogs  OutreachLog[]
   userAccounts  User[]
+  doctors       Doctor[]
 
   // GIST on location and GIN on emergency_services added via raw SQL in migration
   @@index([active, available])
   @@index([availabilityToken])
   @@map("providers")
+}
+
+// ── Doctors ───────────────────────────────────────────────────────────────────
+
+model Doctor {
+  id         String    @id @default(uuid()) @db.Uuid
+  providerId String    @db.Uuid @map("provider_id")
+  firstName  String    @map("first_name")
+  lastName   String    @map("last_name")
+  phone      String?
+  dob        DateTime? @db.Date
+  sex        String?
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  provider     Provider      @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  outreachLogs OutreachLog[]
+  users        User[]
+
+  @@index([providerId, active])
+  @@map("doctors")
 }
 
 // ── Case Matches ──────────────────────────────────────────────────────────────
@@ -143,7 +163,8 @@ model OutreachLog {
   id             String    @id @default(uuid()) @db.Uuid
   caseId         String    @db.Uuid @map("case_id")
   providerId     String    @db.Uuid @map("provider_id")
-  channel        String    // sms | email
+  doctorId       String?   @db.Uuid @map("doctor_id")
+  channel        String    // sms | email | admin
   status         String    @default("sent") // sent | delivered | accepted | declined | expired | filled | failed
   acceptToken    String    @unique @map("accept_token")
   declineToken   String    @unique @map("decline_token")
@@ -155,6 +176,7 @@ model OutreachLog {
 
   case     Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
   provider Provider @relation(fields: [providerId], references: [id])
+  doctor   Doctor?  @relation(fields: [doctorId], references: [id])
 
   @@index([caseId, sentAt(sort: Desc)])
   @@index([providerId])
@@ -201,10 +223,11 @@ model User {
   id            String    @id @default(uuid()) @db.Uuid
   email         String    @unique
   passwordHash  String    @map("password_hash")
-  role          String    @default("ops") // ops | provider | patient
+  role          String    @default("ops") // ops | provider | patient | doctor
   name          String
   active        Boolean   @default(true)
   providerId    String?   @db.Uuid @map("provider_id")
+  doctorId      String?   @db.Uuid @map("doctor_id")
   dob           DateTime? @map("dob") @db.Date
   sex           String?   @map("sex") // male | female | other | prefer_not_to_say
   phone         String?   @map("phone")
@@ -216,6 +239,7 @@ model User {
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
   provider Provider? @relation(fields: [providerId], references: [id])
+  doctor   Doctor?   @relation(fields: [doctorId], references: [id])
   cases    Case[]    @relation("PatientCases")
   notes    CaseNote[]
 

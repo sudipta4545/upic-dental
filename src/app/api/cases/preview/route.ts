@@ -22,8 +22,8 @@ const ZIP_FALLBACK: Record<string, { lat: number; lng: number }> = {
 interface ProviderGeoRow {
   id: string
   practice_name: string
-  dentist_first: string
-  dentist_last: string
+  dentist_first: string | null
+  dentist_last: string | null
   address_city: string
   address_state: string
   phone: string
@@ -89,8 +89,8 @@ export async function POST(req: NextRequest) {
     SELECT
       p.id,
       p.practice_name,
-      p.dentist_first,
-      p.dentist_last,
+      d.first_name AS dentist_first,
+      d.last_name  AS dentist_last,
       p.address_city,
       p.address_state,
       p.phone,
@@ -105,6 +105,13 @@ export async function POST(req: NextRequest) {
         2
       ) AS distance_miles
     FROM providers p
+    LEFT JOIN LATERAL (
+      SELECT first_name, last_name
+      FROM doctors
+      WHERE provider_id = p.id AND active = true
+      ORDER BY created_at ASC
+      LIMIT 1
+    ) d ON true
     WHERE p.active = true
       AND p.available = true
       AND ST_DWithin(
@@ -130,8 +137,8 @@ export async function POST(req: NextRequest) {
     return {
       id: m.providerId,
       practice_name: row.practice_name,
-      dentist_first: row.dentist_first,
-      dentist_last: row.dentist_last,
+      dentist_first: row.dentist_first ?? '',
+      dentist_last: row.dentist_last ?? '',
       address_city: row.address_city,
       address_state: row.address_state,
       phone: row.phone,

@@ -65,7 +65,7 @@ export default async function PatientCasesPage() {
       createdAt: true,
       appointmentAt: true,
       acceptedProvider: {
-        select: { practiceName: true, dentistFirst: true, dentistLast: true, addressCity: true, addressState: true },
+        select: { practiceName: true, addressCity: true, addressState: true, doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 } },
       },
     },
   })

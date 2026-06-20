@@ -61,6 +61,37 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
     }),
 
+    // ── Doctor login ─────────────────────────────────────────────────────────
+    Credentials({
+      id: 'doctor',
+      credentials: {
+        email: { label: 'Email', type: 'email' },
+        password: { label: 'Password', type: 'password' },
+      },
+      async authorize(credentials) {
+        const parsed = credSchema.safeParse(credentials)
+        if (!parsed.success) return null
+
+        const user = await db.user.findUnique({
+          where: { email: parsed.data.email },
+          select: { id: true, email: true, name: true, passwordHash: true, role: true, active: true, doctorId: true },
+        })
+
+        if (!user || !user.active || user.role !== 'doctor' || !user.doctorId) return null
+
+        const valid = await bcrypt.compare(parsed.data.password, user.passwordHash)
+        if (!valid) return null
+
+        return {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: 'doctor',
+          doctorId: user.doctorId,
+        } as never
+      },
+    }),
+
     // ── Provider login ───────────────────────────────────────────────────────
     Credentials({
       id: 'provider',
@@ -122,13 +153,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.role = (user as any).role ?? 'ops'
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         if ((user as any).providerId) token.providerId = (user as any).providerId
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        if ((user as any).doctorId) token.doctorId = (user as any).doctorId
       }
       return token
     },
     session({ session, token }) {
       if (token.id) session.user.id = token.id as string
-      session.user.role = (token.role ?? 'ops') as 'ops' | 'provider' | 'patient'
+      session.user.role = (token.role ?? 'ops') as 'ops' | 'provider' | 'patient' | 'doctor'
       if (token.providerId) session.user.providerId = token.providerId as string
+      if (token.doctorId) session.user.doctorId = token.doctorId as string
       return session
     },
   },

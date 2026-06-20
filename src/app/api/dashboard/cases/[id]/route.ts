@@ -5,6 +5,7 @@ import { db } from '@/lib/db'
 import { enqueueNotification } from '@/lib/queue'
 import { getSocketServer } from '@/lib/socket'
 import { sendFollowupMessages } from '@/lib/sendFollowup'
+import { autoAssignDoctorIfSingle } from '@/lib/autoAssignDoctor'
 
 const FOLLOWUP_WINDOW_DAYS = 7
 
@@ -161,6 +162,13 @@ export async function PATCH(
     where: { caseId: id, providerId: { not: provider_id }, status: 'sent' },
     data: { status: 'filled' },
   })
+
+  // Auto-assign doctor if provider has exactly one
+  const logId = existingLog?.id ?? (await db.outreachLog.findFirst({
+    where: { caseId: id, providerId: provider_id, status: 'accepted' },
+    select: { id: true },
+  }))?.id
+  if (logId) await autoAssignDoctorIfSingle(logId, provider_id).catch(() => null)
 
   await enqueueNotification(id)
 

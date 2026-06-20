@@ -1,0 +1,476 @@
+'use client'
+
+import { useState, useEffect, useCallback } from 'react'
+import CaseSlideOver from '@/app/admin/(dashboard)/CaseSlideOver'
+import type { ProviderOutreachLog as OutreachLog } from '@/types'
+import { useLabels } from '@/lib/labelsContext'
+import { Textarea } from '@/components/ui/Input'
+import DatePicker from '@/components/ui/DatePicker'
+import TimePicker from '@/components/ui/TimePicker'
+
+const TABS = [
+  { label: 'All',                    filter: null,                   by: null   },
+  { label: 'Needs Action',           filter: 'needs_action',         by: 'case' },
+  { label: 'Contacted',              filter: 'contacted',            by: 'case' },
+  { label: 'Appointment Scheduled',  filter: 'appointment_scheduled', by: 'case' },
+  { label: 'Closed',                 filter: 'closed',               by: 'case' },
+] as const
+
+const URGENCY: Record<string, { pill: string; bar: string; label: string }> = {
+  urgent:   { pill: 'bg-red-500 text-white border border-red-400',         bar: 'bg-red-500',   label: 'Urgent' },
+  same_day: { pill: 'bg-amber-400 text-amber-900 border border-amber-300', bar: 'bg-amber-400', label: 'Same-day' },
+  next_day: { pill: 'bg-slate-200 text-slate-700 border border-slate-300', bar: 'bg-slate-400', label: 'Next-day' },
+}
+
+const CASE_STATUS: Record<string, { pill: string; label: string }> = {
+  provider_accepted:     { pill: 'bg-amber-100 text-amber-700 border border-amber-200', label: 'Awaiting contact' },
+  handed_off:            { pill: 'bg-amber-100 text-amber-700 border border-amber-200', label: 'Handed off' },
+  contacted:             { pill: 'bg-blue-100 text-blue-700 border border-blue-200',    label: 'Contacted' },
+  appointment_scheduled: { pill: 'bg-violet-100 text-violet-700 border border-violet-200', label: 'Appt Scheduled' },
+  closed:                { pill: 'bg-emerald-100 text-emerald-700 border border-emerald-200', label: 'Treated' },
+}
+
+const STATUS_ACTIONS = [
+  {
+    status: 'contacted',
+    label: 'Contacted Patient',
+    desc: 'Mark that you have reached out to the patient',
+    iconBg: 'bg-blue-100 text-blue-600',
+    border: 'border-blue-100 hover:border-blue-300 hover:bg-blue-50/50',
+    hidden: (s: string) => ['contacted', 'appointment_scheduled'].includes(s),
+  },
+  {
+    status: 'appointment_scheduled',
+    label: 'Schedule Appointment',
+    desc: 'Set a date and time for the patient visit',
+    iconBg: 'bg-violet-100 text-violet-600',
+    border: 'border-violet-100 hover:border-violet-300 hover:bg-violet-50/50',
+    hidden: (s: string) => s === 'appointment_scheduled',
+  },
+  {
+    status: 'closed',
+    label: 'Treatment Done',
+    desc: 'Close the case — patient has been treated',
+    iconBg: 'bg-emerald-100 text-emerald-600',
+    border: 'border-emerald-100 hover:border-emerald-300 hover:bg-emerald-50/50',
+    hidden: () => false,
+  },
+]
+
+function fmtElapsed(iso: string): string {
+  const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000)
+  if (minutes < 1) return 'Just now'
+  if (minutes < 60) return `${minutes}m ago`
+  const h = Math.floor(minutes / 60), m = minutes % 60
+  return m > 0 ? `${h}h ${m}m ago` : `${h}h ago`
+}
+
+function needsAction(status: string) {
+  return ['provider_accepted', 'handed_off', 'contacted'].includes(status)
+}
+
+// ── Update Status Slide-Over ──────────────────────────────────────────────────
+
+function UpdateStatusSlideOver({
+  log,
+  onClose,
+  onSuccess,
+}: {
+  log: OutreachLog
+  onClose: () => void
+  onSuccess: () => void
+}) {
+  const [note, setNote] = useState('')
+  const [pendingStatus, setPendingStatus] = useState<string | null>(null)
+  const [apptDate, setApptDate] = useState('')
+  const [apptTime, setApptTime] = useState('')
+  const [apptError, setApptError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const urgency = URGENCY[log.case.urgency]
+  const visibleActions = STATUS_ACTIONS.filter(a => !a.hidden(log.case.status))
+
+  async function handleUpdateStatus(status: string) {
+    if (status === 'appointment_scheduled' && (!apptDate || !apptTime)) {
+      setApptError('Please select a date and time.')
+      return
+    }
+    setApptError(null)
+    setSaving(true)
+    const appointmentAt = status === 'appointment_scheduled' && apptDate && apptTime
+      ? new Date(`${apptDate}T${apptTime}`).toISOString()
+      : undefined
+    try {
+      await fetch(`/api/doctor/cases/${log.case.id}/update-status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, note: note.trim() || undefined, ...(appointmentAt ? { appointment_at: appointmentAt } : {}) }),
+      })
+      onSuccess()
+      onClose()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end">
+      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative flex h-full w-full max-w-sm flex-col bg-white shadow-2xl">
+
+        <div className="bg-gradient-to-r from-slate-800 via-slate-700 to-slate-800 px-5 py-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400 mb-1">Update Case</p>
+              <h3 className="text-lg font-bold text-white leading-tight">{log.case.case_number}</h3>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {urgency && <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold border ${urgency.pill}`}>{urgency.label}</span>}
+                {CASE_STATUS[log.case.status] && (
+                  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold border ${CASE_STATUS[log.case.status].pill}`}>
+                    {CASE_STATUS[log.case.status].label}
+                  </span>
+                )}
+              </div>
+            </div>
+            <button onClick={onClose} aria-label="Close" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white transition">
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto">
+          {pendingStatus === 'appointment_scheduled' ? (
+            <div className="px-5 py-5 space-y-4">
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">Date <span className="text-red-500">*</span></label>
+                  <DatePicker value={apptDate} onChange={setApptDate} placeholder="Select date" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">Time <span className="text-red-500">*</span></label>
+                  <TimePicker value={apptTime} onChange={setApptTime} />
+                </div>
+              </div>
+              {apptError && <p className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-600">{apptError}</p>}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Note <span className="font-normal text-gray-400">(optional)</span></label>
+                <Textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Confirmed via phone…" />
+              </div>
+            </div>
+          ) : (
+            <div className="px-5 py-5 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Note <span className="font-normal text-gray-400">(optional)</span></label>
+                <Textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Left voicemail…" />
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="flex-1 h-px bg-gray-100" />
+                <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">Choose action</span>
+                <div className="flex-1 h-px bg-gray-100" />
+              </div>
+              <div className="space-y-2">
+                {visibleActions.map((action) => (
+                  <button
+                    key={action.status}
+                    onClick={() => action.status === 'appointment_scheduled' ? setPendingStatus('appointment_scheduled') : handleUpdateStatus(action.status)}
+                    disabled={saving}
+                    className={`w-full flex items-center gap-4 rounded-2xl border bg-white px-4 py-3.5 text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed ${action.border}`}
+                  >
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${action.iconBg}`}>
+                      <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                        {action.status === 'contacted' && <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />}
+                        {action.status === 'appointment_scheduled' && <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />}
+                        {action.status === 'closed' && <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />}
+                      </svg>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-gray-900">{action.label}</p>
+                      <p className="text-xs text-gray-500 mt-0.5">{action.desc}</p>
+                    </div>
+                    <svg className="h-4 w-4 shrink-0 text-gray-300" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="border-t border-gray-100 bg-gray-50/80 px-5 py-4 flex gap-2">
+          {pendingStatus === 'appointment_scheduled' ? (
+            <>
+              <button onClick={() => { setPendingStatus(null); setApptDate(''); setApptTime(''); setApptError(null) }} className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-100 transition">← Back</button>
+              <button onClick={() => handleUpdateStatus('appointment_scheduled')} disabled={saving} className="flex-1 rounded-xl bg-gradient-to-r from-violet-500 to-purple-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition">
+                {saving ? 'Saving…' : 'Confirm Appointment'}
+              </button>
+            </>
+          ) : (
+            <button onClick={onClose} className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-100 transition">Cancel</button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Main Page ─────────────────────────────────────────────────────────────────
+
+export default function DoctorCasesPage() {
+  const { issueLabels } = useLabels()
+  const [logs, setLogs] = useState<OutreachLog[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState(0)
+  const [activeCaseId, setActiveCaseId] = useState<string | null>(null)
+  const [tick, setTick] = useState(0)
+  const [updateLog, setUpdateLog] = useState<OutreachLog | null>(null)
+  const refresh = useCallback(() => setTick((t) => t + 1), [])
+
+  const activeLog = activeCaseId ? logs.find(l => l.case.id === activeCaseId) ?? null : null
+
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      setLoading(true)
+      setError(null)
+      try {
+        const res = await fetch('/api/doctor/me')
+        if (!res.ok) throw new Error('Failed to load')
+        const data = await res.json()
+        if (!cancelled) setLogs(data.outreach_logs)
+      } catch {
+        if (!cancelled) setError('Could not load cases')
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    load()
+    const timer = setInterval(load, 15_000)
+    return () => { cancelled = true; clearInterval(timer) }
+  }, [tick])
+
+  const tab = TABS[activeTab]
+  const filtered = tab.filter === null
+    ? logs
+    : tab.filter === 'needs_action'
+      ? logs.filter(l => needsAction(l.case.status))
+      : logs.filter(l => l.case.status === tab.filter)
+
+  const counts = {
+    all:                   logs.length,
+    needs_action:          logs.filter(l => needsAction(l.case.status)).length,
+    contacted:             logs.filter(l => l.case.status === 'contacted').length,
+    appointment_scheduled: logs.filter(l => l.case.status === 'appointment_scheduled').length,
+    closed:                logs.filter(l => l.case.status === 'closed').length,
+  }
+  const actionCount = counts.needs_action
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
+
+      <div className="relative overflow-hidden bg-gradient-to-r from-slate-700 via-slate-600 to-slate-700 px-6 pt-8 pb-20 sm:px-8">
+        <div className="absolute -top-8 -right-8 h-48 w-48 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
+        <div className="absolute bottom-0 left-1/4 h-28 w-28 rounded-full bg-indigo-500/10 blur-xl" aria-hidden="true" />
+        <div className="relative">
+          <p className="text-slate-300 text-xs font-semibold uppercase tracking-widest mb-1">Doctor Portal</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white">My Cases</h1>
+          <p className="mt-1 text-slate-300 text-sm">Cases assigned to you</p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            {[
+              { label: 'Total',       value: counts.all,         color: 'bg-white/20 text-white border-white/30' },
+              { label: 'Needs Action', value: actionCount,       color: actionCount > 0 ? 'bg-amber-400/90 text-amber-900 border-amber-300/50' : 'bg-white/20 text-white border-white/30' },
+              { label: 'Upcoming',    value: counts.appointment_scheduled, color: 'bg-indigo-400/90 text-indigo-900 border-indigo-300/50' },
+            ].map(({ label, value, color }) => (
+              <span key={label} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold backdrop-blur-sm ${color}`}>
+                <span className="text-sm font-bold">{value}</span> {label}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="relative px-4 sm:px-6 -mt-12 pb-12 space-y-4">
+
+        {actionCount > 0 && !loading && (
+          <div className="rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 shadow-xl px-5 py-4 flex items-center gap-4">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-md shrink-0">
+              <svg className="h-5 w-5 text-white" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+              </svg>
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-amber-900">{actionCount} case{actionCount !== 1 ? 's' : ''} need{actionCount === 1 ? 's' : ''} attention</p>
+              <p className="text-xs text-amber-700 mt-0.5">Contact the patient and update the status.</p>
+            </div>
+            <button onClick={() => setActiveTab(1)} className="shrink-0 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all">View</button>
+          </div>
+        )}
+
+        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden">
+
+          {/* Tabs */}
+          <div className="flex items-center gap-1.5 p-3 overflow-x-auto scrollbar-none border-b border-gray-100" role="tablist" style={{ WebkitOverflowScrolling: 'touch' }}>
+            {TABS.map(({ label, filter: f }, idx) => {
+              const count = f === null ? counts.all : (counts[f as keyof typeof counts] ?? 0)
+              const isActive = activeTab === idx
+              return (
+                <button
+                  key={idx}
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTab(idx)}
+                  className={`shrink-0 flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 ${
+                    isActive
+                      ? 'bg-gradient-to-r from-indigo-500 to-violet-600 text-white shadow-md'
+                      : 'bg-white/70 text-gray-600 hover:bg-white hover:text-gray-900 border border-white/80'
+                  }`}
+                  style={{ minHeight: '36px' }}
+                >
+                  {label}
+                  {count > 0 && (
+                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}`}>{count}</span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          {error && (
+            <div className="flex items-center justify-between px-5 py-3 bg-red-50/80 border-b border-red-200">
+              <p className="text-sm text-red-700">{error}</p>
+              <button onClick={refresh} className="text-sm font-medium text-red-700 underline">Retry</button>
+            </div>
+          )}
+
+          {loading && filtered.length === 0 && (
+            <div className="py-16 flex flex-col items-center gap-3">
+              <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-violet-600 rounded-2xl flex items-center justify-center shadow-lg">
+                <svg className="h-6 w-6 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+              </div>
+              <p className="text-sm text-gray-500">Loading cases…</p>
+            </div>
+          )}
+
+          {!loading && filtered.length === 0 && (
+            <div className="py-16 flex flex-col items-center gap-3 text-center px-6">
+              <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto">
+                <svg className="h-7 w-7 text-slate-400" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
+                </svg>
+              </div>
+              <p className="text-sm font-medium text-gray-700">No {TABS[activeTab].label.toLowerCase()} cases</p>
+            </div>
+          )}
+
+          {filtered.length > 0 && (
+            <div className="divide-y divide-gray-100/80">
+              {filtered.map((log) => {
+                const urgency = URGENCY[log.case.urgency] ?? URGENCY.next_day
+                const caseStatus = CASE_STATUS[log.case.status]
+                const actionNeeded = needsAction(log.case.status)
+
+                return (
+                  <div
+                    key={log.id}
+                    className={`relative flex gap-0 transition-colors ${actionNeeded ? 'bg-amber-50/30' : 'hover:bg-white/60'}`}
+                  >
+                    <div className={`w-1 shrink-0 ${urgency.bar} opacity-80`} aria-hidden="true" />
+                    <div className="flex-1 px-4 py-4 sm:px-5">
+
+                      <div className="flex items-start justify-between gap-3 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <button
+                            onClick={() => setActiveCaseId(log.case.id)}
+                            className="font-mono text-xs font-bold text-gray-800 bg-gray-100 hover:bg-indigo-100 hover:text-indigo-700 rounded-md px-2 py-0.5 transition-colors"
+                          >
+                            {log.case.case_number}
+                          </button>
+                          <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-sm ${urgency.pill}`}>
+                            {urgency.label}
+                          </span>
+                        </div>
+                        {caseStatus && (
+                          <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-sm ${caseStatus.pill}`}>
+                            {caseStatus.label}
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="mt-1.5 text-sm font-medium text-gray-800">
+                        {log.case.issue_categories.map(i => issueLabels[i] ?? i).join(', ')}
+                      </p>
+
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-gray-500">
+                        <span>ZIP {log.case.patient_zip}</span>
+                        <span className="text-gray-300">·</span>
+                        <span>{fmtElapsed(log.sent_at)}</span>
+                        {log.case.appointment_at && (
+                          <>
+                            <span className="text-gray-300">·</span>
+                            <span className="text-indigo-600 font-medium">
+                              Appt: {new Date(log.case.appointment_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      {log.case.last_note && (
+                        <p className="mt-2 flex items-start gap-1.5 text-xs text-slate-500 italic">
+                          <svg className="h-3.5 w-3.5 shrink-0 mt-px text-slate-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" />
+                          </svg>
+                          {log.case.last_note}
+                        </p>
+                      )}
+
+                      <div className="mt-2 flex items-center gap-3 flex-wrap">
+                        <button
+                          onClick={() => setActiveCaseId(log.case.id)}
+                          className="text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors"
+                        >
+                          View details →
+                        </button>
+                        {log.case.status !== 'closed' && (
+                          <button
+                            onClick={() => setUpdateLog(log)}
+                            className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-all duration-200"
+                          >
+                            Update status
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
+        {!loading && logs.length > 0 && (
+          <p className="text-center text-xs text-gray-400">Refreshes every 15 seconds · {logs.length} total case{logs.length !== 1 ? 's' : ''}</p>
+        )}
+      </div>
+
+      {activeCaseId && (
+        <CaseSlideOver
+          caseId={activeCaseId}
+          onClose={() => setActiveCaseId(null)}
+          isProviderView
+          providerLogId={activeLog?.status === 'sent' ? activeLog.id : undefined}
+          onRespond={() => { setActiveCaseId(null); refresh() }}
+        />
+      )}
+
+      {updateLog && (
+        <UpdateStatusSlideOver
+          log={updateLog}
+          onClose={() => setUpdateLog(null)}
+          onSuccess={refresh}
+        />
+      )}
+    </div>
+  )
+}

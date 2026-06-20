@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import type { ProviderProfile } from '@/types'
+import type { ProviderProfile, Doctor } from '@/types'
 import { useLabels } from '@/lib/labelsContext'
 import { Input } from '@/components/ui/Input'
 
@@ -17,6 +17,18 @@ export default function ProviderSettingsPage() {
   const [profileError, setProfileError] = useState<string | null>(null)
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null)
 
+  // doctors
+  const [doctors, setDoctors] = useState<Doctor[]>([])
+  const [doctorError, setDoctorError] = useState<string | null>(null)
+  const [addFirst, setAddFirst] = useState('')
+  const [addLast, setAddLast] = useState('')
+  const [addSaving, setAddSaving] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editFirst, setEditFirst] = useState('')
+  const [editLast, setEditLast] = useState('')
+  const [editSaving, setEditSaving] = useState(false)
+  const [removingId, setRemovingId] = useState<string | null>(null)
+
   // credentials
   const [credSection, setCredSection] = useState<'none' | 'password' | 'email'>('none')
   const [currentPassword, setCurrentPassword] = useState('')
@@ -28,26 +40,25 @@ export default function ProviderSettingsPage() {
   const [credSuccess, setCredSuccess] = useState<string | null>(null)
 
   useEffect(() => {
-    fetch('/api/provider/me')
-      .then(r => r.json())
-      .then((data: ProviderProfile) => {
-        setProfile(data)
-        setEditForm({
-          practice_name: data.practice_name,
-          dentist_first: data.dentist_first,
-          dentist_last: data.dentist_last,
-          phone: data.phone,
-          email: data.email,
-          address_street: data.address_street,
-          address_city: data.address_city,
-          address_state: data.address_state,
-          address_zip: data.address_zip,
-          service_radius_miles: data.service_radius_miles,
-          emergency_services: data.emergency_services,
-          accepts_new_patients: data.accepts_new_patients,
-        })
+    Promise.all([
+      fetch('/api/provider/me').then(r => r.json()),
+      fetch('/api/provider/doctors').then(r => r.json()),
+    ]).then(([data, docs]: [ProviderProfile, Doctor[]]) => {
+      setProfile(data)
+      setDoctors(docs)
+      setEditForm({
+        practice_name: data.practice_name,
+        phone: data.phone,
+        email: data.email,
+        address_street: data.address_street,
+        address_city: data.address_city,
+        address_state: data.address_state,
+        address_zip: data.address_zip,
+        service_radius_miles: data.service_radius_miles,
+        emergency_services: data.emergency_services,
+        accepts_new_patients: data.accepts_new_patients,
       })
-      .finally(() => setLoading(false))
+    }).finally(() => setLoading(false))
   }, [])
 
   async function handleProfileSave() {
@@ -72,6 +83,72 @@ export default function ProviderSettingsPage() {
       setProfileError(err instanceof Error ? err.message : 'Something went wrong')
     } finally {
       setProfileSaving(false)
+    }
+  }
+
+  async function handleAddDoctor() {
+    if (!addFirst.trim() || !addLast.trim()) return
+    setAddSaving(true)
+    setDoctorError(null)
+    try {
+      const res = await fetch('/api/provider/doctors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ first_name: addFirst.trim(), last_name: addLast.trim() }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data?.error ?? 'Failed to add doctor')
+      setDoctors(d => [...d, data as Doctor])
+      setAddFirst('')
+      setAddLast('')
+    } catch (err) {
+      setDoctorError(err instanceof Error ? err.message : 'Something went wrong')
+    } finally {
+      setAddSaving(false)
+    }
+  }
+
+  function startEditDoctor(doc: Doctor) {
+    setEditingId(doc.id)
+    setEditFirst(doc.first_name)
+    setEditLast(doc.last_name)
+  }
+
+  async function handleSaveDoctor(id: string) {
+    if (!editFirst.trim() || !editLast.trim()) return
+    setEditSaving(true)
+    setDoctorError(null)
+    try {
+      const res = await fetch(`/api/provider/doctors/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ first_name: editFirst.trim(), last_name: editLast.trim() }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data?.error ?? 'Failed to update doctor')
+      setDoctors(d => d.map(x => x.id === id ? data as Doctor : x))
+      setEditingId(null)
+    } catch (err) {
+      setDoctorError(err instanceof Error ? err.message : 'Something went wrong')
+    } finally {
+      setEditSaving(false)
+    }
+  }
+
+  async function handleRemoveDoctor(id: string) {
+    setRemovingId(id)
+    setDoctorError(null)
+    try {
+      const res = await fetch(`/api/provider/doctors/${id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const data = await res.json()
+        throw new Error(data?.error === 'cannot_remove_last_doctor' ? 'At least one doctor is required.' : (data?.error ?? 'Failed to remove'))
+      }
+      setDoctors(d => d.filter(x => x.id !== id))
+    } catch (err) {
+      setDoctorError(err instanceof Error ? err.message : 'Something went wrong')
+    } finally {
+      setRemovingId(null)
     }
   }
 
@@ -167,11 +244,7 @@ export default function ProviderSettingsPage() {
             )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="Practice name" value={editForm.practice_name ?? ''} onChange={v => setEditForm(f => ({ ...f, practice_name: v }))} />
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="First name" value={editForm.dentist_first ?? ''} onChange={v => setEditForm(f => ({ ...f, dentist_first: v }))} />
-                <Field label="Last name" value={editForm.dentist_last ?? ''} onChange={v => setEditForm(f => ({ ...f, dentist_last: v }))} />
-              </div>
+              <Field label="Practice name" value={editForm.practice_name ?? ''} onChange={v => setEditForm(f => ({ ...f, practice_name: v }))} className="sm:col-span-2" />
               <Field label="Phone (+1XXXXXXXXXX)" value={editForm.phone ?? ''} onChange={v => setEditForm(f => ({ ...f, phone: v }))} type="tel" />
               <Field label="Email" value={editForm.email ?? ''} onChange={v => setEditForm(f => ({ ...f, email: v }))} type="email" />
               <Field label="Street address" value={editForm.address_street ?? ''} onChange={v => setEditForm(f => ({ ...f, address_street: v }))} className="sm:col-span-2" />
@@ -228,6 +301,91 @@ export default function ProviderSettingsPage() {
               >
                 {profileSaving ? 'Saving…' : 'Save changes'}
               </button>
+            </div>
+          </div>
+        </div>
+
+        {/* ── Doctors ───────────────────────────────────────────────────────── */}
+        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center shadow-sm">
+              <svg className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 4v6m3-3h-6" />
+              </svg>
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-gray-900">Doctors</h2>
+              <p className="text-xs text-gray-500">Manage doctors at this practice</p>
+            </div>
+          </div>
+
+          <div className="p-5 space-y-3">
+            {doctorError && (
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {doctorError}
+              </div>
+            )}
+
+            {doctors.map((doc) => (
+              <div key={doc.id} className="rounded-xl border border-gray-100 bg-white/60 px-4 py-3">
+                {editingId === doc.id ? (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Input value={editFirst} onChange={e => setEditFirst(e.target.value)} placeholder="First" className="w-32 flex-shrink-0" />
+                    <Input value={editLast} onChange={e => setEditLast(e.target.value)} placeholder="Last" className="w-32 flex-shrink-0" />
+                    <button
+                      onClick={() => handleSaveDoctor(doc.id)}
+                      disabled={editSaving}
+                      className="rounded-lg bg-gradient-to-r from-teal-500 to-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      {editSaving ? 'Saving…' : 'Save'}
+                    </button>
+                    <button
+                      onClick={() => setEditingId(null)}
+                      disabled={editSaving}
+                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-medium text-gray-800">Dr. {doc.first_name} {doc.last_name}</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => startEditDoctor(doc)}
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                        aria-label={`Edit Dr. ${doc.last_name}`}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => handleRemoveDoctor(doc.id)}
+                        disabled={removingId === doc.id || doctors.length <= 1}
+                        title={doctors.length <= 1 ? 'At least one doctor required' : undefined}
+                        className="rounded-lg border border-red-100 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                        aria-label={`Remove Dr. ${doc.last_name}`}
+                      >
+                        {removingId === doc.id ? '…' : 'Remove'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+
+            <div className="rounded-xl border border-dashed border-gray-200 bg-white/40 px-4 py-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Add doctor</p>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Input value={addFirst} onChange={e => setAddFirst(e.target.value)} placeholder="First name" className="w-36 flex-shrink-0" />
+                <Input value={addLast} onChange={e => setAddLast(e.target.value)} placeholder="Last name" className="w-36 flex-shrink-0" />
+                <button
+                  onClick={handleAddDoctor}
+                  disabled={addSaving || !addFirst.trim() || !addLast.trim()}
+                  className="rounded-lg bg-gradient-to-r from-teal-500 to-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {addSaving ? 'Adding…' : 'Add'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
