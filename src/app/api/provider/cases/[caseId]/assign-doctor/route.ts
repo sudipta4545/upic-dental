@@ -48,7 +48,7 @@ export async function POST(
   // Step 2: verify doctor belongs to this provider
   const doctor = await db.doctor.findFirst({
     where: { id: doctor_id, providerId, active: true },
-    select: { id: true },
+    select: { id: true, firstName: true, lastName: true },
   })
   if (!doctor) return NextResponse.json({ error: 'doctor_not_found' }, { status: 404 })
 
@@ -66,6 +66,12 @@ export async function POST(
       select: { id: true },
     })
 
+    // Update OutreachLog.doctorId so case-detail lookups reflect the latest assignment
+    await tx.outreachLog.updateMany({
+      where: { caseId, providerId, status: 'accepted' },
+      data: { doctorId: doctor_id },
+    })
+
     // Update Case.status to 'doctor_assigned' only when currently 'provider_accepted'
     const updated = await tx.case.updateMany({
       where: { id: caseId, status: 'provider_accepted' },
@@ -80,6 +86,7 @@ export async function POST(
           fromStatus: 'provider_accepted',
           toStatus: 'doctor_assigned',
           changedBy: `provider:${providerId}`,
+          note: `Doctor assigned: Dr. ${doctor.firstName} ${doctor.lastName}${reason ? ` — ${reason}` : ''}`,
         },
       })
     }

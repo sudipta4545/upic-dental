@@ -97,6 +97,7 @@ export interface StatusHistoryEntry {
   from_status: CaseStatus | null
   to_status: CaseStatus
   changed_by: string
+  actor_type: string
   note: string | null
   created_at: string
 }
@@ -404,6 +405,7 @@ export interface CaseAdminDetail {
     from_status: string | null
     to_status: string
     changed_by: string
+    actor_type: string
     note: string | null
     created_at: string
   }[]

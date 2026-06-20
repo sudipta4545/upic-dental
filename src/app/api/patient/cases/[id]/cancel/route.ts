@@ -31,7 +31,7 @@ export async function POST(
   await db.$transaction([
     db.case.update({ where: { id }, data: { status: 'patient_cancelled' } }),
     db.caseStatusHistory.create({
-      data: { caseId: id, fromStatus: c.status, toStatus: 'patient_cancelled', changedBy: `patient:${session.user.id}` },
+      data: { caseId: id, fromStatus: c.status, toStatus: 'patient_cancelled', changedBy: `patient:${session.user.id}`, note: 'Appointment cancelled by patient' },
     }),
   ])
 

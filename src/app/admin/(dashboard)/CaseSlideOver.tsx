@@ -884,22 +884,51 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                     }
                   />
                   <ol className="relative ml-2.5 border-l-2 border-gray-100 space-y-4 pl-5">
-                    {data.status_history.map((h, idx) => (
-                      <li key={h.id} className="relative">
-                        <span className={`absolute -left-[22px] flex h-4 w-4 items-center justify-center rounded-full ring-4 ring-white ${idx === 0 ? 'bg-gradient-to-br from-teal-500 to-emerald-600 shadow-sm' : 'bg-gray-200'}`} aria-hidden="true">
-                          {idx === 0 && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
-                        </span>
-                        <p className="text-sm font-semibold text-gray-800">
-                          {h.from_status
-                            ? `${STATUS_LABEL[h.from_status] ?? h.from_status} → ${STATUS_LABEL[h.to_status] ?? h.to_status}`
-                            : STATUS_LABEL[h.to_status] ?? h.to_status}
-                        </p>
-                        <p className="text-xs text-gray-500 mt-0.5">
-                          {fmtDate(h.created_at)} · <span className="font-medium">{h.changed_by}</span>
-                        </p>
-                        {h.note && <p className="mt-0.5 text-xs italic text-gray-600">{h.note}</p>}
-                      </li>
-                    ))}
+                    {data.status_history.map((h, idx) => {
+                      const actorType = (h as { actor_type?: string }).actor_type ?? h.changed_by.split(':')[0]
+                      const actorColors: Record<string, string> = {
+                        provider: 'bg-indigo-100 text-indigo-600',
+                        patient:  'bg-violet-100 text-violet-600',
+                        ops:      'bg-teal-100 text-teal-600',
+                        doctor:   'bg-sky-100 text-sky-600',
+                        system:   'bg-gray-100 text-gray-500',
+                      }
+                      const dotColors: Record<string, string> = {
+                        provider: 'bg-indigo-400',
+                        patient:  'bg-violet-400',
+                        ops:      'bg-teal-500',
+                        doctor:   'bg-sky-400',
+                        system:   'bg-gray-300',
+                      }
+                      const pillColor = actorColors[actorType] ?? 'bg-gray-100 text-gray-500'
+                      const dotColor  = idx === 0 ? 'bg-gradient-to-br from-teal-500 to-emerald-600 shadow-sm' : (dotColors[actorType] ?? 'bg-gray-200')
+                      return (
+                        <li key={h.id} className="relative">
+                          <span className={`absolute -left-[22px] flex h-4 w-4 items-center justify-center rounded-full ring-4 ring-white ${dotColor}`} aria-hidden="true">
+                            {idx === 0 && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                          </span>
+                          <p className="text-sm font-semibold text-gray-800">
+                            {h.from_status
+                              ? `${STATUS_LABEL[h.from_status] ?? h.from_status} → ${STATUS_LABEL[h.to_status] ?? h.to_status}`
+                              : STATUS_LABEL[h.to_status] ?? h.to_status}
+                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs text-gray-400">{fmtDate(h.created_at)}</span>
+                            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${pillColor}`}>
+                              {h.changed_by}
+                            </span>
+                          </div>
+                          {h.note && (
+                            <div className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-gray-50 border border-gray-100 px-2.5 py-1.5">
+                              <svg className="h-3 w-3 shrink-0 mt-px text-gray-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" />
+                              </svg>
+                              <p className="text-xs text-gray-600">{h.note}</p>
+                            </div>
+                          )}
+                        </li>
+                      )
+                    })}
                   </ol>
                 </div>
               )}
