@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react'
 interface CapacityData {
   daily_capacity: number
   weekly_capacity: number
-  max_simultaneous_cases: number
+  max_open_cases: number
   same_day_slots: number
   current_open_cases: number
 }
@@ -17,7 +17,7 @@ export default function ProviderCapacityPage() {
   const [form, setForm] = useState({
     daily_capacity: 1,
     weekly_capacity: 1,
-    max_simultaneous_cases: 1,
+    max_open_cases: 1,
     same_day_slots: 0,
   })
 
@@ -28,12 +28,13 @@ export default function ProviderCapacityPage() {
   useEffect(() => {
     fetch('/api/provider/capacity')
       .then(r => r.json())
-      .then((d: CapacityData) => {
+      .then((res: { capacity: CapacityData }) => {
+        const d = res.capacity
         setData(d)
         setForm({
           daily_capacity: d.daily_capacity,
           weekly_capacity: d.weekly_capacity,
-          max_simultaneous_cases: d.max_simultaneous_cases,
+          max_open_cases: d.max_open_cases,
           same_day_slots: d.same_day_slots,
         })
       })
@@ -61,9 +62,9 @@ export default function ProviderCapacityPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       })
-      const json = await res.json()
+      const json: { error?: string; capacity?: CapacityData } = await res.json()
       if (!res.ok) throw new Error(json?.error ?? 'Save failed')
-      setData(prev => prev ? { ...prev, ...form } : { ...form, current_open_cases: 0 })
+      if (json.capacity) setData(json.capacity)
       setSaveSuccess('Capacity settings saved.')
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Something went wrong')
@@ -213,9 +214,9 @@ export default function ProviderCapacityPage() {
               <NumField
                 label="Max Simultaneous Open Cases"
                 hint="Cases open at any one time"
-                value={form.max_simultaneous_cases}
+                value={form.max_open_cases}
                 min={1}
-                onChange={v => setField('max_simultaneous_cases', v, 1)}
+                onChange={v => setField('max_open_cases', v, 1)}
               />
               <NumField
                 label="Same-Day Emergency Slots"

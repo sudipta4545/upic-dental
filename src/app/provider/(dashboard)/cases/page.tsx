@@ -41,6 +41,7 @@ const OUTREACH: Record<string, { pill: string; label: string }> = {
 const CASE_STATUS: Record<string, { pill: string; label: string }> = {
   contacted:             { pill: 'bg-blue-100 text-blue-700 border border-blue-200',     label: 'Contacted' },
   appointment_scheduled: { pill: 'bg-violet-100 text-violet-700 border border-violet-200', label: 'Appointment Scheduled' },
+  appointment_confirmed: { pill: 'bg-indigo-100 text-indigo-700 border border-indigo-200',  label: 'Appointment Confirmed' },
   closed:                { pill: 'bg-emerald-100 text-emerald-700 border border-emerald-200', label: 'Treated' },
 }
 

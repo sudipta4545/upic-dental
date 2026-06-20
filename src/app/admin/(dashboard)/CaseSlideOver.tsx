@@ -45,16 +45,24 @@ const STATUS_BADGE: Record<string, string> = {
   no_acceptance:           'bg-red-500 text-white border border-red-400',
   accepted:                'bg-teal-500 text-white border border-teal-400',
   provider_accepted:       'bg-teal-500 text-white border border-teal-400',
+  doctor_assigned:         'bg-teal-500 text-white border border-teal-400',
   handed_off:              'bg-green-500 text-white border border-green-400',
+  contacted:               'bg-blue-500 text-white border border-blue-400',
+  appointment_scheduled:   'bg-violet-500 text-white border border-violet-400',
+  appointment_confirmed:   'bg-indigo-500 text-white border border-indigo-400',
   closed:                  'bg-slate-300 text-slate-700 border border-slate-400',
   duplicate:               'bg-slate-300 text-slate-700 border border-slate-400',
+  patient_cancelled:       'bg-rose-100 text-rose-700 border border-rose-200',
+  patient_unreachable:     'bg-orange-100 text-orange-700 border border-orange-200',
 }
 const STATUS_LABEL: Record<string, string> = {
   new_unassigned: 'New', matched_outreach_pending: 'Outreach', outreach_expired: 'Expired',
   no_match: 'No Match', no_acceptance: 'No Acceptance', accepted: 'Accepted',
-  provider_accepted: 'Provider Accepted', handed_off: 'Handed Off',
-  contacted: 'Contacted', appointment_scheduled: 'Appointment Scheduled',
+  provider_accepted: 'Provider Accepted', doctor_assigned: 'Doctor Assigned',
+  handed_off: 'Handed Off', contacted: 'Contacted',
+  appointment_scheduled: 'Appointment Scheduled', appointment_confirmed: 'Appointment Confirmed',
   closed: 'Closed', duplicate: 'Duplicate',
+  patient_cancelled: 'Patient Cancelled', patient_unreachable: 'Patient Unreachable',
 }
 // Opaque variants for use on the teal gradient header
 const URGENCY_HEADER: Record<string, string> = {

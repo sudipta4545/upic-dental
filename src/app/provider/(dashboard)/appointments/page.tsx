@@ -18,10 +18,11 @@ const CASE_STATUS: Record<string, { label: string; pill: string }> = {
   handed_off:            { label: 'Handed Off',        pill: 'bg-green-500 text-white border border-green-400' },
   contacted:             { label: 'Contacted',         pill: 'bg-blue-500 text-white border border-blue-400' },
   appointment_scheduled: { label: 'Appointment Scheduled',  pill: 'bg-violet-500 text-white border border-violet-400' },
+  appointment_confirmed: { label: 'Appointment Confirmed',  pill: 'bg-indigo-500 text-white border border-indigo-400' },
   closed:                { label: 'Treated / Closed', pill: 'bg-slate-300 text-slate-700 border border-slate-400' },
 }
 
-const UPCOMING_STATUSES = new Set(['appointment_scheduled'])
+const UPCOMING_STATUSES = new Set(['appointment_scheduled', 'appointment_confirmed'])
 const COMPLETED_STATUSES = new Set(['closed'])
 
 const NEXT_ACTIONS: Record<string, { status: string; label: string; color: string }[]> = {
@@ -33,6 +34,9 @@ const NEXT_ACTIONS: Record<string, { status: string; label: string; color: strin
 }
 
 type Tab = 'upcoming' | 'completed'
+type UrgencyFilter = 'all' | 'urgent' | 'same_day' | 'next_day'
+type DateFilter = 'all' | 'today' | 'week'
+type DoctorFilter = 'all' | 'unassigned' | string
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
@@ -397,6 +401,29 @@ function AppointmentCard({
           </span>
         </div>
 
+        {/* Assigned doctor */}
+        {log.doctor ? (
+          <div className="mb-3 flex items-center gap-2 rounded-xl bg-teal-50 border border-teal-200 px-3 py-2">
+            <svg className="h-4 w-4 shrink-0 text-teal-500" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+            </svg>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-teal-500">Assigned Doctor</p>
+              <p className="text-xs font-semibold text-teal-800 truncate">Dr. {log.doctor.first_name} {log.doctor.last_name}</p>
+            </div>
+          </div>
+        ) : (
+          <div className="mb-3 flex items-center gap-2 rounded-xl bg-gray-50 border border-gray-200 px-3 py-2">
+            <svg className="h-4 w-4 shrink-0 text-gray-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+            </svg>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">Assigned Doctor</p>
+              <p className="text-xs text-gray-400 italic">Not assigned</p>
+            </div>
+          </div>
+        )}
+
         {/* Last note */}
         {c.last_note && (
           <div className="mb-3 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2">
@@ -436,6 +463,10 @@ export default function AppointmentsPage() {
   const [logs, setLogs] = useState<ProviderOutreachLog[]>([])
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<Tab>('upcoming')
+  const [search, setSearch] = useState('')
+  const [urgencyFilter, setUrgencyFilter] = useState<UrgencyFilter>('all')
+  const [dateFilter, setDateFilter] = useState<DateFilter>('all')
+  const [doctorFilter, setDoctorFilter] = useState<DoctorFilter>('all')
 
   const [statusModal, setStatusModal] = useState<{
     caseId: string
@@ -489,19 +520,57 @@ export default function AppointmentsPage() {
 
   const upcoming  = logs.filter((l) => UPCOMING_STATUSES.has(l.case.status))
   const completed = logs.filter((l) => COMPLETED_STATUSES.has(l.case.status))
-  const displayed = tab === 'upcoming' ? upcoming : completed
+
+  const now = new Date()
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const startOfNextWeek = new Date(startOfToday)
+  startOfNextWeek.setDate(startOfNextWeek.getDate() + 7)
+
+  // Unique doctors across all logs (stable — not tab-dependent)
+  const allDoctors = Array.from(
+    logs.reduce((map, l) => {
+      if (l.doctor) map.set(l.doctor.id, l.doctor)
+      return map
+    }, new Map<string, NonNullable<ProviderOutreachLog['doctor']>>())
+  .values())
+    .sort((a, b) => `${a.first_name} ${a.last_name}`.localeCompare(`${b.first_name} ${b.last_name}`))
+
+  function applyFilters(list: ProviderOutreachLog[]) {
+    return list.filter((l) => {
+      const c = l.case
+      if (search) {
+        const q = search.toLowerCase()
+        if (!c.case_number.toLowerCase().includes(q) && !c.patient_zip.includes(q)) return false
+      }
+      if (urgencyFilter !== 'all' && c.urgency !== urgencyFilter) return false
+      if (dateFilter !== 'all' && c.appointment_at) {
+        const appt = new Date(c.appointment_at)
+        const startOfTomorrow = new Date(startOfToday)
+        startOfTomorrow.setDate(startOfTomorrow.getDate() + 1)
+        if (dateFilter === 'today' && (appt < startOfToday || appt >= startOfTomorrow)) return false
+        if (dateFilter === 'week' && (appt < startOfToday || appt >= startOfNextWeek)) return false
+      }
+      if (doctorFilter === 'unassigned' && l.doctor !== null) return false
+      if (doctorFilter !== 'all' && doctorFilter !== 'unassigned' && l.doctor?.id !== doctorFilter) return false
+      return true
+    })
+  }
+
+  const displayed = applyFilters(tab === 'upcoming' ? upcoming : completed)
+  const hasActiveFilters = search !== '' || urgencyFilter !== 'all' || dateFilter !== 'all' || doctorFilter !== 'all'
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-slate-800 via-slate-700 to-slate-800 px-6 py-8 sm:px-8">
-        <div className="flex items-end justify-between gap-4 flex-wrap">
+      {/* Hero */}
+      <div className="relative overflow-hidden bg-gradient-to-r from-slate-700 via-slate-600 to-slate-700 px-6 pt-8 pb-20 sm:px-8">
+        <div className="absolute -top-8 -right-8 h-48 w-48 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
+        <div className="relative flex items-start justify-between gap-4 flex-wrap">
           <div>
             <p className="text-slate-400 text-xs font-semibold uppercase tracking-widest mb-1">Provider Portal</p>
             <h1 className="text-2xl font-bold text-white">Appointments</h1>
-            <p className="mt-1 text-sm text-slate-400">Track and manage your accepted patient cases</p>
+            <p className="mt-1 text-sm text-slate-300">Track and manage your accepted patient cases</p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex gap-3 shrink-0">
             <div className="rounded-2xl bg-white/10 border border-white/10 px-4 py-2 text-center">
               <p className="text-xl font-bold text-white">{upcoming.length}</p>
               <p className="text-[10px] text-slate-400 uppercase tracking-wide">Upcoming</p>
@@ -514,16 +583,18 @@ export default function AppointmentsPage() {
         </div>
       </div>
 
-      <div className="px-4 sm:px-6 py-6 max-w-3xl mx-auto">
+      <div className="relative px-4 sm:px-6 -mt-12 pb-12">
+        <div className="rounded-2xl bg-white/80 backdrop-blur-sm border border-white/50 shadow-xl p-4 sm:p-6 space-y-5">
+
         {/* Tabs */}
-        <div className="flex gap-1 bg-white/70 backdrop-blur-sm border border-white/50 rounded-2xl p-1 shadow-sm mb-6">
+        <div className="flex gap-1 bg-gray-100/80 rounded-xl p-1 mb-0">
           {([
             { id: 'upcoming',  label: 'Upcoming',  count: upcoming.length },
             { id: 'completed', label: 'Completed', count: completed.length },
           ] as { id: Tab; label: string; count: number }[]).map(({ id, label, count }) => (
             <button
               key={id}
-              onClick={() => setTab(id)}
+              onClick={() => { setTab(id); if (id === 'completed') setDateFilter('all'); setDoctorFilter('all') }}
               className={`flex-1 flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition-all ${
                 tab === id
                   ? 'bg-gradient-to-r from-teal-500 to-emerald-600 text-white shadow-md'
@@ -540,6 +611,111 @@ export default function AppointmentsPage() {
           ))}
         </div>
 
+        {/* Filters */}
+        <div className="mb-5 space-y-3">
+          {/* Search */}
+          <div className="relative">
+            <svg className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+            </svg>
+            <input
+              type="text"
+              placeholder="Search by case number or ZIP…"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              className="w-full rounded-xl border border-gray-200 bg-white/80 py-2.5 pl-9 pr-9 text-sm text-gray-800 placeholder:text-gray-400 focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/20 transition"
+            />
+            {search && (
+              <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {/* Urgency pills */}
+            <div className="flex items-center gap-1.5 rounded-xl bg-white/70 border border-white/50 backdrop-blur-sm px-2 py-1 shadow-sm">
+              <span className="text-[10px] font-bold uppercase tracking-wide text-gray-400 mr-0.5">Urgency</span>
+              {([
+                { id: 'all',      label: 'All' },
+                { id: 'urgent',   label: 'Urgent' },
+                { id: 'same_day', label: 'Same-day' },
+                { id: 'next_day', label: 'Next-day' },
+              ] as { id: UrgencyFilter; label: string }[]).map(({ id, label }) => (
+                <button
+                  key={id}
+                  onClick={() => setUrgencyFilter(id)}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                    urgencyFilter === id
+                      ? 'bg-teal-500 text-white shadow-sm'
+                      : 'text-gray-600 hover:bg-gray-100'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/* Date pills (upcoming tab only) */}
+            {tab === 'upcoming' && (
+              <div className="flex items-center gap-1.5 rounded-xl bg-white/70 border border-white/50 backdrop-blur-sm px-2 py-1 shadow-sm">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-gray-400 mr-0.5">Date</span>
+                {([
+                  { id: 'all',   label: 'All' },
+                  { id: 'today', label: 'Today' },
+                  { id: 'week',  label: 'This week' },
+                ] as { id: DateFilter; label: string }[]).map(({ id, label }) => (
+                  <button
+                    key={id}
+                    onClick={() => setDateFilter(id)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                      dateFilter === id
+                        ? 'bg-teal-500 text-white shadow-sm'
+                        : 'text-gray-600 hover:bg-gray-100'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Doctor select */}
+            {allDoctors.length > 0 && (
+              <div className="flex items-center gap-1.5 rounded-xl bg-white/70 border border-white/50 backdrop-blur-sm px-2 py-1 shadow-sm">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-gray-400 mr-0.5">Doctor</span>
+                <select
+                  value={doctorFilter}
+                  onChange={e => setDoctorFilter(e.target.value as DoctorFilter)}
+                  className={`rounded-lg border-0 bg-transparent py-0.5 pl-1 pr-5 text-[11px] font-semibold focus:outline-none focus:ring-0 transition ${
+                    doctorFilter !== 'all' ? 'text-teal-600' : 'text-gray-600'
+                  }`}
+                >
+                  <option value="all">All doctors</option>
+                  <option value="unassigned">Unassigned</option>
+                  {allDoctors.map(d => (
+                    <option key={d.id} value={d.id}>
+                      Dr. {d.first_name} {d.last_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Clear all */}
+            {hasActiveFilters && (
+              <button
+                onClick={() => { setSearch(''); setUrgencyFilter('all'); setDateFilter('all'); setDoctorFilter('all') }}
+                className="rounded-xl border border-gray-200 bg-white/70 px-3 py-1 text-[11px] font-semibold text-gray-500 hover:text-gray-800 hover:bg-gray-100 transition"
+              >
+                Clear all
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Content */}
         {loading ? (
           <div className="flex justify-center py-16">
@@ -549,17 +725,19 @@ export default function AppointmentsPage() {
             </svg>
           </div>
         ) : displayed.length === 0 ? (
-          <div className="rounded-2xl bg-white/70 backdrop-blur-sm border border-white/50 px-6 py-12 text-center shadow-sm">
+          <div className="px-6 py-12 text-center">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200">
               <svg className="h-7 w-7 text-slate-400" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5m-9-6h.008v.008H12V9zm0 3.75h.008v.008H12v-.008zm0 3.75h.008v.008H12v-.008z" />
               </svg>
             </div>
             <p className="text-sm font-semibold text-gray-700">
-              {tab === 'upcoming' ? 'No upcoming appointments' : 'No completed appointments yet'}
+              {hasActiveFilters ? 'No results match your filters' : tab === 'upcoming' ? 'No upcoming appointments' : 'No completed appointments yet'}
             </p>
             <p className="mt-1 text-xs text-gray-500">
-              {tab === 'upcoming'
+              {hasActiveFilters
+                ? 'Try adjusting or clearing the filters above'
+                : tab === 'upcoming'
                 ? 'Accepted cases will appear here once patients are matched to you'
                 : 'Cases you have treated and closed will appear here'}
             </p>
@@ -576,6 +754,8 @@ export default function AppointmentsPage() {
             ))}
           </div>
         )}
+
+        </div>{/* end card */}
       </div>
 
       {statusModal && (
