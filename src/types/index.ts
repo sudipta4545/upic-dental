@@ -23,6 +23,13 @@ export type IssueCategory = string
 
 export type EmergencyService = string
 
+export interface Doctor {
+  id: string
+  first_name: string
+  last_name: string
+  active: boolean
+}
+
 // ── Outreach ──────────────────────────────────────────────────────────────────
 
 export type OutreachChannel = 'sms' | 'email'
@@ -140,6 +147,7 @@ export interface ProviderListItem {
   practice_name: string
   dentist_first: string
   dentist_last: string
+  doctors: { first_name: string; last_name: string }[]
   address_city: string
   address_state: string
   service_radius_miles: number
@@ -224,6 +232,7 @@ export interface ProviderOutreachLog {
   sent_at: string
   responded_at: string | null
   token_expires_at: string | null
+  doctor: Doctor | null
   case: {
     id: string
     case_number: string
@@ -240,8 +249,7 @@ export interface ProviderOutreachLog {
 export interface ProviderProfile {
   id: string
   practice_name: string
-  dentist_first: string
-  dentist_last: string
+  doctors: Doctor[]
   phone: string
   email: string
   address_street: string
@@ -257,6 +265,18 @@ export interface ProviderProfile {
   outreach_logs: ProviderOutreachLog[]
 }
 
+// ── Doctor management ─────────────────────────────────────────────────────────
+
+export interface DoctorListItem {
+  id: string
+  first_name: string
+  last_name: string
+  practice_name: string
+  provider_id: string
+  active: boolean
+  created_at: string
+}
+
 // ── Admin panel ───────────────────────────────────────────────────────────────
 
 export interface ProviderAdminDetail extends ProviderListItem {
@@ -269,6 +289,7 @@ export interface ProviderAdminDetail extends ProviderListItem {
   availability_toggle_url: string
   created_at: string
   updated_at: string
+  doctors: Doctor[]
 }
 
 export interface CaseAdminDetail {

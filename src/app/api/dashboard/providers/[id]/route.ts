@@ -17,8 +17,6 @@ export async function GET(_req: NextRequest, { params }: Params) {
     select: {
       id: true,
       practiceName: true,
-      dentistFirst: true,
-      dentistLast: true,
       phone: true,
       email: true,
       addressStreet: true,
@@ -35,18 +33,25 @@ export async function GET(_req: NextRequest, { params }: Params) {
       active: true,
       createdAt: true,
       updatedAt: true,
+      doctors: {
+        where: { active: true },
+        select: { id: true, firstName: true, lastName: true, active: true },
+        orderBy: { createdAt: 'asc' },
+      },
     },
   })
 
   if (!p) return NextResponse.json({ error: 'not_found' }, { status: 404 })
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? `http://localhost:${process.env.PORT ?? 3010}`
+  const firstDoc = p.doctors[0]
 
   return NextResponse.json({
     id: p.id,
     practice_name: p.practiceName,
-    dentist_first: p.dentistFirst,
-    dentist_last: p.dentistLast,
+    dentist_first: firstDoc?.firstName ?? '',
+    dentist_last: firstDoc?.lastName ?? '',
+    doctors: p.doctors.map(d => ({ id: d.id, first_name: d.firstName, last_name: d.lastName, active: d.active })),
     phone: p.phone,
     email: p.email,
     address_street: p.addressStreet,
@@ -99,8 +104,6 @@ export async function PUT(req: NextRequest, { params }: Params) {
     where: { id },
     data: {
       ...(d.practice_name !== undefined && { practiceName: d.practice_name }),
-      ...(d.dentist_first !== undefined && { dentistFirst: d.dentist_first }),
-      ...(d.dentist_last !== undefined && { dentistLast: d.dentist_last }),
       ...(d.phone !== undefined && { phone: d.phone }),
       ...(d.email !== undefined && { email: d.email }),
       ...(d.address_street !== undefined && { addressStreet: d.address_street }),

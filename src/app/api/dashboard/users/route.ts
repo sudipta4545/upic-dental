@@ -24,6 +24,13 @@ const createSchema = z.discriminatedUnion('role', [
     name: z.string().min(1).max(100),
     password: z.string().min(8).max(128),
   }),
+  z.object({
+    role: z.literal('doctor'),
+    email: z.string().email(),
+    name: z.string().min(1).max(100),
+    password: z.string().min(8).max(128),
+    doctorId: z.string().uuid(),
+  }),
 ])
 
 export async function GET() {
@@ -40,7 +47,8 @@ export async function GET() {
       role: true,
       active: true,
       createdAt: true,
-      provider: { select: { id: true, practiceName: true, dentistFirst: true, dentistLast: true } },
+      provider: { select: { id: true, practiceName: true, doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 } } },
+      doctor: { select: { id: true, firstName: true, lastName: true, provider: { select: { practiceName: true } } } },
     },
     orderBy: [{ role: 'asc' }, { createdAt: 'asc' }],
   })
@@ -72,6 +80,13 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  if (parsed.data.role === 'doctor') {
+    const doctor = await db.doctor.findUnique({ where: { id: parsed.data.doctorId }, select: { id: true } })
+    if (!doctor) {
+      return NextResponse.json({ error: 'Doctor not found' }, { status: 422 })
+    }
+  }
+
   const passwordHash = await bcrypt.hash(parsed.data.password, 12)
 
   const user = await db.user.create({
@@ -82,6 +97,7 @@ export async function POST(req: NextRequest) {
       role: parsed.data.role,
       active: true,
       ...(parsed.data.role === 'provider' ? { providerId: parsed.data.providerId } : {}),
+      ...(parsed.data.role === 'doctor' ? { doctorId: parsed.data.doctorId } : {}),
     },
     select: {
       id: true,
@@ -90,7 +106,8 @@ export async function POST(req: NextRequest) {
       role: true,
       active: true,
       createdAt: true,
-      provider: { select: { id: true, practiceName: true, dentistFirst: true, dentistLast: true } },
+      provider: { select: { id: true, practiceName: true, doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 } } },
+      doctor: { select: { id: true, firstName: true, lastName: true, provider: { select: { practiceName: true } } } },
     },
   })
 

@@ -4,13 +4,20 @@ import { useEffect, useState } from 'react'
 import CreateUserSlideOver from './CreateUserSlideOver'
 import EditUserSlideOver from './EditUserSlideOver'
 
-type UserRole = 'ops' | 'provider' | 'patient'
+type UserRole = 'ops' | 'provider' | 'patient' | 'doctor'
 
 interface ProviderOption {
   id: string
   practiceName: string
   dentistFirst: string
   dentistLast: string
+}
+
+interface DoctorOption {
+  id: string
+  first_name: string
+  last_name: string
+  practice_name: string
 }
 
 interface OpsUser {
@@ -21,19 +28,22 @@ interface OpsUser {
   active: boolean
   createdAt: string
   provider: ProviderOption | null
+  doctor: { id: string; firstName: string; lastName: string; provider: { practiceName: string } | null } | null
 }
 
-const ROLE_LABELS: Record<UserRole, string> = { ops: 'Ops', provider: 'Provider', patient: 'Patient' }
+const ROLE_LABELS: Record<UserRole, string> = { ops: 'Ops', provider: 'Provider', patient: 'Patient', doctor: 'Doctor' }
 
 const ROLE_COLORS: Record<UserRole, string> = {
-  ops:      'bg-violet-50 text-violet-700 ring-violet-200',
-  provider: 'bg-sky-50 text-sky-700 ring-sky-200',
-  patient:  'bg-slate-100 text-slate-600 ring-slate-200',
+  ops:      'bg-violet-500 text-white border border-violet-400',
+  provider: 'bg-sky-500 text-white border border-sky-400',
+  patient:  'bg-slate-400 text-white border border-slate-300',
+  doctor:   'bg-indigo-500 text-white border border-indigo-400',
 }
 
 export default function UsersPanel({ currentUserId }: { currentUserId: string }) {
   const [users, setUsers] = useState<OpsUser[]>([])
   const [providers, setProviders] = useState<ProviderOption[]>([])
+  const [doctors, setDoctors] = useState<DoctorOption[]>([])
   const [loading, setLoading] = useState(true)
   const [roleFilter, setRoleFilter] = useState<UserRole | 'all'>('all')
   const [toggling, setToggling] = useState<string | null>(null)
@@ -44,9 +54,17 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
 
   async function loadUsers() {
     setLoading(true)
+    setError(null)
     try {
       const res = await fetch('/api/dashboard/users')
-      if (res.ok) setUsers(await res.json())
+      if (res.ok) {
+        setUsers(await res.json())
+      } else {
+        const d = await res.json().catch(() => ({}))
+        setError(typeof d.error === 'string' ? d.error : `Failed to load users (${res.status})`)
+      }
+    } catch {
+      setError('Network error — could not load users')
     } finally {
       setLoading(false)
     }
@@ -75,9 +93,19 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
     }
   }
 
+  async function loadDoctors() {
+    try {
+      const res = await fetch('/api/dashboard/doctors')
+      if (res.ok) setDoctors(await res.json())
+    } catch {
+      // non-fatal
+    }
+  }
+
   useEffect(() => {
     void loadUsers()
     void loadProviders()
+    void loadDoctors()
   }, [])
 
   async function handleToggle(user: OpsUser) {
@@ -125,6 +153,7 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
     ops:      users.filter(u => u.role === 'ops').length,
     provider: users.filter(u => u.role === 'provider').length,
     patient:  users.filter(u => u.role === 'patient').length,
+    doctor:   users.filter(u => u.role === 'doctor').length,
   }
 
   return (
@@ -152,22 +181,22 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
               All accounts
             </h2>
 
-            {/* Role filter tabs */}
-            <div className="flex gap-1" role="tablist" aria-label="Filter by role">
-              {(['all', 'ops', 'provider', 'patient'] as const).map(r => (
+            {/* Role filter pills */}
+            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by role">
+              {(['all', 'ops', 'provider', 'doctor', 'patient'] as const).map(r => (
                 <button
                   key={r}
                   role="tab"
                   aria-selected={roleFilter === r}
                   onClick={() => setRoleFilter(r)}
-                  className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 ${
                     roleFilter === r
-                      ? 'bg-slate-800 text-white'
-                      : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700'
+                      ? 'bg-gradient-to-r from-teal-500 to-emerald-600 text-white shadow-sm'
+                      : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-800 border border-slate-200'
                   }`}
                 >
                   {r === 'all' ? 'All' : ROLE_LABELS[r]}
-                  <span className="ml-1.5 tabular-nums opacity-60">{counts[r]}</span>
+                  <span className="ml-1.5 tabular-nums opacity-70">{counts[r]}</span>
                 </button>
               ))}
             </div>
@@ -217,7 +246,7 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-sm font-semibold text-slate-800 truncate">{user.name}</p>
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ${ROLE_COLORS[user.role]}`}>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide shadow-sm ${ROLE_COLORS[user.role]}`}>
                         {ROLE_LABELS[user.role]}
                       </span>
                       {isCurrentUser && (
@@ -237,6 +266,12 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
                       {user.email}
                       {user.provider && (
                         <span className="ml-1 text-slate-400">· {user.provider.practiceName}</span>
+                      )}
+                      {user.doctor && (
+                        <span className="ml-1 text-slate-400">
+                          · Dr. {user.doctor.firstName} {user.doctor.lastName}
+                          {user.doctor.provider && ` — ${user.doctor.provider.practiceName}`}
+                        </span>
                       )}
                     </p>
                   </div>
@@ -275,6 +310,7 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
       {showCreate && (
         <CreateUserSlideOver
           providers={providers}
+          doctors={doctors}
           onClose={() => setShowCreate(false)}
           onCreated={handleCreated}
         />
@@ -284,6 +320,7 @@ export default function UsersPanel({ currentUserId }: { currentUserId: string })
         <EditUserSlideOver
           user={editUser}
           providers={providers}
+          doctors={doctors}
           onClose={() => setEditUser(null)}
           onUpdated={handleUpdated}
         />
