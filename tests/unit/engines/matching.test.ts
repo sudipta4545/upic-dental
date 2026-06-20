@@ -14,8 +14,6 @@ const baseCandidate: ProviderCandidate = {
   completionRate: 80,
   dailyCapacity: 10,
   currentOpenCases: 0,
-  specialties: [],
-  acceptingEmergencyCases: true,
 }
 
 describe('scoreProvider', () => {
@@ -103,13 +101,7 @@ describe('rankProviders', () => {
     expect(result).toHaveLength(0)
   })
 
-  it('excludes providers not accepting emergency cases', () => {
-    const closed: ProviderCandidate = { ...baseCandidate, acceptingEmergencyCases: false }
-    const result = rankProviders([closed], ['tooth_pain'])
-    expect(result).toHaveLength(0)
-  })
-
-  it('excludes providers at or over daily capacity', () => {
+it('excludes providers at or over daily capacity', () => {
     const full: ProviderCandidate = {
       ...baseCandidate,
       dailyCapacity: 5,

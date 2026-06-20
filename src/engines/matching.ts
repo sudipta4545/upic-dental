@@ -13,8 +13,6 @@ export interface ProviderCandidate {
   completionRate: number // 0–100
   dailyCapacity: number
   currentOpenCases: number
-  specialties: string[]
-  acceptingEmergencyCases: boolean
 }
 
 export interface ScoredProvider {
@@ -114,7 +112,6 @@ export function rankProviders(
 ): ScoredProvider[] {
   const scored = candidates
     .filter((c) => {
-      if (!c.acceptingEmergencyCases) return false
       if (c.currentOpenCases >= c.dailyCapacity) return false
       const hasOverlap = c.emergencyServices.some((s) =>
         (issueCategories as string[]).includes(s)

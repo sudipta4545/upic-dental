@@ -21,8 +21,6 @@ interface ProviderGeoRow {
   service_radius_miles: number
   available_updated_at: Date | null
   distance_miles: number
-  specialties: string[]
-  accepting_emergency_cases: boolean
   daily_capacity: number
   current_open_cases: number
   acceptance_rate: number
@@ -150,8 +148,6 @@ export async function runMatcherJob(job: Job<MatchJobPayload>): Promise<void> {
       p.emergency_services,
       p.service_radius_miles,
       p.available_updated_at,
-      p.specialties,
-      p.accepting_emergency_cases,
       ROUND(
         (ST_Distance(
           p.location::geography,
@@ -172,7 +168,6 @@ export async function runMatcherJob(job: Job<MatchJobPayload>): Promise<void> {
     WHERE c.id = ${caseId}::uuid
       AND p.active = true
       AND p.available = true
-      AND p.accepting_emergency_cases = true
       AND COALESCE(pc.current_open_cases, 0) < COALESCE(pc.daily_capacity, 10)
       AND ST_DWithin(
         p.location::geography,
@@ -198,8 +193,6 @@ export async function runMatcherJob(job: Job<MatchJobPayload>): Promise<void> {
     completionRate: Number(row.completion_rate),
     dailyCapacity: Number(row.daily_capacity),
     currentOpenCases: Number(row.current_open_cases),
-    specialties: row.specialties ?? [],
-    acceptingEmergencyCases: row.accepting_emergency_cases ?? true,
   }))
 
   const ranked = rankProviders(providerCandidates, c.issue_categories as IssueCategory[], 10)
