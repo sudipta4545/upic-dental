@@ -3,6 +3,7 @@ import Credentials from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
 import { z } from 'zod'
+import { randomUUID } from 'crypto'
 
 const credSchema = z.object({
   email: z.string().email(),
@@ -159,6 +160,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     jwt({ token, user }) {
       if (user) {
         token.id = user.id
+        token.sessionId = randomUUID()
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         token.role = (user as any).role ?? 'ops'
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -172,6 +174,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     session({ session, token }) {
       if (token.id) session.user.id = token.id as string
+      if (token.sessionId) session.user.sessionId = token.sessionId as string
       session.user.role = (token.role ?? 'ops') as 'ops' | 'provider' | 'patient' | 'doctor'
       if (token.providerId) session.user.providerId = token.providerId as string
       if (token.providerRole) session.user.providerRole = token.providerRole as string

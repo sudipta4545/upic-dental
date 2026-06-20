@@ -5,6 +5,7 @@ declare module 'next-auth' {
     user: {
       id: string
       role: 'ops' | 'provider' | 'patient' | 'doctor'
+      sessionId?: string
       providerId?: string
       providerRole?: string
       doctorId?: string
@@ -16,6 +17,7 @@ declare module 'next-auth/jwt' {
   interface JWT {
     id?: string
     role?: 'ops' | 'provider' | 'patient' | 'doctor'
+    sessionId?: string
     providerId?: string
     providerRole?: string
     doctorId?: string

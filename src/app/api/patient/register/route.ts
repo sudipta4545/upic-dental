@@ -41,5 +41,20 @@ export async function POST(req: NextRequest) {
     data: { patientId: user.id },
   })
 
+  // Record consent at registration
+  const ipAddress = req.headers.get('x-forwarded-for')?.split(',')[0].trim()
+    ?? req.headers.get('x-real-ip')
+    ?? null
+  const userAgent = req.headers.get('user-agent') ?? null
+  await db.consentRecord.create({
+    data: {
+      userId: user.id,
+      termsVersion: '1.0',
+      privacyVersion: '1.0',
+      ipAddress,
+      userAgent,
+    },
+  })
+
   return NextResponse.json({ success: true }, { status: 201 })
 }

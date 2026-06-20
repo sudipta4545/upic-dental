@@ -344,10 +344,48 @@ model User {
   cases               Case[]         @relation("PatientCases")
   notes               CaseNote[]
   providerMemberships ProviderUser[] @relation("ProviderUserMemberships")
+  sessions            UserSession[]
+  consentRecords      ConsentRecord[]
 
   @@index([email])
   @@index([role])
   @@map("users")
+}
+
+// ── User Sessions ─────────────────────────────────────────────────────────────
+
+model UserSession {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid @map("user_id")
+  sessionId  String    @unique @map("session_id")
+  userAgent  String?   @map("user_agent")
+  ipAddress  String?   @map("ip_address")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at")
+  revokedAt  DateTime? @map("revoked_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([sessionId])
+  @@map("user_sessions")
+}
+
+// ── Consent Records ───────────────────────────────────────────────────────────
+
+model ConsentRecord {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid @map("user_id")
+  termsVersion   String   @map("terms_version")
+  privacyVersion String   @map("privacy_version")
+  consentAt      DateTime @default(now()) @map("consent_at")
+  ipAddress      String?  @map("ip_address")
+  userAgent      String?  @map("user_agent")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("consent_records")
 }
 
 // ── System Settings ───────────────────────────────────────────────────────────

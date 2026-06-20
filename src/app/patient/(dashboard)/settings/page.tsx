@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import DatePicker from '@/components/ui/DatePicker'
 import Select from '@/components/ui/Select'
 import { Input } from '@/components/ui/Input'
+import ActiveSessions from '@/components/ActiveSessions'
 
 export const dynamic = 'force-dynamic'
 
@@ -339,6 +340,24 @@ export default function PatientSettingsPage() {
                 </div>
               </form>
             )}
+          </div>
+        </div>
+
+        {/* Active sessions */}
+        <div className="rounded-2xl overflow-hidden bg-white/80 backdrop-blur-sm border border-white/50 shadow-md">
+          <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 17.25v1.007a3 3 0 01-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0115 18.257V17.25m6-12V15a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 15V5.25m18 0A2.25 2.25 0 0018.75 3H5.25A2.25 2.25 0 003 5.25m18 0H3" />
+              </svg>
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-gray-900">Active Sessions</h2>
+              <p className="text-xs text-gray-500">Devices currently signed in to your account</p>
+            </div>
+          </div>
+          <div className="px-5 py-4">
+            <ActiveSessions apiBase="/api/patient" />
           </div>
         </div>
 
