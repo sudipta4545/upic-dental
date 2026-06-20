@@ -1,6 +1,6 @@
 # PRD: UPIC Emergency Dental Matching Platform
 
-**Version:** 3.0  
+**Version:** 3.1  
 **Date:** 2026-06-21  
 **Status:** Design Phase
 **Owner:** UPIC Product
@@ -348,7 +348,9 @@ Layout: dark sidebar (desktop) + `BottomNav` (mobile).
 | GET | `/api/patient/cases/:id` | Case detail; 403 if `patientId !== session.user.id` |
 | POST | `/api/patient/cases/:id/notes` | Reply to a follow-up note (`parentId` required; parent must have `followUp: true`) |
 | PATCH | `/api/patient/cases/:id/notes/:noteId` | Edit own reply |
-| POST | `/api/patient/cases/:id/survey` | Submit post-close satisfaction survey (case must be `closed`) |
+| POST | `/api/patient/cases/:id/reschedule` | Submit reschedule request; creates a `followUp=true` note with preferred time + reason; valid when status is `appointment_scheduled`, `appointment_confirmed`, `handed_off`, or `contacted` |
+| POST | `/api/patient/cases/:id/cancel` | Cancel case → `patient_cancelled`; valid from `provider_accepted`, `doctor_assigned`, `handed_off`, `contacted`, `appointment_scheduled`, `appointment_confirmed` |
+| POST | `/api/patient/cases/:id/survey` | Submit satisfaction survey (case must be `closed`, `appointment_confirmed`, or `handed_off`) |
 | GET | `/api/patient/survey/:caseId` | Fetch existing survey for a case |
 | GET | `/api/patient/sessions` | List active sessions for logged-in patient |
 | DELETE | `/api/patient/sessions/:id` | Revoke a specific patient session |
@@ -368,6 +370,7 @@ Layout: dark sidebar (desktop) + `BottomNav` (mobile).
 | POST | `/api/provider/cases/:caseId/update-status` | Update case status (`contacted`, `appointment_scheduled`, `closed`) |
 | POST | `/api/provider/cases/:caseId/assign-doctor` | Assign a doctor to an accepted case (modes: `manual`, `auto`, `round_robin`, `least_loaded`, `specialty`) |
 | POST | `/api/provider/cases/:caseId/reschedule` | Reschedule appointment date |
+| POST | `/api/provider/cases/:caseId/reassign` | Reassign or return a case; `action` = `transfer_doctor` (specify `doctor_id`) \| `return_to_ops` (resets to `new_unassigned`, clears `acceptedProviderId`) \| `transfer_clinic` (stub, returns 501); requires `reason` enum and optional `notes`; RBAC-gated to `canAssignDoctors` roles |
 | POST | `/api/provider/cases/:caseId/notes` | Add note to accepted case; optional `followUp` flag for patient reply |
 | PATCH | `/api/provider/cases/:caseId/notes/:noteId` | Edit own note |
 | POST | `/api/provider/cases/:caseId/followup` | Trigger post-close follow-up (case must be `closed`, within 7-day window) |
@@ -520,6 +523,7 @@ Layout: dark sidebar (desktop) + `BottomNav` (mobile).
 | authorId | UUID | FK → User |
 | body | String | Max 2000 chars |
 | followUp | Boolean | Default false; marks note as patient-replyable follow-up message |
+| internalOnly | Boolean | Default false; ops-only visibility flag — internal notes not exposed to provider or patient APIs |
 | parentId | UUID? | FK → CaseNote (self-ref); set on patient replies |
 | createdAt | DateTime | |
 
@@ -534,18 +538,20 @@ Notes with `followUp=true` appear with a teal "Follow-up" badge and show an inli
 | Doctor | ✅ assigned cases only | ✅ own notes only | — |
 | Patient | ✅ replies to `followUp=true` notes only | ✅ own replies only | — |
 
-### Doctor
+### ProviderUser
+
+Junction model for Provider team members (enforces RBAC).
 
 | Field | Type | Notes |
 |-------|------|-------|
-| id | UUID | Primary key |
-| providerId | UUID | FK → Provider (required) |
-| firstName | String | |
-| lastName | String | |
-| phone | String? | E.164 format |
-| dob | DateTime? | Date of birth |
-| sex | String? | `male` \| `female` \| `other` \| `prefer_not_to_say` |
-| active | Boolean | Soft-delete flag |
+| id | UUID | |
+| userId | UUID | FK → User |
+| providerId | UUID | FK → Provider |
+| role | String | `owner` \| `manager` \| `front_desk` \| `dentist` |
+| active | Boolean | Default true |
+| createdAt | DateTime | |
+
+Unique constraint on `(userId, providerId)`. A `User` record with `role = 'provider'` may belong to one or more Provider practices via this table; `canManageUsers()`, `canAssignDoctors()`, `canManageAvailability()`, and `canViewAnalytics()` in `src/lib/providerRbac.ts` gate portal actions based on this role.
 
 ### CaseMatch
 
@@ -853,7 +859,7 @@ The follow-up asks whether the patient received care. Patient replies via:
 
 ### Patient Satisfaction Survey
 
-After a case is `closed`, the patient may submit a `PatientSurvey` via the patient portal:
+After a case reaches `closed`, `appointment_confirmed`, or `handed_off`, the patient may submit a `PatientSurvey` via the patient portal:
 - 5-point rating, `receivedTreatment` boolean, `wouldRecommend` boolean, optional comments
 - One survey per case (enforced by unique constraint on `caseId`)
 - Survey ratings feed into `ProviderPerformance.patientRating` (computed nightly)
@@ -1208,6 +1214,7 @@ All four authenticated portals (patient, provider, doctor, admin) and the public
 - **FR-7.8** Provider configures business hours at `/provider/schedule`
 - **FR-7.9** Provider configures capacity at `/provider/capacity`
 - **FR-7.10** Provider views analytics at `/provider/analytics`
+- **FR-7.11** Provider (owner/manager/front_desk) can reassign a case via the Reassign action: `transfer_doctor` (re-assigns to a different active doctor within the same practice), `return_to_ops` (releases the case back to `new_unassigned` and clears `acceptedProviderId`), or `transfer_clinic` (stub — not yet implemented); all actions require a `reason` and optional notes
 
 ### FR-8: Admin Settings
 
@@ -1230,7 +1237,9 @@ All four authenticated portals (patient, provider, doctor, admin) and the public
 - **FR-9.7** Case ownership enforced: patient can only view and reply to cases where `patientId === session.user.id`
 - **FR-9.8** Patient settings page at `/patient/settings` allows editing DOB, sex, phone, street address, city, state, ZIP; fields saved to `User` record; active sessions visible and revocable
 - **FR-9.9** Intake form auto-fills first name, last name, phone, email, ZIP, DOB, sex, and address when patient is logged in (`GET /api/patient/me`)
-- **FR-9.10** Patient submits post-close satisfaction survey (rating, receivedTreatment, wouldRecommend, optional comments); one per case
+- **FR-9.10** Patient submits satisfaction survey (rating, receivedTreatment, wouldRecommend, optional comments) when case status is `closed`, `appointment_confirmed`, or `handed_off`; one per case
+- **FR-9.11** Patient can submit a reschedule request from the patient portal (valid when status is `appointment_scheduled`, `appointment_confirmed`, `handed_off`, or `contacted`); request is stored as a `followUp=true` CaseNote with preferred time and optional reason
+- **FR-9.12** Patient can cancel their case from the patient portal (valid from `provider_accepted`, `doctor_assigned`, `handed_off`, `contacted`, `appointment_scheduled`, `appointment_confirmed`); transitions case to `patient_cancelled`
 
 ### FR-10: Contact Form
 
@@ -1383,7 +1392,7 @@ All four authenticated portals (patient, provider, doctor, admin) and the public
 | AC-7.5 | Reply button only appears on notes with `followUp=true` |
 | AC-7.6 | Patient reply is stored with correct `parentId`; displayed threaded under parent |
 | AC-7.7 | Patient can edit own reply; edit on another user's note returns 403 |
-| AC-7.8 | Survey form only appears on `closed` cases; submitting a second survey returns 409 |
+| AC-7.8 | Survey form appears on `closed`, `appointment_confirmed`, and `handed_off` cases; submitting a second survey returns 409 |
 | AC-7.9 | Session list shows all active sessions; revoke removes entry and invalidates that session |
 
 ### AC-8: Contact Form
@@ -1534,5 +1543,5 @@ Auto-assignment also fires automatically via `autoAssignDoctorIfSingle()` when a
 
 ---
 
-*End of PRD — UPIC Emergency Dental Matching Platform v3.0*  
+*End of PRD — UPIC Emergency Dental Matching Platform v3.1*  
 *Reflects codebase state as of 2026-06-21*
