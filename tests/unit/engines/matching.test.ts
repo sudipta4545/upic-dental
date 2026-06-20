@@ -8,17 +8,26 @@ const baseCandidate: ProviderCandidate = {
   serviceRadiusMiles: 10,
   emergencyServices: ['tooth_pain', 'swelling_infection'],
   availableUpdatedAt: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hrs ago
+  acceptanceRate: 50,
+  avgResponseMinutes: 30,
+  patientRating: 4,
+  completionRate: 80,
+  dailyCapacity: 10,
+  currentOpenCases: 0,
 }
 
 describe('scoreProvider', () => {
-  it('calculates score from PRD §11.1 example (should be 87.5)', () => {
-    // Provider: 1.5mi away, radius=10, matched 2/2 services, toggled 2hrs ago
-    // distance_score = max(0, 100 - (1.5/10)*100) = 85
-    // service_score  = (2/2)*100 = 100
-    // recency_score  = max(0, 100 - (2/8)*100) = 75
-    // total = 85*0.5 + 100*0.3 + 75*0.2 = 42.5 + 30 + 15 = 87.5
+  it('calculates score with v2 weights (distance×0.35 + service×0.20 + recency×0.15 + perf×0.20 + capacity×0.10)', () => {
+    // distance_score = 100 − (1.5/10)×100 = 85
+    // service_score  = (2/2)×100 = 100
+    // recency_score  = 100 − (2/8)×100 = 75
+    // perf_score     = 50×0.5 + max(0, 100−(30/60)×100)×0.3 + (4/5×100)×0.2
+    //                = 25 + 50×0.3 + 80×0.2 = 25 + 15 + 16 = 56
+    // capacity_score = max(0, 100 − (0/10)×100) = 100
+    // total = 85×0.35 + 100×0.20 + 75×0.15 + 56×0.20 + 100×0.10
+    //       = 29.75 + 20 + 11.25 + 11.2 + 10 = 82.2
     const result = scoreProvider(baseCandidate, ['tooth_pain', 'swelling_infection'])
-    expect(result.score).toBe(87.5)
+    expect(result.score).toBe(82.2)
     expect(result.distanceMiles).toBe(1.5)
     expect(result.matchedServices).toEqual(
       expect.arrayContaining(['tooth_pain', 'swelling_infection'])
@@ -57,12 +66,26 @@ describe('scoreProvider', () => {
     expect(result.matchedServices).toEqual(['tooth_pain'])
   })
 
-  it('stores all filter pass flags in rationale', () => {
+  it('stores all filter pass flags in rationale including v2 flags', () => {
     const result = scoreProvider(baseCandidate, ['tooth_pain'])
     expect(result.rationale.filters_passed.active).toBe(true)
     expect(result.rationale.filters_passed.available).toBe(true)
     expect(result.rationale.filters_passed.within_radius).toBe(true)
     expect(result.rationale.filters_passed.service_overlap).toBe(true)
+    expect(result.rationale.filters_passed.has_capacity).toBe(true)
+    expect(result.rationale.filters_passed.is_open).toBe(true)
+  })
+
+  it('performance_score and capacity_score appear in rationale', () => {
+    const result = scoreProvider(baseCandidate, ['tooth_pain'])
+    expect(result.rationale.performance_score).toBe(56)
+    expect(result.rationale.capacity_score).toBe(100)
+  })
+
+  it('capacity_score is 0 when daily_capacity is 0', () => {
+    const noCapacity: ProviderCandidate = { ...baseCandidate, dailyCapacity: 0 }
+    const result = scoreProvider(noCapacity, ['tooth_pain'])
+    expect(result.rationale.capacity_score).toBe(0)
   })
 })
 
@@ -75,6 +98,16 @@ describe('rankProviders', () => {
   it('excludes providers outside their service radius', () => {
     const tooFar: ProviderCandidate = { ...baseCandidate, distanceMiles: 15 }
     const result = rankProviders([tooFar], ['tooth_pain'])
+    expect(result).toHaveLength(0)
+  })
+
+it('excludes providers at or over daily capacity', () => {
+    const full: ProviderCandidate = {
+      ...baseCandidate,
+      dailyCapacity: 5,
+      currentOpenCases: 5,
+    }
+    const result = rankProviders([full], ['tooth_pain'])
     expect(result).toHaveLength(0)
   })
 

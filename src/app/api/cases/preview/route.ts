@@ -31,6 +31,15 @@ interface ProviderGeoRow {
   service_radius_miles: number
   available_updated_at: Date | null
   distance_miles: number
+  // v2 performance + capacity fields (optional — may be absent from older queries)
+  acceptance_rate?: number
+  avg_response_minutes?: number
+  patient_rating?: number
+  completion_rate?: number
+  daily_capacity?: number
+  current_open_cases?: number
+  specialties?: string[]
+  accepting_emergency_cases?: boolean
 }
 
 // POST /api/cases/preview — find matching providers without creating a case
@@ -128,6 +137,14 @@ export async function POST(req: NextRequest) {
     serviceRadiusMiles: Number(row.service_radius_miles),
     emergencyServices: row.emergency_services as ProviderCandidate['emergencyServices'],
     availableUpdatedAt: row.available_updated_at,
+    acceptanceRate: Number(row.acceptance_rate ?? 50),
+    avgResponseMinutes: Number(row.avg_response_minutes ?? 30),
+    patientRating: Number(row.patient_rating ?? 4),
+    completionRate: Number(row.completion_rate ?? 80),
+    dailyCapacity: Number(row.daily_capacity ?? 10),
+    currentOpenCases: Number(row.current_open_cases ?? 0),
+    specialties: (row.specialties as string[]) ?? [],
+    acceptingEmergencyCases: row.accepting_emergency_cases !== false,
   }))
 
   const ranked = rankProviders(candidates, issue_categories as IssueCategory[], 10)

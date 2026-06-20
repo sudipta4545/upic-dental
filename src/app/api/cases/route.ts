@@ -4,7 +4,7 @@ import { checkIntakeRateLimit } from '@/lib/rateLimit'
 import { geocodeZip, GeocodingError } from '@/lib/geocoding'
 import { generateCaseNumber } from '@/lib/caseNumber'
 import { computeRisk } from '@/engines/risk'
-import { enqueueMatch, enqueueOutreach } from '@/lib/queue'
+import { enqueueMatch, enqueueOutreach, enqueueDuplicateCheck } from '@/lib/queue'
 import { CaseCreateSchema } from '@/schemas/case'
 import { getSocketServer } from '@/lib/socket'
 import { rankProviders } from '@/engines/matching'
@@ -27,6 +27,15 @@ interface ProviderGeoRow {
   service_radius_miles: number
   available_updated_at: Date | null
   distance_miles: number
+  // v2 performance + capacity fields (optional — may be absent from older queries)
+  acceptance_rate?: number
+  avg_response_minutes?: number
+  patient_rating?: number
+  completion_rate?: number
+  daily_capacity?: number
+  current_open_cases?: number
+  specialties?: string[]
+  accepting_emergency_cases?: boolean
 }
 
 // POST /api/cases — public, rate-limited 5/IP/hour
@@ -195,6 +204,14 @@ export async function POST(req: NextRequest) {
       serviceRadiusMiles: Number(row.service_radius_miles),
       emergencyServices: row.emergency_services as EmergencyService[],
       availableUpdatedAt: row.available_updated_at,
+      acceptanceRate: Number(row.acceptance_rate ?? 50),
+      avgResponseMinutes: Number(row.avg_response_minutes ?? 30),
+      patientRating: Number(row.patient_rating ?? 4),
+      completionRate: Number(row.completion_rate ?? 80),
+      dailyCapacity: Number(row.daily_capacity ?? 10),
+      currentOpenCases: Number(row.current_open_cases ?? 0),
+      specialties: (row.specialties as string[]) ?? [],
+      acceptingEmergencyCases: row.accepting_emergency_cases !== false,
     }))
 
     const ranked = rankProviders(providerCandidates, data.issue_categories as IssueCategory[], 10)
@@ -277,6 +294,9 @@ export async function POST(req: NextRequest) {
   if (lat !== null && lng !== null) {
     await enqueueMatch(newCase.id)
   }
+
+  // ── Duplicate detection (always — fire and forget) ────────────────────────
+  await enqueueDuplicateCheck(newCase.id)
 
   return NextResponse.json(
     { case_id: newCase.id, case_number: newCase.caseNumber, status: 'new_unassigned', estimated_response_minutes: 30 },

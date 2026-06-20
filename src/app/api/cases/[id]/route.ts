@@ -2,6 +2,75 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 
+// ── Actor resolution ──────────────────────────────────────────────────────────
+// changedBy format: "provider:{uuid}" | "patient:{uuid}" | "ops:{uuid}" |
+//                   "doctor:{uuid}" | "system" | legacy plain strings
+
+interface RawHistory {
+  id: string
+  fromStatus: string | null
+  toStatus: string
+  changedBy: string
+  note: string | null
+  createdAt: Date
+}
+
+async function resolveActors(rows: RawHistory[]) {
+  const providerIds: string[] = []
+  const userIds: string[]     = []
+  const doctorIds: string[]   = []
+
+  for (const h of rows) {
+    const [type, id] = h.changedBy.split(':')
+    if (!id) continue
+    if (type === 'provider') providerIds.push(id)
+    else if (type === 'patient' || type === 'ops') userIds.push(id)
+    else if (type === 'doctor') doctorIds.push(id)
+  }
+
+  const [providers, users, doctors] = await Promise.all([
+    providerIds.length
+      ? db.provider.findMany({ where: { id: { in: providerIds } }, select: { id: true, practiceName: true } })
+      : [],
+    userIds.length
+      ? db.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } })
+      : [],
+    doctorIds.length
+      ? db.doctor.findMany({ where: { id: { in: doctorIds } }, select: { id: true, firstName: true, lastName: true } })
+      : [],
+  ])
+
+  const providerMap = Object.fromEntries(providers.map(p => [p.id, p.practiceName]))
+  const userMap     = Object.fromEntries(users.map(u => [u.id, u.name ?? 'Unknown']))
+  const doctorMap   = Object.fromEntries(doctors.map(d => [d.id, `Dr. ${d.firstName} ${d.lastName}`]))
+
+  return rows.map(h => {
+    const [type, uuid] = h.changedBy.split(':')
+    let actorLabel = h.changedBy
+    let actorType  = type
+
+    if (uuid) {
+      if (type === 'provider')  actorLabel = providerMap[uuid] ?? 'Provider'
+      else if (type === 'patient') actorLabel = userMap[uuid] ?? 'Patient'
+      else if (type === 'ops')     actorLabel = userMap[uuid] ?? 'Ops'
+      else if (type === 'doctor')  actorLabel = doctorMap[uuid] ?? 'Doctor'
+    } else {
+      actorLabel = type === 'system' ? 'System' : type === 'ops' ? 'Ops' : h.changedBy
+      actorType  = type
+    }
+
+    return {
+      id: h.id,
+      from_status: h.fromStatus,
+      to_status: h.toStatus,
+      changed_by: actorLabel,
+      actor_type: actorType,
+      note: h.note,
+      created_at: h.createdAt.toISOString(),
+    }
+  })
+}
+
 // GET /api/cases/:id — ops auth required
 export async function GET(
   _req: NextRequest,
@@ -191,14 +260,7 @@ export async function GET(
           }
         })()
       : null,
-    status_history: c.statusHistory.map((h) => ({
-      id: h.id,
-      from_status: h.fromStatus,
-      to_status: h.toStatus,
-      changed_by: h.changedBy,
-      note: h.note,
-      created_at: h.createdAt.toISOString(),
-    })),
+    status_history: await resolveActors(c.statusHistory),
     matches: c.matches.map((m) => {
       const doc = m.provider.doctors[0]
       return {

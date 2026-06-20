@@ -353,6 +353,14 @@ export default function ProviderCasesPage() {
   const [assigningLogId, setAssigningLogId] = useState<string | null>(null)
   const [assignDoctorId, setAssignDoctorId] = useState<string>('')
   const [assignNote, setAssignNote] = useState<string>('')
+
+  // Reassign / Return state
+  const [reassignLogId, setReassignLogId] = useState<string | null>(null)
+  const [reassignMode, setReassignMode] = useState<'transfer' | 'return' | null>(null)
+  const [reassignDoctorId, setReassignDoctorId] = useState<string>('')
+  const [reassignReason, setReassignReason] = useState<string>('doctor_unavailable')
+  const [reassignBusy, setReassignBusy] = useState(false)
+
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
   const activeLog = activeCaseId ? logs.find((l) => l.case.id === activeCaseId) ?? null : null
@@ -428,7 +436,7 @@ export default function ProviderCasesPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           doctor_id: assignDoctorId,
-          ...(assignNote.trim() ? { note: assignNote.trim() } : {}),
+          ...(assignNote.trim() ? { reason: assignNote.trim() } : {}),
         }),
       })
       refresh()
@@ -436,6 +444,39 @@ export default function ProviderCasesPage() {
       setAssigningLogId(null)
       setAssignDoctorId('')
       setAssignNote('')
+    }
+  }
+
+  async function handleTransferDoctor(log: OutreachLog) {
+    if (!reassignDoctorId) return
+    setReassignBusy(true)
+    try {
+      await fetch(`/api/provider/cases/${log.case.id}/reassign`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'transfer_doctor', doctor_id: reassignDoctorId, reason: reassignReason }),
+      })
+      setReassignLogId(null)
+      setReassignMode(null)
+      refresh()
+    } finally {
+      setReassignBusy(false)
+    }
+  }
+
+  async function handleReturnToOps(log: OutreachLog) {
+    setReassignBusy(true)
+    try {
+      await fetch(`/api/provider/cases/${log.case.id}/reassign`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'return_to_ops', reason: reassignReason }),
+      })
+      setReassignLogId(null)
+      setReassignMode(null)
+      refresh()
+    } finally {
+      setReassignBusy(false)
     }
   }
 
@@ -828,6 +869,120 @@ export default function ProviderCasesPage() {
                           )}
                         </div>
                       )}
+
+                      {/* ── Reassign / Return ─────────────────────────────── */}
+                      {!isPending && log.status === 'accepted' && log.case.status !== 'closed' && (
+                        reassignLogId === log.id ? (
+                          <div className="mt-2 w-full rounded-xl border border-amber-200 bg-amber-50/60 p-3 space-y-2">
+                            {reassignMode === null && (
+                              <div className="flex gap-2">
+                                {doctors && doctors.length > 1 && (
+                                  <button
+                                    onClick={() => {
+                                      setReassignDoctorId(doctors[0]?.id ?? '')
+                                      setReassignMode('transfer')
+                                    }}
+                                    className="flex-1 rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition"
+                                  >
+                                    Transfer doctor
+                                  </button>
+                                )}
+                                <button
+                                  onClick={() => setReassignMode('return')}
+                                  className="flex-1 rounded-lg border border-orange-200 bg-white px-3 py-1.5 text-xs font-semibold text-orange-800 hover:bg-orange-100 transition"
+                                >
+                                  Return to Ops
+                                </button>
+                                <button
+                                  onClick={() => { setReassignLogId(null); setReassignMode(null) }}
+                                  className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-500 hover:bg-gray-50 transition"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            )}
+
+                            {reassignMode === 'transfer' && (
+                              <div className="space-y-2">
+                                <p className="text-xs font-semibold text-amber-900">Transfer to different doctor</p>
+                                <Select
+                                  value={reassignDoctorId}
+                                  onChange={setReassignDoctorId}
+                                  options={(doctors ?? []).map(d => ({ value: d.id, label: `Dr. ${d.first_name} ${d.last_name}` }))}
+                                  aria-label="Select doctor"
+                                />
+                                <Select
+                                  value={reassignReason}
+                                  onChange={setReassignReason}
+                                  options={[
+                                    { value: 'doctor_unavailable',  label: 'Doctor unavailable' },
+                                    { value: 'specialty_mismatch',  label: 'Specialty mismatch' },
+                                    { value: 'capacity_exceeded',   label: 'Capacity exceeded' },
+                                    { value: 'scheduling_conflict', label: 'Scheduling conflict' },
+                                    { value: 'other',               label: 'Other' },
+                                  ]}
+                                  aria-label="Reason"
+                                />
+                                <div className="flex gap-2">
+                                  <button
+                                    onClick={() => handleTransferDoctor(log)}
+                                    disabled={reassignBusy}
+                                    className="flex-1 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                                  >
+                                    {reassignBusy ? 'Transferring…' : 'Transfer'}
+                                  </button>
+                                  <button
+                                    onClick={() => setReassignMode(null)}
+                                    className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600"
+                                  >
+                                    Back
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            {reassignMode === 'return' && (
+                              <div className="space-y-2">
+                                <p className="text-xs font-semibold text-orange-900">Return case to Ops?</p>
+                                <Select
+                                  value={reassignReason}
+                                  onChange={setReassignReason}
+                                  options={[
+                                    { value: 'doctor_unavailable',  label: 'Doctor unavailable' },
+                                    { value: 'specialty_mismatch',  label: 'Specialty mismatch' },
+                                    { value: 'capacity_exceeded',   label: 'Capacity exceeded' },
+                                    { value: 'scheduling_conflict', label: 'Scheduling conflict' },
+                                    { value: 'other',               label: 'Other' },
+                                  ]}
+                                  aria-label="Reason"
+                                />
+                                <div className="flex gap-2">
+                                  <button
+                                    onClick={() => handleReturnToOps(log)}
+                                    disabled={reassignBusy}
+                                    className="flex-1 rounded-lg bg-gradient-to-r from-orange-500 to-red-500 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                                  >
+                                    {reassignBusy ? 'Returning…' : 'Confirm Return'}
+                                  </button>
+                                  <button
+                                    onClick={() => setReassignMode(null)}
+                                    className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600"
+                                  >
+                                    Back
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => { setReassignLogId(log.id); setReassignMode(null); setReassignReason('doctor_unavailable') }}
+                            className="mt-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 hover:bg-amber-100 transition-all duration-200"
+                          >
+                            Reassign / Return
+                          </button>
+                        )
+                      )}
                     </div>
                   </div>
                 )
@@ -849,7 +1004,9 @@ export default function ProviderCasesPage() {
           onClose={() => setActiveCaseId(null)}
           isProviderView
           providerLogId={activeLog?.status === 'sent' ? activeLog.id : undefined}
+          providerOutreachStatus={activeLog?.status}
           onRespond={() => { setActiveCaseId(null); refresh() }}
+          onCaseRemoved={() => { setActiveCaseId(null); refresh() }}
         />
       )}
 

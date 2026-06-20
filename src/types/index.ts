@@ -12,6 +12,10 @@ export type CaseStatus =
   | 'appointment_scheduled'
   | 'closed'
   | 'duplicate'
+  | 'doctor_assigned'
+  | 'appointment_confirmed'
+  | 'patient_cancelled'
+  | 'patient_unreachable'
 
 export type Urgency = 'urgent' | 'same_day' | 'next_day'
 
@@ -67,6 +71,8 @@ export interface CaseListItem {
   patient_zip: string
   elapsed_minutes: number
   created_at: string
+  duplicate_score?: number | null
+  duplicate_flagged?: boolean
 }
 
 export interface CaseDetail extends CaseListItem {
@@ -91,6 +97,7 @@ export interface StatusHistoryEntry {
   from_status: CaseStatus | null
   to_status: CaseStatus
   changed_by: string
+  actor_type: string
   note: string | null
   created_at: string
 }
@@ -111,6 +118,8 @@ export interface MatchRationale {
   distance_score: number
   service_overlap_score: number
   recency_score: number
+  performance_score: number
+  capacity_score: number
   total_score: number
   filters_passed: {
     active: boolean
@@ -118,6 +127,8 @@ export interface MatchRationale {
     within_radius: boolean
     service_overlap: boolean
     not_already_accepted: boolean
+    has_capacity: boolean
+    is_open: boolean
   }
 }
 
@@ -174,6 +185,10 @@ export interface NotificationJobPayload {
 }
 
 export interface FollowupJobPayload {
+  caseId: string
+}
+
+export interface DuplicateJobPayload {
   caseId: string
 }
 
@@ -277,6 +292,52 @@ export interface DoctorListItem {
   created_at: string
 }
 
+export interface ProviderScheduleEntry {
+  id: string
+  day_of_week: number
+  start_time: string
+  end_time: string
+  lunch_start: string | null
+  lunch_end: string | null
+  active: boolean
+}
+
+export interface ProviderCapacityData {
+  daily_capacity: number
+  weekly_capacity: number
+  max_open_cases: number
+  same_day_slots: number
+  current_open_cases: number
+}
+
+export interface ProviderPerformanceData {
+  acceptance_rate: number
+  avg_response_minutes: number
+  avg_handoff_minutes: number
+  completion_rate: number
+  patient_rating: number
+  no_show_rate: number
+  updated_at: string
+}
+
+export interface DoctorAssignmentEntry {
+  id: string
+  case_id: string
+  doctor_id: string
+  assigned_by: string
+  mode: string
+  reason: string | null
+  created_at: string
+}
+
+export interface PatientSurveyData {
+  rating: number
+  received_treatment: boolean
+  would_recommend: boolean
+  comments: string | null
+  submitted_at: string
+}
+
 // ── Admin panel ───────────────────────────────────────────────────────────────
 
 export interface ProviderAdminDetail extends ProviderListItem {
@@ -344,6 +405,7 @@ export interface CaseAdminDetail {
     from_status: string | null
     to_status: string
     changed_by: string
+    actor_type: string
     note: string | null
     created_at: string
   }[]

@@ -4,19 +4,21 @@ import { db } from '@/lib/db'
 import { notifyPatientAppointmentScheduled, notifyPatientContacted, notifyPatientCaseClosed } from '@/lib/patientNotify'
 import { getSettings } from '@/lib/settings'
 
-type UpdatableStatus = 'contacted' | 'appointment_scheduled' | 'closed'
+type UpdatableStatus = 'contacted' | 'appointment_scheduled' | 'appointment_confirmed' | 'closed'
 
-const ALLOWED_STATUSES: UpdatableStatus[] = ['contacted', 'appointment_scheduled', 'closed']
+const ALLOWED_STATUSES: UpdatableStatus[] = ['contacted', 'appointment_scheduled', 'appointment_confirmed', 'closed']
 
 const VALID_FROM: Record<UpdatableStatus, string[]> = {
-  contacted:             ['provider_accepted', 'handed_off'],
-  appointment_scheduled: ['provider_accepted', 'handed_off', 'contacted'],
-  closed:                ['provider_accepted', 'handed_off', 'contacted', 'appointment_scheduled'],
+  contacted:              ['provider_accepted', 'handed_off'],
+  appointment_scheduled:  ['provider_accepted', 'handed_off', 'contacted'],
+  appointment_confirmed:  ['appointment_scheduled'],
+  closed:                 ['provider_accepted', 'handed_off', 'contacted', 'appointment_scheduled', 'appointment_confirmed'],
 }
 
 const STATUS_LABEL: Record<UpdatableStatus, string> = {
   contacted:             'Contacted',
   appointment_scheduled: 'Appointment scheduled',
+  appointment_confirmed: 'Appointment confirmed',
   closed:                'Treated / closed',
 }
 

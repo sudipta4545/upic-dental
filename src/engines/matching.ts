@@ -6,6 +6,13 @@ export interface ProviderCandidate {
   serviceRadiusMiles: number
   emergencyServices: EmergencyService[]
   availableUpdatedAt: Date | null
+  // v2 additions
+  acceptanceRate: number // 0–100
+  avgResponseMinutes: number
+  patientRating: number // 0–5
+  completionRate: number // 0–100
+  dailyCapacity: number
+  currentOpenCases: number
 }
 
 export interface ScoredProvider {
@@ -16,9 +23,24 @@ export interface ScoredProvider {
   rationale: MatchRationale
 }
 
-const DISTANCE_WEIGHT = 0.5
-const SERVICE_WEIGHT = 0.3
-const RECENCY_WEIGHT = 0.2
+const DISTANCE_WEIGHT = 0.35
+const SERVICE_WEIGHT = 0.20
+const RECENCY_WEIGHT = 0.15
+const PERF_WEIGHT = 0.20
+const CAPACITY_WEIGHT = 0.10
+
+function performanceScore(candidate: ProviderCandidate): number {
+  const acceptScore = candidate.acceptanceRate // 0–100
+  const speedScore = Math.max(0, 100 - (candidate.avgResponseMinutes / 60) * 100) // 60 min = 0
+  const ratingScore = (candidate.patientRating / 5) * 100 // 0–100
+  return acceptScore * 0.5 + speedScore * 0.3 + ratingScore * 0.2
+}
+
+function capacityScore(candidate: ProviderCandidate): number {
+  if (candidate.dailyCapacity <= 0) return 0
+  const utilization = candidate.currentOpenCases / candidate.dailyCapacity
+  return Math.max(0, 100 - utilization * 100)
+}
 
 export function scoreProvider(
   candidate: ProviderCandidate,
@@ -45,16 +67,23 @@ export function scoreProvider(
     recencyScore = Math.max(0, 100 - (hoursSinceToggle / 8) * 100)
   }
 
+  const perfScore = performanceScore(candidate)
+  const capScore = capacityScore(candidate)
+
   const score =
     distanceScore * DISTANCE_WEIGHT +
     serviceOverlapScore * SERVICE_WEIGHT +
-    recencyScore * RECENCY_WEIGHT
+    recencyScore * RECENCY_WEIGHT +
+    perfScore * PERF_WEIGHT +
+    capScore * CAPACITY_WEIGHT
 
   const rationale: MatchRationale = {
     distance_miles: Math.round(candidate.distanceMiles * 100) / 100,
     distance_score: Math.round(distanceScore * 100) / 100,
     service_overlap_score: Math.round(serviceOverlapScore * 100) / 100,
     recency_score: Math.round(recencyScore * 100) / 100,
+    performance_score: Math.round(perfScore * 100) / 100,
+    capacity_score: Math.round(capScore * 100) / 100,
     total_score: Math.round(score * 100) / 100,
     filters_passed: {
       active: true,
@@ -62,6 +91,8 @@ export function scoreProvider(
       within_radius: true,
       service_overlap: matchedServices.length > 0,
       not_already_accepted: true,
+      has_capacity: candidate.currentOpenCases < candidate.dailyCapacity,
+      is_open: true, // worker handles exclusion of non-open providers
     },
   }
 
@@ -81,6 +112,7 @@ export function rankProviders(
 ): ScoredProvider[] {
   const scored = candidates
     .filter((c) => {
+      if (c.currentOpenCases >= c.dailyCapacity) return false
       const hasOverlap = c.emergencyServices.some((s) =>
         (issueCategories as string[]).includes(s)
       )

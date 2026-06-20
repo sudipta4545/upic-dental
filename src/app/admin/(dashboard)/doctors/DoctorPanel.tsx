@@ -10,7 +10,25 @@ type ActiveFilter = 'all' | 'active' | 'inactive'
 interface ProviderOption { id: string; practice_name: string }
 
 interface CreateForm { provider_id: string; first_name: string; last_name: string }
-interface EditForm   { first_name: string; last_name: string }
+interface EditForm {
+  first_name: string
+  last_name: string
+  phone: string
+  dob: string
+  sex: string
+  specialties: string[]
+  accepting_emergency_cases: boolean
+}
+
+const DENTAL_SPECIALTIES = [
+  'General Dentistry', 'Orthodontics', 'Periodontics', 'Endodontics',
+  'Oral Surgery', 'Pediatric Dentistry', 'Prosthodontics', 'Cosmetic Dentistry',
+]
+
+const EMPTY_EDIT: EditForm = {
+  first_name: '', last_name: '', phone: '', dob: '', sex: '',
+  specialties: [], accepting_emergency_cases: true,
+}
 
 const EMPTY_CREATE: CreateForm = { provider_id: '', first_name: '', last_name: '' }
 
@@ -100,9 +118,10 @@ export default function DoctorPanel() {
   const [isCreating, setIsCreating]       = useState(false)
 
   const [editDoctor, setEditDoctor]       = useState<DoctorListItem | null>(null)
-  const [editForm, setEditForm]           = useState<EditForm>({ first_name: '', last_name: '' })
+  const [editForm, setEditForm]           = useState<EditForm>(EMPTY_EDIT)
   const [editErrors, setEditErrors]       = useState<Record<string, string>>({})
   const [isSavingEdit, setIsSavingEdit]   = useState(false)
+  const [editLoading, setEditLoading]     = useState(false)
 
   const [deleteTarget, setDeleteTarget]         = useState<DoctorListItem | null>(null)
   const [reactivateTarget, setReactivateTarget] = useState<DoctorListItem | null>(null)
@@ -174,10 +193,31 @@ export default function DoctorPanel() {
 
   // ── Edit ────────────────────────────────────────────────────────────────────
 
-  function openEdit(doc: DoctorListItem) {
+  async function openEdit(doc: DoctorListItem) {
     setEditDoctor(doc)
-    setEditForm({ first_name: doc.first_name, last_name: doc.last_name })
+    setEditForm({ ...EMPTY_EDIT, first_name: doc.first_name, last_name: doc.last_name })
     setEditErrors({})
+    setEditLoading(true)
+    try {
+      const res = await fetch(`/api/dashboard/doctors/${doc.id}`)
+      if (res.ok) {
+        const d = await res.json() as {
+          first_name: string; last_name: string; phone: string | null
+          dob: string | null; sex: string | null; specialties: string[]
+          accepting_emergency_cases: boolean
+        }
+        setEditForm({
+          first_name: d.first_name,
+          last_name: d.last_name,
+          phone: d.phone ?? '',
+          dob: d.dob ?? '',
+          sex: d.sex ?? '',
+          specialties: d.specialties ?? [],
+          accepting_emergency_cases: d.accepting_emergency_cases ?? true,
+        })
+      }
+    } catch { /* keep defaults */ }
+    finally { setEditLoading(false) }
   }
 
   async function handleEdit(e: React.FormEvent) {
@@ -186,10 +226,19 @@ export default function DoctorPanel() {
     setEditErrors({})
     setIsSavingEdit(true)
     try {
+      const payload = {
+        first_name: editForm.first_name,
+        last_name: editForm.last_name,
+        phone: editForm.phone.trim() || null,
+        dob: editForm.dob || null,
+        sex: editForm.sex || null,
+        specialties: editForm.specialties,
+        accepting_emergency_cases: editForm.accepting_emergency_cases,
+      }
       const res = await fetch(`/api/dashboard/doctors/${editDoctor.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editForm),
+        body: JSON.stringify(payload),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -517,9 +566,14 @@ export default function DoctorPanel() {
             </>
           }
         >
+          {editLoading ? (
+            <div className="space-y-3 animate-pulse">
+              {[...Array(4)].map((_, i) => <div key={i} className="h-10 rounded-xl bg-slate-100" />)}
+            </div>
+          ) : (
           <form id="edit-doctor-form" onSubmit={handleEdit} noValidate className="space-y-4">
             <div className="rounded-2xl bg-white border border-gray-100 shadow-sm px-4 py-4 space-y-3">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Doctor info</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Name</p>
               <FormField label="First name" error={editErrors.first_name}>
                 <Input
                   type="text"
@@ -541,7 +595,89 @@ export default function DoctorPanel() {
                 />
               </FormField>
             </div>
+
+            <div className="rounded-2xl bg-white border border-gray-100 shadow-sm px-4 py-4 space-y-3">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Contact &amp; personal</p>
+              <FormField label="Phone" error={editErrors.phone}>
+                <Input
+                  type="tel"
+                  autoComplete="tel"
+                  value={editForm.phone}
+                  onChange={e => setEditForm(p => ({ ...p, phone: e.target.value }))}
+                  placeholder="e.g. (555) 123-4567"
+                  invalid={!!editErrors.phone}
+                />
+              </FormField>
+              <FormField label="Date of birth" error={editErrors.dob}>
+                <input
+                  type="date"
+                  value={editForm.dob}
+                  onChange={e => setEditForm(p => ({ ...p, dob: e.target.value }))}
+                  className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500 ${editErrors.dob ? 'border-red-400 bg-red-50' : 'border-gray-300 bg-white'}`}
+                />
+              </FormField>
+              <FormField label="Sex" error={editErrors.sex}>
+                <Select
+                  id="edit-sex"
+                  value={editForm.sex}
+                  onChange={val => setEditForm(p => ({ ...p, sex: val }))}
+                  options={[
+                    { value: 'male', label: 'Male' },
+                    { value: 'female', label: 'Female' },
+                    { value: 'other', label: 'Other' },
+                    { value: 'prefer_not_to_say', label: 'Prefer not to say' },
+                  ]}
+                  placeholder="Select…"
+                  invalid={!!editErrors.sex}
+                />
+              </FormField>
+            </div>
+
+            <div className="rounded-2xl bg-white border border-gray-100 shadow-sm px-4 py-4 space-y-3">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Specialties</p>
+              <div className="grid grid-cols-2 gap-2">
+                {DENTAL_SPECIALTIES.map(s => (
+                  <label key={s} className="flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={editForm.specialties.includes(s)}
+                      onChange={e => setEditForm(p => ({
+                        ...p,
+                        specialties: e.target.checked
+                          ? [...p.specialties, s]
+                          : p.specialties.filter(x => x !== s),
+                      }))}
+                      className="h-4 w-4 rounded border-gray-300 text-teal-500 focus:ring-teal-500"
+                    />
+                    <span className="text-sm text-slate-700">{s}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white border border-gray-100 shadow-sm px-4 py-4">
+              <label className="flex items-center justify-between cursor-pointer select-none">
+                <div>
+                  <p className="text-sm font-medium text-slate-700">Accepting emergency cases</p>
+                  <p className="text-xs text-slate-400 mt-0.5">Eligible for urgent same-day referrals</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={editForm.accepting_emergency_cases}
+                  onClick={() => setEditForm(p => ({ ...p, accepting_emergency_cases: !p.accepting_emergency_cases }))}
+                  className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-1 ${
+                    editForm.accepting_emergency_cases ? 'bg-teal-500' : 'bg-slate-200'
+                  }`}
+                >
+                  <span className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow ring-0 transition-transform ${
+                    editForm.accepting_emergency_cases ? 'translate-x-5' : 'translate-x-0'
+                  }`} />
+                </button>
+              </label>
+            </div>
           </form>
+          )}
         </SlideOver>
       )}
 

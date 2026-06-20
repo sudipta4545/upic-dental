@@ -21,6 +21,12 @@ interface ProviderGeoRow {
   service_radius_miles: number
   available_updated_at: Date | null
   distance_miles: number
+  daily_capacity: number
+  current_open_cases: number
+  acceptance_rate: number
+  avg_response_minutes: number
+  patient_rating: number
+  completion_rate: number
 }
 
 async function resolvePatientLocation(
@@ -148,16 +154,43 @@ export async function runMatcherJob(job: Job<MatchJobPayload>): Promise<void> {
           c.patient_location::geography
         ) / 1609.344)::numeric,
         2
-      ) AS distance_miles
+      ) AS distance_miles,
+      COALESCE(pc.daily_capacity, 10)      AS daily_capacity,
+      COALESCE(pc.current_open_cases, 0)   AS current_open_cases,
+      COALESCE(pp.acceptance_rate, 0)      AS acceptance_rate,
+      COALESCE(pp.avg_response_minutes, 0) AS avg_response_minutes,
+      COALESCE(pp.patient_rating, 0)       AS patient_rating,
+      COALESCE(pp.completion_rate, 0)      AS completion_rate
     FROM providers p
     CROSS JOIN cases c
+    LEFT JOIN provider_capacity pc ON pc.provider_id = p.id
+    LEFT JOIN provider_performance pp ON pp.provider_id = p.id
+    -- Business hours: join today's schedule row if one exists.
+    -- Providers with no schedule are treated as always open (backward compat).
+    LEFT JOIN provider_schedules ps
+      ON ps.provider_id = p.id
+      AND ps.day_of_week = EXTRACT(DOW FROM NOW())::int
+      AND ps.active = true
     WHERE c.id = ${caseId}::uuid
       AND p.active = true
       AND p.available = true
+      AND COALESCE(pc.current_open_cases, 0) < COALESCE(pc.daily_capacity, 10)
       AND ST_DWithin(
         p.location::geography,
         c.patient_location::geography,
         p.service_radius_miles * 1609.344
+      )
+      -- Exclude providers that have a schedule for today but are currently closed.
+      -- NULL means no schedule configured → always open.
+      AND (
+        ps.id IS NULL
+        OR (
+          CURRENT_TIME BETWEEN ps.start_time::time AND ps.end_time::time
+          AND NOT (
+            ps.lunch_start IS NOT NULL
+            AND CURRENT_TIME BETWEEN ps.lunch_start::time AND ps.lunch_end::time
+          )
+        )
       )
     ORDER BY p.available_updated_at DESC NULLS LAST
   `
@@ -172,6 +205,12 @@ export async function runMatcherJob(job: Job<MatchJobPayload>): Promise<void> {
     serviceRadiusMiles: Number(row.service_radius_miles),
     emergencyServices: row.emergency_services as ProviderCandidate['emergencyServices'],
     availableUpdatedAt: row.available_updated_at,
+    acceptanceRate: Number(row.acceptance_rate),
+    avgResponseMinutes: Number(row.avg_response_minutes),
+    patientRating: Number(row.patient_rating),
+    completionRate: Number(row.completion_rate),
+    dailyCapacity: Number(row.daily_capacity),
+    currentOpenCases: Number(row.current_open_cases),
   }))
 
   const ranked = rankProviders(providerCandidates, c.issue_categories as IssueCategory[], 10)

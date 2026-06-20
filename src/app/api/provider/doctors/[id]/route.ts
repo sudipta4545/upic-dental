@@ -4,8 +4,13 @@ import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 
 const UpdateDoctorSchema = z.object({
-  first_name: z.string().min(1).max(50).trim().optional(),
-  last_name: z.string().min(1).max(50).trim().optional(),
+  first_name:                z.string().min(1).max(50).trim().optional(),
+  last_name:                 z.string().min(1).max(50).trim().optional(),
+  phone:                     z.string().trim().max(30).optional().nullable(),
+  dob:                       z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+  sex:                       z.enum(['male', 'female', 'other', 'prefer_not_to_say']).optional().nullable(),
+  specialties:               z.array(z.string().trim().min(1)).optional(),
+  accepting_emergency_cases: z.boolean().optional(),
 })
 
 // PATCH /api/provider/doctors/:id — update a doctor's name
@@ -36,11 +41,18 @@ export async function PATCH(
   })
   if (!doctor) return NextResponse.json({ error: 'not_found' }, { status: 404 })
 
+  const { first_name, last_name, phone, dob, sex, specialties, accepting_emergency_cases } = parsed.data
+
   const updated = await db.doctor.update({
     where: { id },
     data: {
-      ...(parsed.data.first_name !== undefined && { firstName: parsed.data.first_name }),
-      ...(parsed.data.last_name !== undefined && { lastName: parsed.data.last_name }),
+      ...(first_name !== undefined && { firstName: first_name }),
+      ...(last_name !== undefined && { lastName: last_name }),
+      ...(phone !== undefined && { phone: phone ?? null }),
+      ...(dob !== undefined && { dob: dob ? new Date(dob) : null }),
+      ...(sex !== undefined && { sex: sex ?? null }),
+      ...(specialties !== undefined && { specialties }),
+      ...(accepting_emergency_cases !== undefined && { acceptingEmergencyCases: accepting_emergency_cases }),
     },
     select: { id: true, firstName: true, lastName: true, active: true },
   })

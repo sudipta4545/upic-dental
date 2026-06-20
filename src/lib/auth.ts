@@ -3,6 +3,7 @@ import Credentials from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
 import { z } from 'zod'
+import { randomUUID } from 'crypto'
 
 const credSchema = z.object({
   email: z.string().email(),
@@ -119,12 +120,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const valid = await bcrypt.compare(parsed.data.password, user.passwordHash)
         if (!valid) { console.error('[provider auth] password mismatch'); return null }
 
+        let providerRole = 'owner'
+        try {
+          const pu = await (db as any).providerUser?.findUnique({
+            where: { userId_providerId: { userId: user.id, providerId: user.providerId! } },
+            select: { role: true },
+          })
+          if (pu?.role) providerRole = pu.role
+        } catch { /* table may not exist in dev */ }
+
         return {
           id: user.id,
           email: user.email,
           name: user.name,
           role: 'provider',
           providerId: user.providerId,
+          providerRole,
         } as never
       },
     }),
@@ -149,10 +160,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     jwt({ token, user }) {
       if (user) {
         token.id = user.id
+        token.sessionId = randomUUID()
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         token.role = (user as any).role ?? 'ops'
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         if ((user as any).providerId) token.providerId = (user as any).providerId
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        if ((user as any).providerRole) token.providerRole = (user as any).providerRole
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         if ((user as any).doctorId) token.doctorId = (user as any).doctorId
       }
@@ -160,8 +174,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     session({ session, token }) {
       if (token.id) session.user.id = token.id as string
+      if (token.sessionId) session.user.sessionId = token.sessionId as string
       session.user.role = (token.role ?? 'ops') as 'ops' | 'provider' | 'patient' | 'doctor'
       if (token.providerId) session.user.providerId = token.providerId as string
+      if (token.providerRole) session.user.providerRole = token.providerRole as string
       if (token.doctorId) session.user.doctorId = token.doctorId as string
       return session
     },

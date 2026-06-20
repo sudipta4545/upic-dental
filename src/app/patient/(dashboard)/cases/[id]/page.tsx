@@ -5,6 +5,7 @@ import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import { DEFAULT_SERVICE_LABELS } from '@/lib/labelDefaults'
 import PatientCaseNotes from './PatientCaseNotes'
+import PatientCaseActions from './PatientCaseActions'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Case Detail' }
@@ -19,6 +20,10 @@ const STATUS_LABEL: Record<string, string> = {
   handed_off:               'Provider confirmed',
   contacted:                'Provider contacted you',
   appointment_scheduled:    'Appointment scheduled',
+  appointment_confirmed:    'Appointment confirmed',
+  doctor_assigned:          'Doctor assigned',
+  patient_cancelled:        'Cancelled',
+  patient_unreachable:      'Unable to reach',
   closed:                   'Completed',
   duplicate:                'Duplicate case',
 }
@@ -33,6 +38,10 @@ const STATUS_COLOR: Record<string, string> = {
   handed_off:               'bg-teal-100 text-teal-700 border-teal-200',
   contacted:                'bg-violet-100 text-violet-700 border-violet-200',
   appointment_scheduled:    'bg-emerald-100 text-emerald-700 border-emerald-200',
+  appointment_confirmed:    'bg-emerald-100 text-emerald-700 border-emerald-200',
+  doctor_assigned:          'bg-teal-100 text-teal-700 border-teal-200',
+  patient_cancelled:        'bg-slate-100 text-slate-600 border-slate-200',
+  patient_unreachable:      'bg-slate-100 text-slate-600 border-slate-200',
   closed:                   'bg-slate-100 text-slate-600 border-slate-200',
   duplicate:                'bg-slate-100 text-slate-600 border-slate-200',
 }
@@ -93,6 +102,7 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
         orderBy: { receivedAt: 'desc' },
         select: { channel: true, receivedCare: true, receivedAt: true },
       },
+      survey: { select: { id: true } },
       notes: {
         where: { parentId: null },
         orderBy: { createdAt: 'asc' },
@@ -254,6 +264,13 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
           </div>
         </div>
       )}
+
+      {/* Appointment actions */}
+      <PatientCaseActions
+        caseId={c.id}
+        status={c.status}
+        hasSurvey={c.survey !== null}
+      />
 
       {/* Follow-up responses */}
       {c.followUpResponses.length > 0 && (
