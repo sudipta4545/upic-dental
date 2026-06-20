@@ -157,6 +157,9 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 - AWS S3 photo upload for patient intake
 - Admin settings — runtime-configurable notification channels, outreach timing, and service/issue label CRUD
 - Landing page with live provider availability showcase
+- **Doctor portal** — individual dentist login, case management, personal profile + availability; provider can manage their doctors roster
+- **Doctor model** — distinct entity under a Provider; `User.doctorId` FK, `OutreachLog.doctorId` tracks case assignment
+- **Admin doctor management** — full CRUD for doctors at `/admin/doctors`
 
 ### Out of Scope
 
@@ -530,6 +533,19 @@ Notes with `followUp=true` appear with a teal "Follow-up" badge and show an inli
 | Provider | ✅ accepted cases only, optional `followUp` | ✅ own notes only | — |
 | Doctor | ✅ assigned cases only | ✅ own notes only | — |
 | Patient | ✅ replies to `followUp=true` notes only | ✅ own replies only | — |
+
+### Doctor
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | Primary key |
+| providerId | UUID | FK → Provider (required) |
+| firstName | String | |
+| lastName | String | |
+| phone | String? | E.164 format |
+| dob | DateTime? | Date of birth |
+| sex | String? | `male` \| `female` \| `other` \| `prefer_not_to_say` |
+| active | Boolean | Soft-delete flag |
 
 ### CaseMatch
 

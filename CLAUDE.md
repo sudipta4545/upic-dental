@@ -35,20 +35,21 @@ After any `prisma/schema.prisma` change, always run `npm run db:generate` before
 
 `server.ts` is the custom Node.js server — it boots Next.js, attaches Socket.io, initializes pg-boss, and imports the worker module in-process. Everything runs in a single process: no separate worker service needed in dev.
 
-### Three authenticated portals + one public flow
+### Four authenticated portals + one public flow
 
 | Portal | Route prefix | Auth role | Layout file |
 |--------|-------------|-----------|-------------|
 | Patient portal | `/patient` | `patient` | `src/app/patient/(dashboard)/layout.tsx` |
 | Provider portal | `/provider` | `provider` | `src/app/provider/(dashboard)/layout.tsx` |
+| Doctor portal | `/doctor` | `doctor` | `src/app/doctor/(dashboard)/layout.tsx` |
 | Admin / Ops | `/admin` | `ops` | `src/app/admin/(dashboard)/layout.tsx` |
 | Public intake | `/intake`, `/intake/confirm` | none | none |
 
-All three authenticated portals share the same shell: dark sidebar + `BottomNav` (mobile). Pages use a slate hero header (`pb-20`) with content cards pulled up via `-mt-12`.
+All four authenticated portals share the same shell: dark sidebar + `BottomNav` (mobile). Pages use a slate hero header (`pb-20`) with content cards pulled up via `-mt-12`.
 
 ### Auth (`src/lib/auth.ts`)
 
-NextAuth v5 with three separate `Credentials` providers (`ops`, `provider`, `patient`). JWT sessions (8-hour TTL). The provider JWT carries `providerId` so API routes can do `session.user.providerId` without a DB lookup. The session type is extended in `src/types/next-auth.d.ts`.
+NextAuth v5 with four separate `Credentials` providers (`ops`, `provider`, `patient`, `doctor`). JWT sessions (8-hour TTL). The provider JWT carries `providerId` and the doctor JWT carries `doctorId` so API routes can resolve identity without a DB lookup. The session type is extended in `src/types/next-auth.d.ts`.
 
 ### Database — two PostGIS fields
 
