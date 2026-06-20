@@ -1,6 +1,6 @@
 # PRD: UPIC Emergency Dental Matching Platform
 
-**Version:** 2.4  
+**Version:** 2.5  
 **Date:** 2026-06-20  
 **Status:** Implemented (reflects actual codebase)  
 **Owner:** UPIC Product
@@ -31,6 +31,7 @@
 20. [Non-Functional Requirements](#20-non-functional-requirements)
 21. [Functional Requirements](#21-functional-requirements)
 22. [Acceptance Criteria](#22-acceptance-criteria)
+23. [Doctor Portal](#23-doctor-portal)
 
 ---
 
@@ -71,7 +72,17 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 - Adds notes to accepted cases; marks notes as follow-up messages for patient reply
 - Triggers post-close follow-up (within 7 days of case close)
 
-### 2.3 Ops / Admin
+### 2.3 Doctor
+
+- Individual dentist employed by or affiliated with a Provider practice
+- Logs in at `/doctor/login` (email + password)
+- Views assigned cases and their status at `/doctor`
+- Manages own cases (accept, update status) at `/doctor/cases`
+- Manages personal profile, availability, and login credentials at `/doctor/settings`
+- Has a `Doctor` record with personal fields (DOB, sex, phone) linked to a `Provider`
+- Surfaced to patients and ops via provider outreach; `OutreachLog.doctorId` tracks which doctor handled a case
+
+### 2.4 Ops / Admin
 
 - Logs in at `/admin/login` (email + password)
 - Monitors full case queue at `/admin` across all statuses
@@ -79,6 +90,7 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 - Can manually trigger matching, send outreach, assign providers, close/reopen cases
 - Creates, edits, and deletes any case note; marks notes as follow-up messages for patient
 - Manages provider directory at `/admin/providers`
+- Manages doctor directory at `/admin/doctors`
 - Manages ops user accounts at `/admin/users`
 - Views and manages contact form submissions at `/admin/contact`
 - Triggers post-close follow-up (within 7 days of case close)
@@ -122,6 +134,9 @@ Dental offices that accept emergency walk-ins lack a reliable inbound demand cha
 - AWS S3 photo upload for patient intake
 - Admin settings — runtime-configurable notification channels, outreach timing, and service/issue label CRUD
 - Landing page with live provider availability showcase
+- **Doctor portal** — individual dentist login, case management, personal profile + availability; provider can manage their doctors roster
+- **Doctor model** — distinct entity under a Provider; `User.doctorId` FK, `OutreachLog.doctorId` tracks case assignment
+- **Admin doctor management** — full CRUD for doctors at `/admin/doctors`
 
 ### Out of Scope
 
@@ -229,10 +244,21 @@ Layout: dark sidebar (desktop) + `BottomNav` (mobile), matching provider/admin p
 |-------|-------------|
 | `/provider/login` | Provider login (email + password) |
 | `/provider` | Dashboard — availability toggle, stats, recent case activity, read-only practice info |
-| `/provider/cases` | My Cases — tabbed by status (All, Pending, Accepted, Declined, Expired, Contacted, Appointment Scheduled, Closed); status update via right-side slide-over with icon cards; date/time picker shown on "Schedule Appointment"; add/edit notes |
+| `/provider/cases` | My Cases — tabbed by status (All, Pending, Accepted, Declined, Expired, Contacted, Appointment Scheduled, Closed); status update via right-side slide-over with icon cards; date/time picker shown on "Schedule Appointment"; add/edit notes; assign doctor to case |
 | `/provider/appointments` | Appointments — shows only `appointment_scheduled` (upcoming) and `closed` (completed) cases; Reschedule (DatePicker + TimePicker) and Mark as Treated actions |
 | `/provider/settings` | Edit practice info + manage login credentials (change password / email) |
 | `/provider/toggle/:token` | Token-gated availability toggle (no login required) |
+
+### Doctor
+
+Layout: dark sidebar (desktop) + `BottomNav` (mobile), matching provider/admin portal shell.
+
+| Route | Description |
+|-------|-------------|
+| `/doctor/login` | Doctor login (email + password) |
+| `/doctor` | Dashboard — personal overview, assigned case stats, recent case activity |
+| `/doctor/cases` | My Cases — tabbed by status; status updates via slide-over; add/edit notes |
+| `/doctor/settings` | Personal profile (DOB, sex, phone) + availability toggle + login credential management |
 
 ### Admin / Ops
 
@@ -242,7 +268,8 @@ Layout: dark sidebar (desktop) + `BottomNav` (mobile), matching provider/admin p
 | `/admin` | Case queue — tabbed by status; real-time WebSocket updates; case slide-over with full detail |
 | `/admin/cases/:id` | Full-page case detail (patient info, matches with filters, outreach log, status history) |
 | `/admin/providers` | Provider directory — create, view, edit, deactivate providers |
-| `/admin/users` | Ops user management — create, edit, deactivate ops accounts |
+| `/admin/doctors` | Doctor directory — create, view, edit, deactivate doctors (linked to a provider) |
+| `/admin/users` | Ops user management — create, edit, deactivate ops accounts (supports `ops`, `provider`, `patient`, `doctor` roles) |
 | `/admin/contact` | Contact form submissions — view, mark as read |
 | `/admin/settings` | System settings — notification channels per event, outreach timing, service label CRUD, issue category label CRUD |
 
@@ -289,14 +316,25 @@ Layout: dark sidebar (desktop) + `BottomNav` (mobile), matching provider/admin p
 |--------|------|-------------|
 | GET | `/api/provider/me` | Fetch own profile + outreach logs |
 | PATCH | `/api/provider/me` | Update own practice profile (cannot change `active`) |
-| POST | `/api/provider/me/credentials` | Change password or login email (requires current password) |
+| PUT | `/api/provider/me/credentials` | Change password or login email (requires current password) |
 | GET/PATCH | `/api/provider/availability` | Get/set own availability + notes |
 | POST | `/api/provider/cases/:caseId/respond` | Accept or decline a case from provider portal |
 | POST | `/api/provider/cases/:caseId/update-status` | Update case status (`contacted`, `appointment_scheduled`, `closed`) |
-| PATCH | `/api/provider/cases/:caseId/reschedule` | Reschedule appointment date |
+| POST | `/api/provider/cases/:caseId/assign-doctor` | Assign a doctor (under this provider) to a case |
+| POST | `/api/provider/cases/:caseId/reschedule` | Reschedule appointment date |
 | POST | `/api/provider/cases/:caseId/notes` | Add note to accepted case; optional `followUp` flag for patient reply |
 | PATCH | `/api/provider/cases/:caseId/notes/:noteId` | Edit own note |
 | POST | `/api/provider/cases/:caseId/followup` | Trigger post-close follow-up (case must be `closed`, within 7-day window) |
+| GET | `/api/provider/doctors` | List doctors belonging to this provider |
+| PUT | `/api/provider/doctors/:id` | Update a doctor's profile (under this provider) |
+
+### Doctor Portal (JWT auth — role: doctor)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/doctor/me` | Fetch own doctor profile (name, DOB, sex, phone, availability, linked provider) |
+| PUT | `/api/doctor/profile` | Update own personal profile fields (DOB, sex, phone, availability) |
+| POST | `/api/doctor/cases/:caseId/update-status` | Update case status (`contacted`, `appointment_scheduled`, `closed`) |
 
 ### Ops Dashboard (JWT auth — role: ops)
 
@@ -312,6 +350,9 @@ Layout: dark sidebar (desktop) + `BottomNav` (mobile), matching provider/admin p
 | GET | `/api/dashboard/providers` | List all providers with pagination + filters |
 | POST | `/api/dashboard/providers` | Create new provider |
 | GET/PUT/DELETE | `/api/dashboard/providers/:id` | Get / update / soft-delete provider |
+| GET | `/api/dashboard/doctors` | List all doctors with pagination + filters |
+| POST | `/api/dashboard/doctors` | Create new doctor (linked to a provider) |
+| GET/PUT/DELETE | `/api/dashboard/doctors/:id` | Get / update / soft-delete doctor |
 | GET | `/api/dashboard/users` | List ops users |
 | POST | `/api/dashboard/users` | Create ops user |
 | GET/PUT/DELETE | `/api/dashboard/users/:id` | Get / update / deactivate ops user |
@@ -390,9 +431,10 @@ Layout: dark sidebar (desktop) + `BottomNav` (mobile), matching provider/admin p
 | email | String | Unique login email |
 | passwordHash | String | bcrypt, cost 12 |
 | name | String | |
-| role | String | `ops` \| `provider` \| `patient` |
+| role | String | `ops` \| `provider` \| `patient` \| `doctor` |
 | active | Boolean | |
 | providerId | UUID? | FK → Provider (provider role only) |
+| doctorId | UUID? | FK → Doctor (doctor role only) |
 | dob | DateTime? | Patient date of birth (patient role) |
 | sex | String? | Patient sex (patient role) |
 | phone | String? | Patient phone (patient role) |
@@ -420,6 +462,19 @@ Notes with `followUp=true` appear with a teal "Follow-up" badge and show an inli
 | Provider | ✅ accepted cases only, optional `followUp` | ✅ own notes only | — |
 | Patient | ✅ replies to `followUp=true` notes only | ✅ own replies only | — |
 
+### Doctor
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | Primary key |
+| providerId | UUID | FK → Provider (required) |
+| firstName | String | |
+| lastName | String | |
+| phone | String? | E.164 format |
+| dob | DateTime? | Date of birth |
+| sex | String? | `male` \| `female` \| `other` \| `prefer_not_to_say` |
+| active | Boolean | Soft-delete flag |
+
 ### CaseMatch
 
 | Field | Type | Notes |
@@ -437,7 +492,8 @@ Notes with `followUp=true` appear with a teal "Follow-up" badge and show an inli
 | Field | Type | Notes |
 |-------|------|-------|
 | caseId / providerId | UUID | |
-| channel | String | `sms` \| `email` |
+| doctorId | UUID? | FK → Doctor; set when a specific doctor handles the case |
+| channel | String | `sms` \| `email` \| `admin` |
 | status | String | `sent` \| `delivered` \| `accepted` \| `declined` \| `expired` \| `filled` \| `failed` |
 | acceptToken / declineToken | String | 32-byte random tokens |
 | tokenExpiresAt | DateTime | `outreach_expiry_minutes` from creation (default 15 min) |
@@ -676,18 +732,19 @@ All runtime-configurable values are stored in the `system_settings` table as key
 
 **File:** `src/lib/auth.ts` (NextAuth.js v5)
 
-Three credential providers:
+Four credential providers:
 
 | Provider ID | Role | Guard |
 |-------------|------|-------|
 | `ops` | Ops staff | `role = 'ops'`, `active = true` |
 | `provider` | Dental provider | `role = 'provider'`, `active = true`, `providerId` not null |
 | `patient` | Patient account | `role = 'patient'`, `active = true` |
+| `doctor` | Individual dentist | `role = 'doctor'`, `active = true`, `doctorId` not null |
 
 - **Session strategy:** JWT, 8-hour TTL
 - **Cookie:** `HttpOnly`, `Secure` (production), `SameSite=Strict`
 - **Password:** bcrypt hash, cost factor 12
-- **JWT payload:** `id`, `role`, `providerId` (providers only)
+- **JWT payload:** `id`, `role`, `providerId` (providers only), `doctorId` (doctors only)
 - **SessionProvider:** Mounted at root layout (`src/app/Providers.tsx`) to support `useSession()` in client components across all portals
 - **Patient credential management:** Self-service registration at `POST /api/patient/register`
 
@@ -1053,5 +1110,83 @@ All three authenticated portals (patient, provider, admin) and the public intake
 
 ---
 
-*End of PRD — UPIC Emergency Dental Matching Platform v2.3*  
-*Reflects codebase state as of 2026-06-19*
+---
+
+## 23. Doctor Portal
+
+### Overview
+
+The Doctor portal introduces a new `doctor` auth role for individual dentists affiliated with a Provider practice. A `Doctor` record is a sub-entity of `Provider` — one provider can have many doctors, each with their own login, personal profile, and case visibility.
+
+### Entity Relationship
+
+```
+Provider (practice)
+  └── Doctor (individual dentist)
+         └── User (auth account, role = 'doctor')
+```
+
+`OutreachLog.doctorId` records which doctor is handling a given case.
+
+### Doctor Model
+
+See §9 Data Models for the full field list. Key points:
+- `active` soft-delete flag; deactivated doctors are excluded from case assignment
+- Personal fields (`phone`, `dob`, `sex`) are doctor-specific, not inherited from Provider
+
+### Doctor Portal Routes
+
+| Route | Description |
+|-------|-------------|
+| `/doctor/login` | Doctor login |
+| `/doctor` | Dashboard — overview stats, recent cases |
+| `/doctor/cases` | Case list tabbed by status; status update slide-over |
+| `/doctor/settings` | Personal profile + availability + credential management |
+
+### Doctor API Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/doctor/me` | Own doctor profile, linked provider info, assigned cases |
+| PUT | `/api/doctor/profile` | Update DOB, sex, phone, availability |
+| POST | `/api/doctor/cases/:caseId/update-status` | Advance case status |
+
+### Provider ↔ Doctor Management
+
+Providers can manage their doctor roster through:
+- `GET /api/provider/doctors` — list own doctors
+- `PUT /api/provider/doctors/:id` — update a doctor's record
+
+### Admin Doctor Management
+
+- Dedicated page `/admin/doctors` with `DoctorPanel` (create, edit, deactivate)
+- Users panel now supports creating accounts with `role = doctor` (linked to a Doctor record)
+- Doctor directory at `GET /api/dashboard/doctors` with pagination + filters
+
+### Functional Requirements (FR-12: Doctor Portal)
+
+| ID | Requirement |
+|----|-------------|
+| FR-12.1 | Each `Doctor` must be linked to an active `Provider`; deactivating a provider does not auto-deactivate its doctors |
+| FR-12.2 | Doctor logs in and sees only cases where `OutreachLog.doctorId = session.user.doctorId` |
+| FR-12.3 | Doctor can update case status to `contacted`, `appointment_scheduled`, or `closed` |
+| FR-12.4 | Doctor manages personal profile (DOB, sex, phone) at `/doctor/settings` |
+| FR-12.5 | Provider can assign a doctor to a case via `POST /api/provider/cases/:caseId/assign-doctor`; this sets `OutreachLog.doctorId` |
+| FR-12.6 | Admin can create, edit, and soft-delete doctors from `/admin/doctors` |
+| FR-12.7 | Users panel allows creating `doctor`-role accounts linked to a Doctor record |
+
+### Acceptance Criteria (AC-9: Doctor Portal)
+
+| ID | Criterion |
+|----|-----------|
+| AC-9.1 | Doctor logs in and sees only their assigned cases |
+| AC-9.2 | Doctor can update case status; change is reflected in provider and admin portals |
+| AC-9.3 | Doctor profile edits (DOB, sex, phone) persist on reload |
+| AC-9.4 | Provider can assign a doctor to an accepted case; `OutreachLog.doctorId` is set |
+| AC-9.5 | Admin doctor CRUD: create links to correct provider; soft-delete sets `active = false` |
+| AC-9.6 | Deactivated doctor cannot log in |
+
+---
+
+*End of PRD — UPIC Emergency Dental Matching Platform v2.5*  
+*Reflects codebase state as of 2026-06-20*
