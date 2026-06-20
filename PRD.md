@@ -2,7 +2,7 @@
 
 **Version:** 3.0  
 **Date:** 2026-06-21  
-**Status:** Implemented (reflects actual codebase)  
+**Status:** Design Phase
 **Owner:** UPIC Product
 
 ---
