@@ -71,6 +71,8 @@ export interface CaseListItem {
   patient_zip: string
   elapsed_minutes: number
   created_at: string
+  duplicate_score?: number | null
+  duplicate_flagged?: boolean
 }
 
 export interface CaseDetail extends CaseListItem {
@@ -182,6 +184,10 @@ export interface NotificationJobPayload {
 }
 
 export interface FollowupJobPayload {
+  caseId: string
+}
+
+export interface DuplicateJobPayload {
   caseId: string
 }
 

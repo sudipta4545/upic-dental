@@ -226,7 +226,14 @@ export default function CaseQueue() {
                           </div>
                           <span className={`shrink-0 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-sm ${st.pill}`}>{st.label}</span>
                         </div>
-                        <p className="text-sm font-medium text-gray-800">{c.patient_first}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-medium text-gray-800">{c.patient_first}</p>
+                          {c.duplicate_flagged && (
+                            <span className="inline-flex items-center rounded-full bg-amber-100 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                              DUP {c.duplicate_score}
+                            </span>
+                          )}
+                        </div>
                         <div className="flex items-center justify-between text-xs text-gray-500">
                           <span>{c.issue_categories.map((i) => issueLabels[i] ?? i).join(', ')} · ZIP {c.patient_zip}</span>
                           <span className="tabular-nums">{formatElapsed(c.elapsed_minutes)}</span>

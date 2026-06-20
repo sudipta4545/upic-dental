@@ -1,5 +1,5 @@
 import type { Job, WorkHandler } from 'pg-boss'
-import type { MatchJobPayload, OutreachJobPayload, NotificationJobPayload, FollowupJobPayload } from '@/types'
+import type { MatchJobPayload, OutreachJobPayload, NotificationJobPayload, FollowupJobPayload, DuplicateJobPayload } from '@/types'
 import { startBoss } from '@/lib/boss'
 import { runMatcherJob } from './matcher'
 import { runOutreachJob } from './outreach'
@@ -7,6 +7,7 @@ import { runNotifierJob } from './notifier'
 import { runFollowupJob } from './followup'
 import { runExpiryCronJob } from './expiryCron'
 import { runPerformanceJob } from './performance'
+import { runDuplicateDetectorJob } from './duplicateDetector'
 
 // pg-boss WorkHandler receives a Job[] batch. processBatch runs them concurrently
 // and logs any individual job failure before re-throwing so pg-boss retries it.
@@ -45,6 +46,7 @@ async function startWorkers(): Promise<void> {
     boss.createQueue('followup'),
     boss.createQueue('expiry'),
     boss.createQueue('performance'),
+    boss.createQueue('duplicate-detector'),
   ])
 
   // Register cron schedules (idempotent — pg-boss deduplicates by name)
@@ -57,6 +59,7 @@ async function startWorkers(): Promise<void> {
   await boss.work<FollowupJobPayload>('followup', { localConcurrency: 2 }, processBatch('followup', runFollowupJob))
   await boss.work('expiry', { localConcurrency: 1 }, processBatch('expiry', runExpiryCronJob))
   await boss.work('performance', { localConcurrency: 1 }, processBatch('performance', () => runPerformanceJob()))
+  await boss.work<DuplicateJobPayload>('duplicate-detector', { localConcurrency: 5 }, processBatch('duplicate-detector', runDuplicateDetectorJob))
 
   boss.on('error', (err: Error) => {
     console.error(JSON.stringify({ level: 'error', event: 'pgboss.error', error: err.message }))

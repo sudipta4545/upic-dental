@@ -53,6 +53,8 @@ export async function GET(req: NextRequest) {
         patientFirst: true,
         patientZip: true,
         createdAt: true,
+        duplicateScore: true,
+        duplicateFlagged: true,
       },
     }),
     db.case.count({ where }),
@@ -78,6 +80,8 @@ export async function GET(req: NextRequest) {
     patient_zip: c.patientZip,
     elapsed_minutes: Math.floor((now - c.createdAt.getTime()) / 60_000),
     created_at: c.createdAt.toISOString(),
+    duplicate_score: c.duplicateScore,
+    duplicate_flagged: c.duplicateFlagged,
   }))
 
   return NextResponse.json(

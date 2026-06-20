@@ -1,4 +1,4 @@
-import type { MatchJobPayload, OutreachJobPayload, NotificationJobPayload, FollowupJobPayload } from '@/types'
+import type { MatchJobPayload, OutreachJobPayload, NotificationJobPayload, FollowupJobPayload, DuplicateJobPayload } from '@/types'
 import { getBoss } from './boss'
 import { getFollowupDelayMs } from './settings'
 
@@ -28,5 +28,12 @@ export async function enqueueFollowup(caseId: string): Promise<string | null> {
     retryDelay: 10,
     singletonKey: `followup-${caseId}`,
     startAfter: Math.round(delayMs / 1000),
+  })
+}
+
+export async function enqueueDuplicateCheck(caseId: string): Promise<string | null> {
+  return getBoss().send('duplicate-detector', { caseId } satisfies DuplicateJobPayload, {
+    ...RETRY_OPTS,
+    singletonKey: `dup-${caseId}`,
   })
 }

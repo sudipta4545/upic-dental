@@ -42,6 +42,8 @@ model Case {
   handedOffAt        DateTime? @map("handed_off_at")
   appointmentAt      DateTime? @map("appointment_at")
   closedAt           DateTime? @map("closed_at")
+  duplicateScore     Float?    @map("duplicate_score")
+  duplicateFlagged   Boolean   @default(false) @map("duplicate_flagged")
 
   acceptedProvider      Provider?              @relation("AcceptedCases", fields: [acceptedProviderId], references: [id])
   patient               User?                  @relation("PatientCases", fields: [patientId], references: [id])

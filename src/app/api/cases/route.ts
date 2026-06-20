@@ -4,7 +4,7 @@ import { checkIntakeRateLimit } from '@/lib/rateLimit'
 import { geocodeZip, GeocodingError } from '@/lib/geocoding'
 import { generateCaseNumber } from '@/lib/caseNumber'
 import { computeRisk } from '@/engines/risk'
-import { enqueueMatch, enqueueOutreach } from '@/lib/queue'
+import { enqueueMatch, enqueueOutreach, enqueueDuplicateCheck } from '@/lib/queue'
 import { CaseCreateSchema } from '@/schemas/case'
 import { getSocketServer } from '@/lib/socket'
 import { rankProviders } from '@/engines/matching'
@@ -294,6 +294,9 @@ export async function POST(req: NextRequest) {
   if (lat !== null && lng !== null) {
     await enqueueMatch(newCase.id)
   }
+
+  // ── Duplicate detection (always — fire and forget) ────────────────────────
+  await enqueueDuplicateCheck(newCase.id)
 
   return NextResponse.json(
     { case_id: newCase.id, case_number: newCase.caseNumber, status: 'new_unassigned', estimated_response_minutes: 30 },
