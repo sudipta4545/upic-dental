@@ -17,7 +17,11 @@ export async function GET(
       caseNumber: true,
       status: true,
       acceptedProvider: {
-        select: { practiceName: true, dentistFirst: true, dentistLast: true, phone: true },
+        select: {
+          practiceName: true,
+          phone: true,
+          doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 },
+        },
       },
       acceptedProviderId: true,
       matches: {
@@ -28,12 +32,11 @@ export async function GET(
           provider: {
             select: {
               practiceName: true,
-              dentistFirst: true,
-              dentistLast: true,
               addressCity: true,
               addressState: true,
               emergencyServices: true,
               active: true,
+              doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 },
             },
           },
         },
@@ -45,6 +48,7 @@ export async function GET(
           status: true,
           tokenExpiresAt: true,
           sentAt: true,
+          doctor: { select: { firstName: true, lastName: true } },
           provider: {
             select: { practiceName: true },
           },
@@ -74,16 +78,19 @@ export async function GET(
   const selectionProviders = needsSelection
     ? c.matches
         .filter((m) => m.provider.active)
-        .map((m) => ({
-          id: m.providerId,
-          practice_name: m.provider.practiceName,
-          dentist_first: m.provider.dentistFirst,
-          dentist_last: m.provider.dentistLast,
-          address_city: m.provider.addressCity,
-          address_state: m.provider.addressState,
-          emergency_services: m.provider.emergencyServices,
-          distance_miles: Number(m.distanceMiles),
-        }))
+        .map((m) => {
+          const doc = m.provider.doctors[0]
+          return {
+            id: m.providerId,
+            practice_name: m.provider.practiceName,
+            dentist_first: doc?.firstName ?? '',
+            dentist_last: doc?.lastName ?? '',
+            address_city: m.provider.addressCity,
+            address_state: m.provider.addressState,
+            emergency_services: m.provider.emergencyServices,
+            distance_miles: Number(m.distanceMiles),
+          }
+        })
     : []
 
   // When the token has expired but the cron hasn't run yet, trigger the cascade immediately.
@@ -115,15 +122,19 @@ export async function GET(
         }
       : null,
     accepted_provider: c.acceptedProvider
-      ? {
-          practice_name: c.acceptedProvider.practiceName,
-          dentist_first: c.acceptedProvider.dentistFirst,
-          dentist_last: c.acceptedProvider.dentistLast,
-          phone: c.acceptedProvider.phone,
-          distance_miles: c.matches.find((m) => m.providerId === c.acceptedProviderId)
-            ? Number(c.matches.find((m) => m.providerId === c.acceptedProviderId)!.distanceMiles)
-            : null,
-        }
+      ? (() => {
+          const acceptedLog = c.outreachLogs.find(l => l.status === 'accepted')
+          const assignedDoc = acceptedLog?.doctor ?? c.acceptedProvider.doctors[0]
+          return {
+            practice_name: c.acceptedProvider.practiceName,
+            dentist_first: assignedDoc?.firstName ?? '',
+            dentist_last: assignedDoc?.lastName ?? '',
+            phone: c.acceptedProvider.phone,
+            distance_miles: c.matches.find((m) => m.providerId === c.acceptedProviderId)
+              ? Number(c.matches.find((m) => m.providerId === c.acceptedProviderId)!.distanceMiles)
+              : null,
+          }
+        })()
       : null,
   })
 }

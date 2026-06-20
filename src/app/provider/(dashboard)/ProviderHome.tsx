@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useId } from 'react'
-import type { ProviderOutreachLog as OutreachLog, ProviderProfile } from '@/types'
+import type { ProviderProfile } from '@/types'
 import { useLabels } from '@/lib/labelsContext'
 import { Textarea } from '@/components/ui/Input'
 
@@ -127,7 +127,11 @@ export default function ProviderHome() {
         <div className="relative">
           <p className="text-slate-300 text-xs font-semibold uppercase tracking-widest mb-1">Provider Dashboard</p>
           <h1 className="text-2xl sm:text-3xl font-bold text-white">
-            Dr. {profile.dentist_first} {profile.dentist_last}
+            {profile.doctors.length === 1
+              ? `Dr. ${profile.doctors[0].first_name} ${profile.doctors[0].last_name}`
+              : profile.doctors.length > 1
+              ? `${profile.practice_name} — ${profile.doctors.length} Doctors`
+              : profile.practice_name}
           </h1>
           <p className="mt-1 text-slate-300 text-sm sm:text-base font-medium">{profile.practice_name}</p>
 
@@ -322,7 +326,9 @@ export default function ProviderHome() {
           <div className="p-5">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
               <InfoField label="Practice" value={profile.practice_name} />
-              <InfoField label="Dentist" value={`Dr. ${profile.dentist_first} ${profile.dentist_last}`} />
+              {profile.doctors.length > 0 && (
+                <InfoField label="Doctors" value={profile.doctors.map(d => `Dr. ${d.first_name} ${d.last_name}`).join(', ')} />
+              )}
               <InfoField label="Phone" value={profile.phone} />
               <InfoField label="Email" value={profile.email} className="col-span-2 sm:col-span-1" />
               <InfoField label="Address" value={`${profile.address_street}, ${profile.address_city}, ${profile.address_state} ${profile.address_zip}`} className="col-span-2 sm:col-span-2" />

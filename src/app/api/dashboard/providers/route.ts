@@ -24,8 +24,6 @@ export async function GET(req: NextRequest) {
     select: {
       id: true,
       practiceName: true,
-      dentistFirst: true,
-      dentistLast: true,
       addressCity: true,
       addressState: true,
       serviceRadiusMiles: true,
@@ -33,27 +31,36 @@ export async function GET(req: NextRequest) {
       available: true,
       availableUpdatedAt: true,
       active: true,
+      doctors: {
+        where: { active: true },
+        select: { firstName: true, lastName: true },
+        orderBy: { createdAt: 'asc' },
+      },
     },
   })
 
   const now = Date.now()
-  const response = providers.map((p) => ({
-    id: p.id,
-    practice_name: p.practiceName,
-    dentist_first: p.dentistFirst,
-    dentist_last: p.dentistLast,
-    address_city: p.addressCity,
-    address_state: p.addressState,
-    service_radius_miles: p.serviceRadiusMiles,
-    emergency_services: p.emergencyServices,
-    available: p.available,
-    stale:
-      p.available &&
-      p.availableUpdatedAt !== null &&
-      now - p.availableUpdatedAt.getTime() > STALE_MS,
-    available_updated_at: p.availableUpdatedAt?.toISOString() ?? null,
-    active: p.active,
-  }))
+  const response = providers.map((p) => {
+    const firstDoc = p.doctors[0]
+    return {
+      id: p.id,
+      practice_name: p.practiceName,
+      dentist_first: firstDoc?.firstName ?? '',
+      dentist_last: firstDoc?.lastName ?? '',
+      doctors: p.doctors.map(d => ({ first_name: d.firstName, last_name: d.lastName })),
+      address_city: p.addressCity,
+      address_state: p.addressState,
+      service_radius_miles: p.serviceRadiusMiles,
+      emergency_services: p.emergencyServices,
+      available: p.available,
+      stale:
+        p.available &&
+        p.availableUpdatedAt !== null &&
+        now - p.availableUpdatedAt.getTime() > STALE_MS,
+      available_updated_at: p.availableUpdatedAt?.toISOString() ?? null,
+      active: p.active,
+    }
+  })
 
   return NextResponse.json({ providers: response, total: response.length })
 }
@@ -122,7 +129,7 @@ export async function POST(req: NextRequest) {
   // Insert provider with PostGIS geometry via raw SQL
   await db.$executeRaw`
     INSERT INTO providers (
-      id, practice_name, dentist_first, dentist_last,
+      id, practice_name,
       phone, email,
       address_street, address_city, address_state, address_zip,
       location,
@@ -132,7 +139,7 @@ export async function POST(req: NextRequest) {
       created_at, updated_at
     ) VALUES (
       gen_random_uuid(),
-      ${data.practice_name}, ${data.dentist_first}, ${data.dentist_last},
+      ${data.practice_name},
       ${data.phone}, ${data.email},
       ${data.address_street}, ${data.address_city}, ${data.address_state}, ${data.address_zip},
       ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326),
@@ -150,6 +157,17 @@ export async function POST(req: NextRequest) {
 
   if (!provider) {
     return NextResponse.json({ error: 'insert_failed' }, { status: 500 })
+  }
+
+  // Create initial doctor record if one was supplied
+  if (data.initial_doctor) {
+    await db.doctor.create({
+      data: {
+        providerId: provider.id,
+        firstName: data.initial_doctor.first_name,
+        lastName: data.initial_doctor.last_name,
+      },
+    })
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? `http://localhost:${process.env.PORT ?? 3010}`

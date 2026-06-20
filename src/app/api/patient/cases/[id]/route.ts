@@ -34,14 +34,13 @@ export async function GET(
       acceptedProvider: {
         select: {
           practiceName: true,
-          dentistFirst: true,
-          dentistLast: true,
           phone: true,
           email: true,
           addressStreet: true,
           addressCity: true,
           addressState: true,
           addressZip: true,
+          doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 },
         },
       },
       statusHistory: {
@@ -74,17 +73,20 @@ export async function GET(
     appointment_at:   c.appointmentAt?.toISOString() ?? null,
     closed_at:        c.closedAt?.toISOString() ?? null,
     accepted_provider: c.acceptedProvider
-      ? {
-          practice_name:  c.acceptedProvider.practiceName,
-          dentist_first:  c.acceptedProvider.dentistFirst,
-          dentist_last:   c.acceptedProvider.dentistLast,
-          phone:          c.acceptedProvider.phone,
-          email:          c.acceptedProvider.email,
-          address_street: c.acceptedProvider.addressStreet,
-          address_city:   c.acceptedProvider.addressCity,
-          address_state:  c.acceptedProvider.addressState,
-          address_zip:    c.acceptedProvider.addressZip,
-        }
+      ? (() => {
+          const doc = c.acceptedProvider.doctors[0]
+          return {
+            practice_name:  c.acceptedProvider.practiceName,
+            dentist_first:  doc?.firstName ?? '',
+            dentist_last:   doc?.lastName ?? '',
+            phone:          c.acceptedProvider.phone,
+            email:          c.acceptedProvider.email,
+            address_street: c.acceptedProvider.addressStreet,
+            address_city:   c.acceptedProvider.addressCity,
+            address_state:  c.acceptedProvider.addressState,
+            address_zip:    c.acceptedProvider.addressZip,
+          }
+        })()
       : null,
     status_history: c.statusHistory.map((h) => ({
       to_status:  h.toStatus,

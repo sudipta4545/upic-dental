@@ -20,12 +20,11 @@ export default async function ProviderTogglePage({ params }: Props) {
     select: {
       id: true,
       practiceName: true,
-      dentistFirst: true,
-      dentistLast: true,
       available: true,
       availabilityNotes: true,
       availableUpdatedAt: true,
       active: true,
+      doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 },
     },
   })
 
@@ -53,9 +52,11 @@ export default async function ProviderTogglePage({ params }: Props) {
             </svg>
           </div>
           <h1 className="text-2xl font-bold text-gray-900">{provider.practiceName}</h1>
-          <p className="text-sm text-gray-500">
-            Dr. {provider.dentistFirst} {provider.dentistLast}
-          </p>
+          {provider.doctors[0] && (
+            <p className="text-sm text-gray-500">
+              Dr. {provider.doctors[0].firstName} {provider.doctors[0].lastName}
+            </p>
+          )}
         </div>
 
         <AvailabilityToggle

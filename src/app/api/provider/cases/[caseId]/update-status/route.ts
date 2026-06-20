@@ -47,10 +47,10 @@ export async function POST(
 
   const newStatus = status as ProviderUpdatableStatus
 
-  // Verify provider owns this case
+  // Verify provider owns this case and get assigned doctor
   const log = await db.outreachLog.findFirst({
     where: { caseId, providerId, status: 'accepted' },
-    select: { id: true },
+    select: { id: true, doctor: { select: { firstName: true, lastName: true } } },
   })
   if (!log) {
     return NextResponse.json({ error: 'no_accepted_outreach' }, { status: 409 })
@@ -76,7 +76,12 @@ export async function POST(
     }),
     db.provider.findUnique({
       where: { id: providerId },
-      select: { practiceName: true, dentistFirst: true, dentistLast: true, phone: true, email: true },
+      select: {
+        practiceName: true,
+        phone: true,
+        email: true,
+        doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 },
+      },
     }),
   ])
 
@@ -119,6 +124,8 @@ export async function POST(
 
   // Fire-and-forget notifications (fetch settings once, run in background)
   if (caseContact && provider) {
+    const doc = log?.doctor ?? provider.doctors[0]
+    const dentistName = doc ? `Dr. ${doc.firstName} ${doc.lastName}` : provider.practiceName
     getSettings().then((cfg) => {
       if (newStatus === 'closed') {
         return notifyPatientCaseClosed({
@@ -126,7 +133,7 @@ export async function POST(
           patientPhone:  caseContact.patientPhone,
           patientEmail:  caseContact.patientEmail,
           providerName:  provider.practiceName,
-          dentistName:   `Dr. ${provider.dentistFirst} ${provider.dentistLast}`,
+          dentistName,
           providerPhone: provider.phone,
           providerEmail: provider.email,
           channels:      cfg.notify_case_closed_channels,
@@ -138,7 +145,7 @@ export async function POST(
           patientPhone:  caseContact.patientPhone,
           patientEmail:  caseContact.patientEmail,
           providerName:  provider.practiceName,
-          dentistName:   `Dr. ${provider.dentistFirst} ${provider.dentistLast}`,
+          dentistName,
           providerPhone: provider.phone,
           providerEmail: provider.email,
           channels:      cfg.notify_contacted_channels,
@@ -150,7 +157,7 @@ export async function POST(
           patientPhone:  caseContact.patientPhone,
           patientEmail:  caseContact.patientEmail,
           providerName:  provider.practiceName,
-          dentistName:   `Dr. ${provider.dentistFirst} ${provider.dentistLast}`,
+          dentistName,
           providerPhone: provider.phone,
           appointmentAt: appointment_at,
           channels:      cfg.notify_appointment_scheduled_channels,

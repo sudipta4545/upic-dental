@@ -8,8 +8,6 @@ import { Input } from '@/components/ui/Input'
 
 interface EditForm {
   practice_name: string
-  dentist_first: string
-  dentist_last: string
   phone: string
   email: string
   address_street: string
@@ -27,8 +25,6 @@ type CreateForm = EditForm
 
 const EMPTY_CREATE: CreateForm = {
   practice_name: '',
-  dentist_first: '',
-  dentist_last: '',
   phone: '',
   email: '',
   address_street: '',
@@ -114,8 +110,6 @@ export default function ProviderPanel() {
     setEditProvider(detail)
     setEditForm({
       practice_name: detail.practice_name,
-      dentist_first: detail.dentist_first,
-      dentist_last: detail.dentist_last,
       phone: detail.phone,
       email: detail.email,
       address_street: detail.address_street,
@@ -278,7 +272,6 @@ export default function ProviderPanel() {
           </button>
         </div>
 
-        {/* Provider list (error + mobile cards + desktop table) */}
         {error && (
           <div className="flex items-center justify-between px-4 py-3 bg-red-50/80 backdrop-blur-sm border-b border-red-200">
             <p className="text-sm text-red-700">{error}</p>
@@ -301,7 +294,12 @@ export default function ProviderPanel() {
                       {p.practice_name}
                       {!p.active && <span className="ml-1.5 text-xs font-normal text-gray-400">(inactive)</span>}
                     </p>
-                    <p className="text-xs text-gray-500 mt-0.5">Dr. {p.dentist_first} {p.dentist_last} · {p.address_city}, {p.address_state}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {p.doctors && p.doctors.length > 0
+                        ? p.doctors.map(d => `Dr. ${d.first_name} ${d.last_name}`).join(', ')
+                        : `Dr. ${p.dentist_first} ${p.dentist_last}`}
+                      {' · '}{p.address_city}, {p.address_state}
+                    </p>
                     {p.available_updated_at && (
                       <p className="text-xs mt-0.5">
                         <span className="text-gray-400">Updated </span>
@@ -370,7 +368,11 @@ export default function ProviderPanel() {
                       {p.practice_name}
                       {!p.active && <span className="ml-1.5 text-xs text-gray-400">(inactive)</span>}
                     </td>
-                    <td className="px-4 py-3 text-gray-600">Dr. {p.dentist_first} {p.dentist_last}</td>
+                    <td className="px-4 py-3 text-gray-600">
+                      {p.doctors && p.doctors.length > 0
+                        ? p.doctors.map(d => `Dr. ${d.first_name} ${d.last_name}`).join(', ')
+                        : `Dr. ${p.dentist_first} ${p.dentist_last}`}
+                    </td>
                     <td className="px-4 py-3 text-gray-600">{p.address_city}, {p.address_state}</td>
                     <td className="px-4 py-3 text-gray-600">{p.service_radius_miles} mi</td>
                     <td className="px-4 py-3">
@@ -410,7 +412,18 @@ export default function ProviderPanel() {
       {viewProvider && (
         <SlideOver title={viewProvider.practice_name} onClose={() => setViewProvider(null)}>
           <dl className="space-y-4">
-            <DetailField label="Dentist" value={`Dr. ${viewProvider.dentist_first} ${viewProvider.dentist_last}`} />
+            <div>
+              <dt className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1.5">Doctors</dt>
+              {viewProvider.doctors && viewProvider.doctors.length > 0 ? (
+                <div className="flex flex-col gap-1">
+                  {viewProvider.doctors.map((d) => (
+                    <dd key={d.id} className="text-sm text-gray-800">Dr. {d.first_name} {d.last_name}</dd>
+                  ))}
+                </div>
+              ) : (
+                <dd className="text-sm text-gray-400 italic">No doctors assigned</dd>
+              )}
+            </div>
             <DetailField label="Phone" value={viewProvider.phone} />
             <DetailField label="Email" value={viewProvider.email} />
             <DetailField label="Address" value={`${viewProvider.address_street}, ${viewProvider.address_city}, ${viewProvider.address_state} ${viewProvider.address_zip}`} />
@@ -565,14 +578,6 @@ function ProviderFormFields({
           <Input id={`${uid}-practice_name`} type="text" value={form.practice_name as string} onChange={(e) => onField('practice_name', e.target.value)} invalid={!!errors.practice_name} />
         </FormField>
 
-        <FormField id={`${uid}-dentist_first`} label="First name" required error={errors.dentist_first}>
-          <Input id={`${uid}-dentist_first`} type="text" value={form.dentist_first as string} onChange={(e) => onField('dentist_first', e.target.value)} invalid={!!errors.dentist_first} />
-        </FormField>
-
-        <FormField id={`${uid}-dentist_last`} label="Last name" required error={errors.dentist_last}>
-          <Input id={`${uid}-dentist_last`} type="text" value={form.dentist_last as string} onChange={(e) => onField('dentist_last', e.target.value)} invalid={!!errors.dentist_last} />
-        </FormField>
-
         <FormField id={`${uid}-phone`} label="Phone" required error={errors.phone}>
           <Input id={`${uid}-phone`} type="tel" placeholder="+13105551234" value={form.phone as string} onChange={(e) => onField('phone', e.target.value)} invalid={!!errors.phone} />
         </FormField>
@@ -703,7 +708,6 @@ function DetailField({ label, value }: { label: string; value: string }) {
     </div>
   )
 }
-
 
 function FormField({ id, label, required, error, className, children }: {
   id: string

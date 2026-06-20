@@ -60,12 +60,11 @@ export default async function CaseDetailPage({ params }: Props) {
         select: {
           id: true,
           practiceName: true,
-          dentistFirst: true,
-          dentistLast: true,
           phone: true,
           email: true,
           addressCity: true,
           addressState: true,
+          doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 },
         },
       },
       statusHistory: {
@@ -92,11 +91,10 @@ export default async function CaseDetailPage({ params }: Props) {
             select: {
               id: true,
               practiceName: true,
-              dentistFirst: true,
-              dentistLast: true,
               addressCity: true,
               addressState: true,
               available: true,
+              doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 },
             },
           },
         },
@@ -109,12 +107,12 @@ export default async function CaseDetailPage({ params }: Props) {
           status: true,
           sentAt: true,
           respondedAt: true,
+          doctor: { select: { firstName: true, lastName: true } },
           provider: {
             select: {
               id: true,
               practiceName: true,
-              dentistFirst: true,
-              dentistLast: true,
+              doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 },
             },
           },
         },
@@ -318,17 +316,23 @@ export default async function CaseDetailPage({ params }: Props) {
           </Section>
 
           {/* Accepted provider */}
-          {c.acceptedProvider && (
-            <Section title="Accepted Provider">
-              <Grid>
-                <Field label="Practice" value={c.acceptedProvider.practiceName} />
-                <Field label="Dentist" value={`Dr. ${c.acceptedProvider.dentistFirst} ${c.acceptedProvider.dentistLast}`} />
-                <Field label="Location" value={`${c.acceptedProvider.addressCity}, ${c.acceptedProvider.addressState}`} />
-                <Field label="Phone" value={c.acceptedProvider.phone} />
-                <Field label="Email" value={c.acceptedProvider.email} />
-              </Grid>
-            </Section>
-          )}
+          {c.acceptedProvider && (() => {
+            const acceptedLog = c.outreachLogs.find(l => l.status === 'accepted')
+            const assignedDoc = acceptedLog?.doctor ?? c.acceptedProvider!.doctors[0]
+            return (
+              <Section title="Accepted Provider">
+                <Grid>
+                  <Field label="Practice" value={c.acceptedProvider!.practiceName} />
+                  {assignedDoc && (
+                    <Field label="Dentist" value={`Dr. ${assignedDoc.firstName} ${assignedDoc.lastName}`} />
+                  )}
+                  <Field label="Location" value={`${c.acceptedProvider!.addressCity}, ${c.acceptedProvider!.addressState}`} />
+                  <Field label="Phone" value={c.acceptedProvider!.phone} />
+                  <Field label="Email" value={c.acceptedProvider!.email} />
+                </Grid>
+              </Section>
+            )
+          })()}
 
           {/* Ops notes */}
           {c.opsNotes && (
@@ -359,7 +363,7 @@ export default async function CaseDetailPage({ params }: Props) {
                         <td className="py-2 pr-4 font-medium text-slate-800">
                           {m.provider.practiceName}
                           <span className="block text-xs text-slate-400 font-normal">
-                            Dr. {m.provider.dentistFirst} {m.provider.dentistLast}
+                            {m.provider.doctors[0] ? `Dr. ${m.provider.doctors[0].firstName} ${m.provider.doctors[0].lastName}` : ''}
                           </span>
                         </td>
                         <td className="py-2 pr-4 text-slate-600">
@@ -406,6 +410,14 @@ export default async function CaseDetailPage({ params }: Props) {
                           via {l.channel.toUpperCase()}
                         </span>
                       </p>
+                      {(() => {
+                        const doc = l.doctor ?? l.provider.doctors[0]
+                        return doc ? (
+                          <p className="text-xs text-slate-600 font-medium">
+                            Dr. {doc.firstName} {doc.lastName}
+                          </p>
+                        ) : null
+                      })()}
                       <p className="text-xs text-slate-500 mt-0.5">
                         Sent {fmtDate(l.sentAt)}
                         {l.respondedAt && ` · Responded ${fmtDate(l.respondedAt)}`}

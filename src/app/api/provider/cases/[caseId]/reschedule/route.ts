@@ -34,10 +34,10 @@ export async function PATCH(
     return NextResponse.json({ error: 'invalid_appointment_at' }, { status: 422 })
   }
 
-  // Verify provider owns this case
+  // Verify provider owns this case and get assigned doctor
   const log = await db.outreachLog.findFirst({
     where: { caseId, providerId, status: 'accepted' },
-    select: { id: true },
+    select: { id: true, doctor: { select: { firstName: true, lastName: true } } },
   })
   if (!log) {
     return NextResponse.json({ error: 'no_accepted_outreach' }, { status: 409 })
@@ -50,7 +50,11 @@ export async function PATCH(
     }),
     db.provider.findUnique({
       where: { id: providerId },
-      select: { practiceName: true, dentistFirst: true, dentistLast: true, phone: true },
+      select: {
+        practiceName: true,
+        phone: true,
+        doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 },
+      },
     }),
   ])
   if (!caseRow) return NextResponse.json({ error: 'not_found' }, { status: 404 })
@@ -93,13 +97,15 @@ export async function PATCH(
 
   // Fire-and-forget patient notification
   if (provider) {
+    const doc = log?.doctor ?? provider.doctors[0]
+    const dentistName = doc ? `Dr. ${doc.firstName} ${doc.lastName}` : provider.practiceName
     getSettings().then((cfg) =>
       notifyPatientAppointmentRescheduled({
         caseNumber:       caseRow.caseNumber,
         patientPhone:     caseRow.patientPhone,
         patientEmail:     caseRow.patientEmail,
         providerName:     provider.practiceName,
-        dentistName:      `Dr. ${provider.dentistFirst} ${provider.dentistLast}`,
+        dentistName,
         providerPhone:    provider.phone,
         appointmentAt:    apptDate.toISOString(),
         oldAppointmentAt: caseRow.appointmentAt?.toISOString() ?? null,

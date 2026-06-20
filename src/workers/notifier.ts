@@ -118,15 +118,24 @@ export async function runNotifierJob(job: Job<NotificationJobPayload>): Promise<
       acceptedProvider: {
         select: {
           practiceName: true,
-          dentistFirst: true,
-          dentistLast: true,
           phone: true,
           email: true,
           addressStreet: true,
           addressCity: true,
           addressState: true,
           addressZip: true,
+          doctors: {
+            where: { active: true },
+            select: { firstName: true, lastName: true },
+            orderBy: { createdAt: 'asc' },
+            take: 1,
+          },
         },
+      },
+      outreachLogs: {
+        where: { status: 'accepted' },
+        select: { doctor: { select: { firstName: true, lastName: true } } },
+        take: 1,
       },
     },
   })
@@ -155,7 +164,8 @@ export async function runNotifierJob(job: Job<NotificationJobPayload>): Promise<
 
   const p = c.acceptedProvider
   const address = `${p.addressStreet}, ${p.addressCity}, ${p.addressState} ${p.addressZip}`
-  const dentistName = `Dr. ${p.dentistFirst} ${p.dentistLast}`
+  const assignedDoc = c.outreachLogs[0]?.doctor ?? p.doctors[0]
+  const dentistName = assignedDoc ? `Dr. ${assignedDoc.firstName} ${assignedDoc.lastName}` : p.practiceName
 
   let smsSent = false
   let emailSent = false

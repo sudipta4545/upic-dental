@@ -4,13 +4,20 @@ import { useEffect, useRef, useState } from 'react'
 import Select from '@/components/ui/Select'
 import { Input } from '@/components/ui/Input'
 
-type UserRole = 'ops' | 'provider' | 'patient'
+type UserRole = 'ops' | 'provider' | 'patient' | 'doctor'
 
 interface ProviderOption {
   id: string
   practiceName: string
   dentistFirst: string
   dentistLast: string
+}
+
+interface DoctorOption {
+  id: string
+  first_name: string
+  last_name: string
+  practice_name: string
 }
 
 interface OpsUser {
@@ -21,6 +28,7 @@ interface OpsUser {
   active: boolean
   createdAt: string
   provider: ProviderOption | null
+  doctor: { id: string; firstName: string; lastName: string; provider: { practiceName: string } | null } | null
 }
 
 interface FormState {
@@ -28,24 +36,34 @@ interface FormState {
   email: string
   role: UserRole
   providerId: string
+  doctorId: string
   password: string
 }
 
-const ROLE_LABELS: Record<UserRole, string> = { ops: 'Ops', provider: 'Provider', patient: 'Patient' }
+const ROLE_LABELS: Record<UserRole, string> = { ops: 'Ops', provider: 'Provider', patient: 'Patient', doctor: 'Doctor' }
+
+const ROLE_ACTIVE: Record<UserRole, string> = {
+  ops:      'border-violet-400 bg-violet-500 text-white ring-2 ring-violet-400/30',
+  provider: 'border-sky-400 bg-sky-500 text-white ring-2 ring-sky-400/30',
+  patient:  'border-slate-400 bg-slate-400 text-white ring-2 ring-slate-300/30',
+  doctor:   'border-indigo-400 bg-indigo-500 text-white ring-2 ring-indigo-400/30',
+}
 
 interface Props {
   user: OpsUser
   providers: ProviderOption[]
+  doctors: DoctorOption[]
   onClose: () => void
   onUpdated: (user: OpsUser) => void
 }
 
-export default function EditUserSlideOver({ user, providers, onClose, onUpdated }: Props) {
+export default function EditUserSlideOver({ user, providers, doctors, onClose, onUpdated }: Props) {
   const [form, setForm] = useState<FormState>({
     name: user.name,
     email: user.email,
     role: user.role,
     providerId: user.provider?.id ?? '',
+    doctorId: user.doctor?.id ?? '',
     password: '',
   })
   const [submitting, setSubmitting] = useState(false)
@@ -72,6 +90,7 @@ export default function EditUserSlideOver({ user, providers, onClose, onUpdated 
         email: form.email,
         role: form.role,
         providerId: form.role === 'provider' ? form.providerId || null : null,
+        doctorId: form.role === 'doctor' ? form.doctorId || null : null,
       }
       if (form.password) payload.password = form.password
 
@@ -157,12 +176,12 @@ export default function EditUserSlideOver({ user, providers, onClose, onUpdated 
               <fieldset>
                 <legend className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">Role</legend>
                 <div className="flex gap-2">
-                  {(['ops', 'provider', 'patient'] as UserRole[]).map(r => (
+                  {(['ops', 'provider', 'doctor', 'patient'] as UserRole[]).map(r => (
                     <label
                       key={r}
                       className={`flex flex-1 cursor-pointer items-center justify-center rounded-xl border py-2.5 text-sm font-semibold transition ${
                         form.role === r
-                          ? 'border-teal-400 bg-teal-50 text-teal-800 ring-2 ring-teal-400/30'
+                          ? ROLE_ACTIVE[r]
                           : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-white'
                       }`}
                     >
@@ -171,7 +190,7 @@ export default function EditUserSlideOver({ user, providers, onClose, onUpdated 
                         name="edit-user-role"
                         value={r}
                         checked={form.role === r}
-                        onChange={() => setForm(p => ({ ...p, role: r, providerId: '' }))}
+                        onChange={() => setForm(p => ({ ...p, role: r, providerId: '', doctorId: '' }))}
                         className="sr-only"
                       />
                       {ROLE_LABELS[r]}
@@ -220,6 +239,28 @@ export default function EditUserSlideOver({ user, providers, onClose, onUpdated 
                 />
                 {fieldError('providerId') && (
                   <p id="eu-provider-error" className="mt-1 text-xs text-red-600">{fieldError('providerId')}</p>
+                )}
+              </div>
+            )}
+
+            {/* Doctor link */}
+            {form.role === 'doctor' && (
+              <div className="rounded-2xl bg-white border border-gray-100 shadow-sm px-4 py-4">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">Linked doctor</p>
+                <Select
+                  id="eu-doctor"
+                  value={form.doctorId}
+                  onChange={val => setForm(p => ({ ...p, doctorId: val }))}
+                  options={doctors.map(d => ({
+                    value: d.id,
+                    label: `Dr. ${d.first_name} ${d.last_name} — ${d.practice_name}`,
+                  }))}
+                  placeholder="Select a doctor…"
+                  invalid={!!fieldError('doctorId')}
+                  aria-describedby={fieldError('doctorId') ? 'eu-doctor-error' : undefined}
+                />
+                {fieldError('doctorId') && (
+                  <p id="eu-doctor-error" className="mt-1 text-xs text-red-600">{fieldError('doctorId')}</p>
                 )}
               </div>
             )}

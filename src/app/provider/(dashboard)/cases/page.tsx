@@ -5,6 +5,7 @@ import CaseSlideOver from '@/app/admin/(dashboard)/CaseSlideOver'
 import type { ProviderOutreachLog as OutreachLog } from '@/types'
 import { useLabels } from '@/lib/labelsContext'
 import { Textarea } from '@/components/ui/Input'
+import Select from '@/components/ui/Select'
 import DatePicker from '@/components/ui/DatePicker'
 import TimePicker from '@/components/ui/TimePicker'
 
@@ -346,11 +347,66 @@ export default function ProviderCasesPage() {
   const [tick, setTick] = useState(0)
   const [respondingId, setRespondingId] = useState<string | null>(null)
   const [updateLog, setUpdateLog] = useState<OutreachLog | null>(null)
+  const [doctors, setDoctors] = useState<{ id: string; first_name: string; last_name: string }[] | null>(null)
+  const [pickerLogId, setPickerLogId] = useState<string | null>(null)
+  const [pickerDoctorId, setPickerDoctorId] = useState<string>('')
+  const [assigningLogId, setAssigningLogId] = useState<string | null>(null)
+  const [assignDoctorId, setAssignDoctorId] = useState<string>('')
+  const [assignNote, setAssignNote] = useState<string>('')
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
   const activeLog = activeCaseId ? logs.find((l) => l.case.id === activeCaseId) ?? null : null
 
-  async function handleRespond(log: OutreachLog, action: 'accept' | 'decline') {
+  async function fetchDoctorsIfNeeded(): Promise<{ id: string; first_name: string; last_name: string }[]> {
+    if (doctors !== null) return doctors
+    const res = await fetch('/api/provider/doctors')
+    const data = await res.json()
+    setDoctors(data)
+    return data
+  }
+
+  async function handleAcceptClick(log: OutreachLog) {
+    setRespondingId(log.id)
+    try {
+      const docs = await fetchDoctorsIfNeeded()
+      if (docs.length === 0) {
+        setRespondingId(null)
+        return
+      }
+      if (docs.length === 1) {
+        await fetch(`/api/provider/cases/${log.case.id}/respond`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'accept' }),
+        })
+        refresh()
+      } else {
+        setRespondingId(null)
+        setPickerLogId(log.id)
+        setPickerDoctorId(docs[0].id)
+      }
+    } catch {
+      setRespondingId(null)
+    }
+  }
+
+  async function handleConfirmAccept(log: OutreachLog) {
+    setRespondingId(log.id)
+    setPickerLogId(null)
+    try {
+      await fetch(`/api/provider/cases/${log.case.id}/respond`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'accept', doctor_id: pickerDoctorId }),
+      })
+      refresh()
+    } finally {
+      setRespondingId(null)
+    }
+  }
+
+  async function handleRespond(log: OutreachLog, action: 'decline') {
+    setPickerLogId(null)
     setRespondingId(log.id)
     try {
       await fetch(`/api/provider/cases/${log.case.id}/respond`, {
@@ -363,6 +419,32 @@ export default function ProviderCasesPage() {
       setRespondingId(null)
     }
   }
+
+  async function handleAssignDoctor(log: OutreachLog) {
+    setAssigningLogId(log.id)
+    try {
+      await fetch(`/api/provider/cases/${log.case.id}/assign-doctor`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          doctor_id: assignDoctorId,
+          ...(assignNote.trim() ? { note: assignNote.trim() } : {}),
+        }),
+      })
+      refresh()
+    } finally {
+      setAssigningLogId(null)
+      setAssignDoctorId('')
+      setAssignNote('')
+    }
+  }
+
+  useEffect(() => {
+    fetch('/api/provider/doctors')
+      .then(r => r.json())
+      .then(d => setDoctors(d))
+      .catch(() => null)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -611,10 +693,10 @@ export default function ProviderCasesPage() {
                       )}
 
                       {/* Pending actions */}
-                      {isPending && (
+                      {isPending && pickerLogId !== log.id && (
                         <div className="mt-3 flex gap-2">
                           <button
-                            onClick={() => handleRespond(log, 'accept')}
+                            onClick={() => handleAcceptClick(log)}
                             disabled={isResponding}
                             className="flex-1 sm:flex-none rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 px-5 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                           >
@@ -644,6 +726,34 @@ export default function ProviderCasesPage() {
                         </div>
                       )}
 
+                      {/* Doctor picker (multi-doctor accept) */}
+                      {isPending && pickerLogId === log.id && doctors && (
+                        <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50/50 p-3 space-y-2">
+                          <p className="text-xs font-semibold text-teal-800">Select a doctor for this case</p>
+                          <Select
+                            value={pickerDoctorId}
+                            onChange={setPickerDoctorId}
+                            options={doctors.map(d => ({ value: d.id, label: `Dr. ${d.first_name} ${d.last_name}` }))}
+                            aria-label="Select doctor"
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => handleConfirmAccept(log)}
+                              disabled={isResponding}
+                              className="flex-1 rounded-lg bg-gradient-to-r from-teal-500 to-emerald-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                            >
+                              Confirm Accept
+                            </button>
+                            <button
+                              onClick={() => setPickerLogId(null)}
+                              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
                       {/* Non-pending actions */}
                       {!isPending && (
                         <div className="mt-2 flex items-center gap-3 flex-wrap">
@@ -660,6 +770,61 @@ export default function ProviderCasesPage() {
                             >
                               Update status
                             </button>
+                          )}
+                          {log.status === 'accepted' && doctors && doctors.length > 1 && (
+                            assigningLogId === log.id ? (
+                              <div className="mt-1 w-full rounded-xl border border-slate-200 bg-white/80 p-3 space-y-2">
+                                <p className="text-xs font-semibold text-gray-700">
+                                  {log.doctor ? 'Change assigned doctor' : 'Assign a doctor'}
+                                </p>
+                                <Select
+                                  value={assignDoctorId}
+                                  onChange={setAssignDoctorId}
+                                  options={doctors.map(d => ({ value: d.id, label: `Dr. ${d.first_name} ${d.last_name}` }))}
+                                  aria-label="Select doctor"
+                                />
+                                <Textarea
+                                  rows={2}
+                                  maxLength={500}
+                                  value={assignNote}
+                                  onChange={e => setAssignNote(e.target.value)}
+                                  placeholder={log.doctor ? `Reason for change (optional)…` : `Note (optional)…`}
+                                />
+                                <div className="flex gap-2">
+                                  <button
+                                    onClick={() => handleAssignDoctor(log)}
+                                    disabled={!!assigningLogId && assigningLogId !== log.id}
+                                    className="rounded-lg bg-gradient-to-r from-teal-500 to-emerald-600 px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                                  >
+                                    {log.doctor ? 'Change' : 'Assign'}
+                                  </button>
+                                  <button
+                                    onClick={() => { setAssigningLogId(null); setAssignNote('') }}
+                                    className="rounded-lg border border-slate-200 bg-white px-4 py-1.5 text-xs font-semibold text-slate-600"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  fetchDoctorsIfNeeded().then(d => {
+                                    const current = log.doctor ? d.find(x => x.id === log.doctor!.id)?.id ?? d[0]?.id ?? '' : d[0]?.id ?? ''
+                                    setAssignDoctorId(current)
+                                  })
+                                  setAssigningLogId(log.id)
+                                  setAssignNote('')
+                                }}
+                                className={`rounded-lg border px-3 py-1 text-xs font-semibold transition-all duration-200 ${
+                                  log.doctor
+                                    ? 'border-slate-200 bg-white/70 text-slate-600 hover:bg-slate-50'
+                                    : 'border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100'
+                                }`}
+                              >
+                                {log.doctor ? `Dr. ${log.doctor.last_name} · Change` : 'Assign doctor'}
+                              </button>
+                            )
                           )}
                         </div>
                       )}

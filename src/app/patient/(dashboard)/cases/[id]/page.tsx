@@ -74,10 +74,16 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
       },
       acceptedProvider: {
         select: {
-          practiceName: true, dentistFirst: true, dentistLast: true,
+          practiceName: true,
           phone: true, email: true,
           addressStreet: true, addressCity: true, addressState: true, addressZip: true,
+          doctors: { where: { active: true }, select: { firstName: true, lastName: true }, orderBy: { createdAt: 'asc' }, take: 1 },
         },
+      },
+      outreachLogs: {
+        where: { status: 'accepted' },
+        take: 1,
+        select: { doctor: { select: { firstName: true, lastName: true } } },
       },
       statusHistory: {
         orderBy: { createdAt: 'asc' },
@@ -106,6 +112,7 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
   if (c.patientId !== session.user.id) redirect('/patient/cases')
 
   const provider = c.acceptedProvider
+  const assignedDoctor = c.outreachLogs[0]?.doctor ?? provider?.doctors[0] ?? null
   const isActive = !['closed', 'duplicate'].includes(c.status)
 
   return (
@@ -209,7 +216,9 @@ export default async function PatientCaseDetailPage({ params }: { params: Promis
             </div>
             <div className="flex-1 min-w-0">
               <p className="font-semibold text-gray-900">{provider.practiceName}</p>
-              <p className="text-sm text-gray-500">Dr. {provider.dentistFirst} {provider.dentistLast}</p>
+              {assignedDoctor && (
+                <p className="text-sm text-gray-500">Dr. {assignedDoctor.firstName} {assignedDoctor.lastName}</p>
+              )}
               <p className="text-sm text-gray-500 mt-0.5">
                 {provider.addressStreet}, {provider.addressCity}, {provider.addressState} {provider.addressZip}
               </p>

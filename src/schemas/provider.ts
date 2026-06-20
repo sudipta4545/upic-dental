@@ -2,10 +2,17 @@ import { z } from 'zod'
 
 export const EmergencyServiceEnum = z.string()
 
+export const DoctorSchema = z.object({
+  first_name: z.string().min(1).max(50).trim(),
+  last_name: z.string().min(1).max(50).trim(),
+})
+
+export type DoctorInput = z.infer<typeof DoctorSchema>
+
 export const ProviderCreateSchema = z.object({
   practice_name: z.string().min(1).max(200),
-  dentist_first: z.string().min(1).max(50).trim(),
-  dentist_last: z.string().min(1).max(50).trim(),
+  // optional — existing doctors can be assigned via PATCH after creation
+  initial_doctor: DoctorSchema.optional(),
   phone: z
     .string()
     .regex(/^\+1\d{10}$/, 'Phone must be in +1XXXXXXXXXX format'),
@@ -33,8 +40,6 @@ export type ProviderCreateInput = z.infer<typeof ProviderCreateSchema>
 
 export const ProviderUpdateSchema = z.object({
   practice_name: z.string().min(1).max(200).optional(),
-  dentist_first: z.string().min(1).max(50).trim().optional(),
-  dentist_last: z.string().min(1).max(50).trim().optional(),
   phone: z.string().regex(/^\+1\d{10}$/).optional(),
   email: z.string().email().toLowerCase().optional(),
   address_street: z.string().min(1).max(200).optional(),

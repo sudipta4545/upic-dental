@@ -9,8 +9,7 @@ import { Input, Textarea } from '@/components/ui/Input'
 export interface LandingProvider {
   id: string
   practiceName: string
-  dentistFirst: string
-  dentistLast: string
+  doctors: { firstName: string; lastName: string }[]
   addressCity: string
   addressState: string
   emergencyServices: string[]
@@ -307,7 +306,9 @@ export default function LandingClient({
                       <div className="flex items-start justify-between gap-2 mb-2">
                         <div>
                           <p className="text-sm font-semibold text-gray-900 leading-snug">{p.practiceName}</p>
-                          <p className="text-xs text-gray-500 mt-0.5">Dr. {p.dentistFirst} {p.dentistLast}</p>
+                          {p.doctors[0] && (
+                            <p className="text-xs text-gray-500 mt-0.5">Dr. {p.doctors[0].firstName} {p.doctors[0].lastName}</p>
+                          )}
                         </div>
                         {/* Availability badge */}
                         {p.available ? (
