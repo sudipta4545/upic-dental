@@ -9,7 +9,7 @@ interface Props {
   hasSurvey: boolean
 }
 
-type Action = 'confirm' | 'cancel' | 'reschedule' | 'survey'
+type Action = 'cancel' | 'reschedule' | 'survey'
 
 export default function PatientCaseActions({ caseId, status, hasSurvey }: Props) {
   const router = useRouter()
@@ -25,7 +25,6 @@ export default function PatientCaseActions({ caseId, status, hasSurvey }: Props)
   const [wouldRecommend, setWouldRecommend] = useState<boolean | null>(null)
   const [comments, setComments] = useState('')
 
-  const confirmableStatuses = ['appointment_scheduled', 'handed_off', 'contacted']
   const cancelableStatuses = [
     'appointment_scheduled', 'appointment_confirmed', 'handed_off',
     'contacted', 'provider_accepted', 'doctor_assigned',
@@ -33,12 +32,11 @@ export default function PatientCaseActions({ caseId, status, hasSurvey }: Props)
   const rescheduleableStatuses = ['appointment_scheduled', 'appointment_confirmed', 'handed_off', 'contacted']
   const surveyStatuses = ['closed', 'appointment_confirmed', 'handed_off']
 
-  const canConfirm = confirmableStatuses.includes(status)
   const canCancel = cancelableStatuses.includes(status)
   const canReschedule = rescheduleableStatuses.includes(status)
   const canSurvey = surveyStatuses.includes(status) && !hasSurvey
 
-  if (!canConfirm && !canCancel && !canReschedule && !canSurvey) return null
+  if (!canCancel && !canReschedule && !canSurvey) return null
 
   async function doAction(action: Action, body?: object) {
     setLoading(action)
@@ -56,7 +54,6 @@ export default function PatientCaseActions({ caseId, status, hasSurvey }: Props)
         return
       }
       const labels: Record<Action, string> = {
-        confirm: 'Appointment confirmed.',
         cancel: 'Your request has been cancelled.',
         reschedule: 'Reschedule request sent.',
         survey: 'Thank you for your feedback!',
@@ -86,15 +83,6 @@ export default function PatientCaseActions({ caseId, status, hasSurvey }: Props)
       )}
 
       <div className="flex flex-wrap gap-2">
-        {canConfirm && (
-          <button
-            onClick={() => doAction('confirm')}
-            disabled={loading !== null}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:from-emerald-600 hover:to-teal-700 disabled:opacity-50 transition-all"
-          >
-            {loading === 'confirm' ? 'Confirming…' : 'Confirm Appointment'}
-          </button>
-        )}
         {canReschedule && (
           <button
             onClick={() => setShowReschedule(true)}
