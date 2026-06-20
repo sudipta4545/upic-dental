@@ -31,6 +31,7 @@
 20. [Non-Functional Requirements](#20-non-functional-requirements)
 21. [Functional Requirements](#21-functional-requirements)
 22. [Acceptance Criteria](#22-acceptance-criteria)
+23. [Doctor Portal](#23-doctor-portal)
 
 ---
 
@@ -486,7 +487,9 @@ Layout: dark sidebar (desktop) + `BottomNav` (mobile).
 | sex | String? | `male` \| `female` \| `other` \| `prefer_not_to_say` |
 | specialties | String[] | e.g. `["oral-surgery", "implants", "pediatric"]` |
 | acceptingEmergencyCases | Boolean | Default true; matcher can filter on this |
-| active | Boolean | Soft-delete flag |
+| active | Boolean | Soft-delete flag; deactivated doctors excluded from assignment and cannot log in |
+
+`active`, `specialties`, `acceptingEmergencyCases`, `phone`, `dob`, and `sex` are doctor-specific — none are inherited from the parent `Provider`.
 
 ### User
 
@@ -1407,6 +1410,111 @@ All four authenticated portals (patient, provider, doctor, admin) and the public
 | AC-11.3 | Provider with no capacity row is treated as unlimited |
 | AC-11.4 | Provider with no schedule row for today is treated as always available |
 | AC-11.5 | `currentOpenCases` increments on `provider_accepted` and decrements on `closed` or `patient_cancelled` |
+
+---
+
+---
+
+## 23. Doctor Portal
+
+### Overview
+
+The Doctor portal introduces a new `doctor` auth role for individual dentists affiliated with a Provider practice. A `Doctor` record is a sub-entity of `Provider` — one provider can have many doctors, each with their own login, personal profile, case visibility, and specialties. This is distinct from the Provider account (which represents the practice itself).
+
+### Entity Relationship
+
+```
+Provider (practice)
+  └── Doctor (individual dentist)
+         └── User (auth account, role = 'doctor')
+
+Case
+  └── DoctorAssignment (audit trail of assignment)
+  └── OutreachLog.doctorId (which doctor is handling)
+```
+
+`DoctorAssignment` records the full assignment history (who assigned, which mode, when). `OutreachLog.doctorId` is the live FK used to surface cases in the doctor portal.
+
+### Doctor Model Notes
+
+See §9 for full field list. Key points:
+- `active` soft-delete flag; deactivated doctors are excluded from case assignment and cannot log in
+- Personal fields (`phone`, `dob`, `sex`, `specialties`) are doctor-specific, not inherited from the Provider
+- `acceptingEmergencyCases` can be toggled to exclude a doctor from new assignments without deactivating them
+- `specialties` (String[]) enables specialty-mode assignment (e.g. `["oral-surgery", "pediatric"]`)
+
+### Doctor Portal Routes
+
+| Route | Description |
+|-------|-------------|
+| `/doctor/login` | Doctor login (email + password) |
+| `/doctor` | Dashboard — assigned case stats, upcoming appointments, needs-action count |
+| `/doctor/cases` | My Cases — tabbed by status; status updates via slide-over (including `appointment_confirmed`) |
+| `/doctor/settings` | Personal profile (name, DOB, sex, phone, specialties, `acceptingEmergencyCases`) + credential management |
+
+### Doctor API Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/doctor/me` | Own doctor profile, linked provider info, assigned cases via `OutreachLog.doctorId` |
+| PUT | `/api/doctor/profile` | Update DOB, sex, phone, specialties, `acceptingEmergencyCases` |
+| POST | `/api/doctor/cases/:caseId/update-status` | Advance case status; only doctor can set `appointment_confirmed` |
+
+### Provider ↔ Doctor Management
+
+Providers manage their doctor roster through the provider portal:
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/provider/doctors` | List all doctors belonging to this provider |
+| PUT | `/api/provider/doctors/:id` | Update a doctor's profile (name, specialties, active) |
+| POST | `/api/provider/cases/:caseId/assign-doctor` | Assign a doctor to an accepted case; creates `DoctorAssignment` row and sets `OutreachLog.doctorId` |
+
+**Assignment modes** (passed as `mode` in request body):
+
+| Mode | Behaviour |
+|------|-----------|
+| `manual` | Explicitly specify `doctorId` |
+| `auto` | System picks the least-loaded available doctor |
+| `round_robin` | Cycles through active doctors in order |
+| `least_loaded` | Doctor with fewest open cases |
+| `specialty` | Matches doctor specialties against case issue categories |
+
+Auto-assignment also fires automatically via `autoAssignDoctorIfSingle()` when a provider has exactly one active doctor — no manual step needed.
+
+### Admin Doctor Management
+
+- Dedicated page `/admin/doctors` backed by `DoctorPanel` component (619 lines) — full create / edit / deactivate flow
+- Create form requires selecting a parent Provider; doctor is always scoped to one practice
+- Deactivate sets `active = false`; does **not** cascade to the parent Provider
+- Users panel at `/admin/users` supports creating `role = doctor` accounts linked to a `Doctor` record
+- Admin doctor directory available at `GET /api/dashboard/doctors` with pagination and provider-filter
+
+### Functional Requirements (FR-12: Doctor Portal)
+
+| ID | Requirement |
+|----|-------------|
+| FR-12.1 | Each `Doctor` must be linked to an active `Provider`; deactivating a provider does not auto-deactivate its doctors |
+| FR-12.2 | Doctor logs in and sees only cases where `OutreachLog.doctorId = session.user.doctorId`; `DoctorAssignment` provides the audit trail |
+| FR-12.3 | Doctor can update case status to `contacted`, `appointment_scheduled`, `appointment_confirmed`, or `closed` |
+| FR-12.4 | Doctor manages personal profile (DOB, sex, phone, specialties, `acceptingEmergencyCases`) at `/doctor/settings` |
+| FR-12.5 | Provider can assign a doctor to an accepted case via the assign-doctor panel; creates `DoctorAssignment` record and sets `OutreachLog.doctorId` |
+| FR-12.6 | Admin can create, edit, and soft-delete doctors from `/admin/doctors` |
+| FR-12.7 | Users panel allows creating `doctor`-role accounts linked to a Doctor record |
+| FR-12.8 | `appointment_confirmed` status is doctor-only; provider and patient portals do not expose this transition |
+
+### Acceptance Criteria (AC-9: Doctor Portal)
+
+| ID | Criterion |
+|----|-----------|
+| AC-9.1 | Doctor logs in and sees only cases where `OutreachLog.doctorId` matches their doctor record |
+| AC-9.2 | Doctor can advance case to `appointment_confirmed`; change is reflected in provider and admin portals |
+| AC-9.3 | Doctor profile edits (DOB, sex, phone, specialties) persist on reload |
+| AC-9.4 | Provider assigns a doctor to an accepted case; `OutreachLog.doctorId` is set and `DoctorAssignment` row is created |
+| AC-9.5 | Admin doctor CRUD: create links to correct provider; soft-delete sets `active = false` without touching the provider |
+| AC-9.6 | Deactivated doctor (`active = false`) cannot log in (NextAuth guard rejects) |
+| AC-9.7 | `appointment_confirmed` transition not available in provider portal status slide-over or patient portal |
+| AC-9.8 | Auto-assign fires on outreach acceptance when provider has exactly one active doctor; `OutreachLog.doctorId` set without manual step |
 
 ---
 
