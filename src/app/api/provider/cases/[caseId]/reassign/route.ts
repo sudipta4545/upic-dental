@@ -57,22 +57,66 @@ export async function POST(
     // Verify doctor belongs to this provider
     const doctor = await db.doctor.findFirst({
       where: { id: doctor_id, providerId, active: true },
-      select: { id: true },
+      select: { id: true, firstName: true, lastName: true },
     })
     if (!doctor) return NextResponse.json({ error: 'doctor_not_found' }, { status: 404 })
 
-    const assignment = await db.doctorAssignment.create({
-      data: {
-        caseId,
-        doctorId: doctor_id,
-        assignedBy: session.user.id,
-        mode: 'manual',
-        reason: notes ?? null,
-      },
-      select: { id: true },
+    const currentCase = await db.case.findUnique({
+      where: { id: caseId },
+      select: { status: true },
+    })
+    if (!currentCase) return NextResponse.json({ error: 'case_not_found' }, { status: 404 })
+
+    const REASON_LABELS: Record<string, string> = {
+      doctor_unavailable:  'Doctor unavailable',
+      specialty_mismatch:  'Specialty mismatch',
+      capacity_exceeded:   'Capacity exceeded',
+      scheduling_conflict: 'Scheduling conflict',
+      other:               'Other',
+    }
+    const reasonLabel = REASON_LABELS[reason] ?? reason
+    const noteText = `Transferred to Dr. ${doctor.firstName} ${doctor.lastName} — ${reasonLabel}${notes ? `: ${notes}` : ''}`
+
+    const result = await db.$transaction(async (tx) => {
+      const assignment = await tx.doctorAssignment.create({
+        data: {
+          caseId,
+          doctorId: doctor_id,
+          assignedBy: session.user.id,
+          mode: 'manual',
+          reason: notes ?? reason,
+        },
+        select: { id: true },
+      })
+
+      // Keep OutreachLog.doctorId in sync so case-detail lookups reflect the change
+      await tx.outreachLog.updateMany({
+        where: { caseId, providerId, status: 'accepted' },
+        data: { doctorId: doctor_id },
+      })
+
+      await tx.caseStatusHistory.create({
+        data: {
+          caseId,
+          fromStatus: currentCase.status,
+          toStatus: currentCase.status,
+          changedBy: `provider:${providerId}`,
+          note: noteText,
+        },
+      })
+
+      return assignment
     })
 
-    return NextResponse.json({ success: true, assignment_id: assignment.id })
+    return NextResponse.json({ success: true, assignment_id: result.id })
+  }
+
+  const REASON_LABEL_MAP: Record<string, string> = {
+    doctor_unavailable:  'Doctor unavailable',
+    specialty_mismatch:  'Specialty mismatch',
+    capacity_exceeded:   'Capacity exceeded',
+    scheduling_conflict: 'Scheduling conflict',
+    other:               'Other',
   }
 
   // ── return_to_ops ──────────────────────────────────────────────────────────
@@ -114,7 +158,7 @@ export async function POST(
           fromStatus: currentCase.status,
           toStatus: 'new_unassigned',
           changedBy: `provider:${providerId}`,
-          note: reason,
+          note: `Returned to Ops — ${REASON_LABEL_MAP[reason] ?? reason}${notes ? `: ${notes}` : ''}`,
         },
       })
     })
