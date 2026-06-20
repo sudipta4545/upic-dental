@@ -6,6 +6,7 @@ declare module 'next-auth' {
       id: string
       role: 'ops' | 'provider' | 'patient' | 'doctor'
       providerId?: string
+      providerRole?: string
       doctorId?: string
     } & DefaultSession['user']
   }
@@ -16,6 +17,7 @@ declare module 'next-auth/jwt' {
     id?: string
     role?: 'ops' | 'provider' | 'patient' | 'doctor'
     providerId?: string
+    providerRole?: string
     doctorId?: string
   }
 }

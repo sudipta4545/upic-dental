@@ -119,12 +119,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const valid = await bcrypt.compare(parsed.data.password, user.passwordHash)
         if (!valid) { console.error('[provider auth] password mismatch'); return null }
 
+        let providerRole = 'owner'
+        try {
+          const pu = await (db as any).providerUser?.findUnique({
+            where: { userId_providerId: { userId: user.id, providerId: user.providerId! } },
+            select: { role: true },
+          })
+          if (pu?.role) providerRole = pu.role
+        } catch { /* table may not exist in dev */ }
+
         return {
           id: user.id,
           email: user.email,
           name: user.name,
           role: 'provider',
           providerId: user.providerId,
+          providerRole,
         } as never
       },
     }),
@@ -154,6 +164,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         if ((user as any).providerId) token.providerId = (user as any).providerId
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        if ((user as any).providerRole) token.providerRole = (user as any).providerRole
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         if ((user as any).doctorId) token.doctorId = (user as any).doctorId
       }
       return token
@@ -162,6 +174,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (token.id) session.user.id = token.id as string
       session.user.role = (token.role ?? 'ops') as 'ops' | 'provider' | 'patient' | 'doctor'
       if (token.providerId) session.user.providerId = token.providerId as string
+      if (token.providerRole) session.user.providerRole = token.providerRole as string
       if (token.doctorId) session.user.doctorId = token.doctorId as string
       return session
     },

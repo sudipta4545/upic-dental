@@ -37,6 +37,10 @@ const STATUS_STYLE: Record<CaseStatus, { pill: string; label: string }> = {
   appointment_scheduled:    { pill: 'bg-violet-500 text-white border border-violet-400',     label: 'Appointment Scheduled' },
   closed:                   { pill: 'bg-slate-300 text-slate-700 border border-slate-400',   label: 'Closed' },
   duplicate:                { pill: 'bg-slate-300 text-slate-700 border border-slate-400',   label: 'Duplicate' },
+  doctor_assigned:          { pill: 'bg-indigo-500 text-white border border-indigo-400',      label: 'Doctor Assigned' },
+  appointment_confirmed:    { pill: 'bg-green-600 text-white border border-green-500',        label: 'Appt Confirmed' },
+  patient_cancelled:        { pill: 'bg-rose-500 text-white border border-rose-400',          label: 'Cancelled' },
+  patient_unreachable:      { pill: 'bg-orange-600 text-white border border-orange-500',      label: 'Unreachable' },
 }
 
 function formatElapsed(minutes: number): string {

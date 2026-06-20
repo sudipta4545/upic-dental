@@ -42,6 +42,17 @@ vi.mock('@/lib/queue', () => ({
 
 // ── Engine: scoreProvider ─────────────────────────────────────────────────────
 
+const v2Defaults = {
+  acceptanceRate: 50,
+  avgResponseMinutes: 30,
+  patientRating: 4,
+  completionRate: 80,
+  dailyCapacity: 10,
+  currentOpenCases: 0,
+  specialties: [] as string[],
+  acceptingEmergencyCases: true,
+}
+
 describe('Matching engine — scoreProvider formula', () => {
   const base: ProviderCandidate = {
     id: 'p-1',
@@ -49,15 +60,18 @@ describe('Matching engine — scoreProvider formula', () => {
     serviceRadiusMiles: 10,
     emergencyServices: ['tooth_pain', 'swelling_infection'],
     availableUpdatedAt: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hrs ago
+    ...v2Defaults,
   }
 
-  it('computes weighted score: distance×0.5 + service×0.3 + recency×0.2', () => {
+  it('computes weighted score: distance×0.35 + service×0.20 + recency×0.15 + perf×0.20 + capacity×0.10', () => {
     // distance_score = 100 − (1.5/10)×100 = 85
     // service_score  = 2/2 × 100 = 100
     // recency_score  = 100 − (2/8)×100 = 75
-    // total = 85×0.5 + 100×0.3 + 75×0.2 = 42.5 + 30 + 15 = 87.5
+    // perf_score     = 50×0.5 + 50×0.3 + 80×0.2 = 56
+    // capacity_score = 100
+    // total = 85×0.35 + 100×0.20 + 75×0.15 + 56×0.20 + 100×0.10 = 82.2
     const result = scoreProvider(base, ['tooth_pain', 'swelling_infection'])
-    expect(result.score).toBe(87.5)
+    expect(result.score).toBe(82.2)
   })
 
   it('distance_score floors at 0 at the radius boundary', () => {
@@ -85,15 +99,23 @@ describe('Matching engine — scoreProvider formula', () => {
     expect(result.matchedServices).toEqual(['tooth_pain'])
   })
 
-  it('rationale includes all required fields', () => {
+  it('rationale includes all required v2 fields', () => {
     const result = scoreProvider(base, ['tooth_pain'])
     expect(result.rationale).toMatchObject({
       distance_miles: expect.any(Number),
       distance_score: expect.any(Number),
       service_overlap_score: expect.any(Number),
       recency_score: expect.any(Number),
+      performance_score: expect.any(Number),
+      capacity_score: expect.any(Number),
       total_score: expect.any(Number),
-      filters_passed: expect.objectContaining({ active: true, available: true, within_radius: true }),
+      filters_passed: expect.objectContaining({
+        active: true,
+        available: true,
+        within_radius: true,
+        has_capacity: true,
+        is_open: true,
+      }),
     })
   })
 })
@@ -107,6 +129,7 @@ describe('Matching engine — rankProviders', () => {
     serviceRadiusMiles: 10,
     emergencyServices: ['tooth_pain'],
     availableUpdatedAt: new Date(Date.now() - 1 * 60 * 60 * 1000),
+    ...v2Defaults,
   }
 
   it('excludes providers whose services do not overlap with case issues', () => {

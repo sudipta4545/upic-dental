@@ -51,6 +51,8 @@ model Case {
   consumerNotifications ConsumerNotification[]
   followUpResponses     FollowUpResponse[]
   notes                 CaseNote[]
+  doctorAssignments     DoctorAssignment[]
+  survey                PatientSurvey?
 
   // Standard btree indexes — GIST on patient_location added via raw SQL in migration
   @@index([status])
@@ -102,11 +104,15 @@ model Provider {
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
 
-  acceptedCases Case[]        @relation("AcceptedCases")
-  matches       CaseMatch[]
-  outreachLogs  OutreachLog[]
-  userAccounts  User[]
-  doctors       Doctor[]
+  acceptedCases  Case[]            @relation("AcceptedCases")
+  matches        CaseMatch[]
+  outreachLogs   OutreachLog[]
+  userAccounts   User[]
+  doctors        Doctor[]
+  providerUsers  ProviderUser[]
+  schedule       ProviderSchedule[]
+  capacity       ProviderCapacity?
+  performance    ProviderPerformance?
 
   // GIST on location and GIN on emergency_services added via raw SQL in migration
   @@index([active, available])
@@ -117,22 +123,43 @@ model Provider {
 // ── Doctors ───────────────────────────────────────────────────────────────────
 
 model Doctor {
-  id         String    @id @default(uuid()) @db.Uuid
-  providerId String    @db.Uuid @map("provider_id")
-  firstName  String    @map("first_name")
-  lastName   String    @map("last_name")
-  phone      String?
-  dob        DateTime? @db.Date
-  sex        String?
-  active     Boolean   @default(true)
-  createdAt  DateTime  @default(now()) @map("created_at")
+  id                      String    @id @default(uuid()) @db.Uuid
+  providerId              String    @db.Uuid @map("provider_id")
+  firstName               String    @map("first_name")
+  lastName                String    @map("last_name")
+  specialties             String[]  @default([])
+  acceptingEmergencyCases Boolean   @default(true) @map("accepting_emergency_cases")
+  phone                   String?
+  dob                     DateTime? @db.Date
+  sex                     String?
+  active                  Boolean   @default(true)
+  createdAt               DateTime  @default(now()) @map("created_at")
 
-  provider     Provider      @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  provider     Provider           @relation(fields: [providerId], references: [id], onDelete: Cascade)
   outreachLogs OutreachLog[]
   users        User[]
+  assignments  DoctorAssignment[]
 
   @@index([providerId, active])
   @@map("doctors")
+}
+
+// ── Provider Users (RBAC) ──────────────────────────────────────────────────────
+
+model ProviderUser {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid @map("user_id")
+  providerId String   @db.Uuid @map("provider_id")
+  role       String   // owner | manager | front_desk | dentist
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user     User     @relation("ProviderUserMemberships", fields: [userId], references: [id], onDelete: Cascade)
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, providerId])
+  @@index([providerId, active])
+  @@map("provider_users")
 }
 
 // ── Case Matches ──────────────────────────────────────────────────────────────
@@ -184,6 +211,25 @@ model OutreachLog {
   @@map("outreach_logs")
 }
 
+// ── Doctor Assignments ──────────────────────────────────────────────────────────
+
+model DoctorAssignment {
+  id         String   @id @default(uuid()) @db.Uuid
+  caseId     String   @db.Uuid @map("case_id")
+  doctorId   String   @db.Uuid @map("doctor_id")
+  assignedBy String   @db.Uuid @map("assigned_by")
+  mode       String   @default("manual")
+  reason     String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  case   Case   @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  doctor Doctor @relation(fields: [doctorId], references: [id])
+
+  @@index([caseId])
+  @@index([doctorId])
+  @@map("doctor_assignments")
+}
+
 // ── Consumer Notifications ────────────────────────────────────────────────────
 
 model ConsumerNotification {
@@ -217,6 +263,59 @@ model FollowUpResponse {
   @@map("follow_up_responses")
 }
 
+// ── Provider Schedule ──────────────────────────────────────────────────────────
+
+model ProviderSchedule {
+  id         String  @id @default(uuid()) @db.Uuid
+  providerId String  @db.Uuid @map("provider_id")
+  dayOfWeek  Int     @map("day_of_week")
+  startTime  String  @map("start_time")
+  endTime    String  @map("end_time")
+  lunchStart String? @map("lunch_start")
+  lunchEnd   String? @map("lunch_end")
+  active     Boolean @default(true)
+
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, dayOfWeek])
+  @@index([providerId, active])
+  @@map("provider_schedules")
+}
+
+// ── Provider Capacity ──────────────────────────────────────────────────────────
+
+model ProviderCapacity {
+  id               String @id @default(uuid()) @db.Uuid
+  providerId       String @unique @db.Uuid @map("provider_id")
+  dailyCapacity    Int    @default(10) @map("daily_capacity")
+  weeklyCapacity   Int    @default(50) @map("weekly_capacity")
+  maxOpenCases     Int    @default(20) @map("max_open_cases")
+  sameDaySlots     Int    @default(2) @map("same_day_slots")
+  currentOpenCases Int    @default(0) @map("current_open_cases")
+
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@map("provider_capacity")
+}
+
+// ── Provider Performance ───────────────────────────────────────────────────────
+
+model ProviderPerformance {
+  id                 String   @id @default(uuid()) @db.Uuid
+  providerId         String   @unique @db.Uuid @map("provider_id")
+  acceptanceRate     Decimal  @default(0) @db.Decimal(5, 2) @map("acceptance_rate")
+  avgResponseMinutes Decimal  @default(0) @db.Decimal(8, 2) @map("avg_response_minutes")
+  avgHandoffMinutes  Decimal  @default(0) @db.Decimal(8, 2) @map("avg_handoff_minutes")
+  completionRate     Decimal  @default(0) @db.Decimal(5, 2) @map("completion_rate")
+  patientRating      Decimal  @default(0) @db.Decimal(3, 2) @map("patient_rating")
+  noShowRate         Decimal  @default(0) @db.Decimal(5, 2) @map("no_show_rate")
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at")
+
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@map("provider_performance")
+}
+
 // ── Users (unified: ops | provider | patient) ────────────────────────────────
 
 model User {
@@ -238,10 +337,11 @@ model User {
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
-  provider Provider? @relation(fields: [providerId], references: [id])
-  doctor   Doctor?   @relation(fields: [doctorId], references: [id])
-  cases    Case[]    @relation("PatientCases")
-  notes    CaseNote[]
+  provider            Provider?      @relation(fields: [providerId], references: [id])
+  doctor              Doctor?        @relation(fields: [doctorId], references: [id])
+  cases               Case[]         @relation("PatientCases")
+  notes               CaseNote[]
+  providerMemberships ProviderUser[] @relation("ProviderUserMemberships")
 
   @@index([email])
   @@index([role])
@@ -293,4 +393,20 @@ model ContactMessage {
   @@index([read])
   @@index([createdAt(sort: Desc)])
   @@map("contact_messages")
+}
+
+// ── Patient Surveys ────────────────────────────────────────────────────────────
+
+model PatientSurvey {
+  id                String   @id @default(uuid()) @db.Uuid
+  caseId            String   @unique @db.Uuid @map("case_id")
+  rating            Int
+  receivedTreatment Boolean  @map("received_treatment")
+  wouldRecommend    Boolean  @map("would_recommend")
+  comments          String?
+  submittedAt       DateTime @default(now()) @map("submitted_at")
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@map("patient_surveys")
 }
