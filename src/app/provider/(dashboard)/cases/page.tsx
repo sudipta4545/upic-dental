@@ -849,7 +849,9 @@ export default function ProviderCasesPage() {
           onClose={() => setActiveCaseId(null)}
           isProviderView
           providerLogId={activeLog?.status === 'sent' ? activeLog.id : undefined}
+          providerOutreachStatus={activeLog?.status}
           onRespond={() => { setActiveCaseId(null); refresh() }}
+          onCaseRemoved={() => { setActiveCaseId(null); refresh() }}
         />
       )}
 

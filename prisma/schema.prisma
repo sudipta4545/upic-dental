@@ -365,7 +365,8 @@ model CaseNote {
   caseId    String   @db.Uuid @map("case_id")
   authorId  String   @db.Uuid @map("author_id")
   body      String
-  followUp  Boolean  @default(false) @map("follow_up")
+  followUp      Boolean  @default(false) @map("follow_up")
+  internalOnly  Boolean  @default(false) @map("internal_only")
   parentId  String?  @db.Uuid @map("parent_id")
   createdAt DateTime @default(now()) @map("created_at")
 

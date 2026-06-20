@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { canManageUsers } from '@/lib/providerRbac'
 
 const PostBodySchema = z.object({
   user_id: z.string().uuid(),
@@ -48,6 +49,9 @@ export async function POST(req: NextRequest) {
   const session = await auth()
   if (!session?.user || session.user.role !== 'provider' || !session.user.providerId) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
+  }
+  if (!canManageUsers(session.user.providerRole)) {
+    return NextResponse.json({ error: 'forbidden' }, { status: 403 })
   }
 
   let body: unknown

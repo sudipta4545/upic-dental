@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { canManageAvailability } from '@/lib/providerRbac'
 
 const ScheduleRowSchema = z.object({
   day_of_week: z.number().int().min(0).max(6),
@@ -54,6 +55,9 @@ export async function PATCH(req: NextRequest) {
   const session = await getProviderSession()
   if (!session) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
+  }
+  if (!canManageAvailability(session.user.providerRole)) {
+    return NextResponse.json({ error: 'forbidden' }, { status: 403 })
   }
 
   const body = await req.json().catch(() => null)

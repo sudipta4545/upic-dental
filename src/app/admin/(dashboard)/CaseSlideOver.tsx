@@ -126,20 +126,24 @@ function SectionHeader({ icon, title, count }: { icon: React.ReactNode; title: s
 
 // ── Component ──────────────────────────────────────────────────────────────────
 
+interface InternalNote { id: string; body: string; author: string; created_at: string }
+
 interface Props {
   caseId: string
   onClose: () => void
   showOpsActions?: boolean
   isProviderView?: boolean
   providerLogId?: string
+  providerOutreachStatus?: string
   onRespond?: () => void
+  onCaseRemoved?: () => void
 }
 
 const CAN_RETRIGGER = new Set(['no_match', 'outreach_expired', 'new_unassigned', 'no_acceptance'])
 const CAN_OUTREACH  = new Set(['no_match', 'outreach_expired', 'matched_outreach_pending', 'new_unassigned', 'no_acceptance'])
 const CAN_ASSIGN    = new Set(['new_unassigned', 'matched_outreach_pending', 'outreach_expired', 'no_match', 'no_acceptance'])
 
-export default function CaseSlideOver({ caseId, onClose, showOpsActions = false, isProviderView = false, providerLogId, onRespond }: Props) {
+export default function CaseSlideOver({ caseId, onClose, showOpsActions = false, isProviderView = false, providerLogId, providerOutreachStatus, onRespond, onCaseRemoved }: Props) {
   const { issueLabels } = useLabels()
   const { data: session } = useSession()
   const [data, setData]         = useState<CaseAdminDetail | null>(null)
@@ -167,6 +171,31 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
   const [editNoteBody, setEditNoteBody]     = useState('')
   const [editSubmitting, setEditSubmitting] = useState(false)
   const [editError, setEditError]           = useState<string | null>(null)
+
+  // ── Provider-only: doctor assignment state ────────────────────────────────
+  const [pvDoctors, setPvDoctors] = useState<{ id: string; first_name: string; last_name: string; active: boolean }[]>([])
+  const [pvAssignDoctorId, setPvAssignDoctorId] = useState('')
+  const [pvAssignMode, setPvAssignMode] = useState('manual')
+  const [pvAssignReason, setPvAssignReason] = useState('')
+  const [pvAssigning, setPvAssigning] = useState(false)
+  const [pvAssignError, setPvAssignError] = useState<string | null>(null)
+  const [pvAssignSuccess, setPvAssignSuccess] = useState(false)
+
+  // ── Provider-only: reassignment state ────────────────────────────────────
+  const [pvReassignMode, setPvReassignMode] = useState<'transfer' | 'return' | null>(null)
+  const [pvReassignDoctorId, setPvReassignDoctorId] = useState('')
+  const [pvReassignReason, setPvReassignReason] = useState<string>('doctor_unavailable')
+  const [pvReassignNotes, setPvReassignNotes] = useState('')
+  const [pvReassigning, setPvReassigning] = useState(false)
+  const [pvReassignError, setPvReassignError] = useState<string | null>(null)
+  const [pvReturnConfirm, setPvReturnConfirm] = useState(false)
+
+  // ── Provider-only: internal notes state ──────────────────────────────────
+  const [pvNotes, setPvNotes] = useState<InternalNote[]>([])
+  const [pvNoteBody, setPvNoteBody] = useState('')
+  const [pvNoteSubmitting, setPvNoteSubmitting] = useState(false)
+  const [pvNoteError, setPvNoteError] = useState<string | null>(null)
+  const [pvNotesLoaded, setPvNotesLoaded] = useState(false)
 
   let loadRef: { cancelled: boolean } = { cancelled: false }
 
@@ -204,6 +233,29 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
     document.addEventListener('keydown', handleKey)
     return () => document.removeEventListener('keydown', handleKey)
   }, [onClose])
+
+  // Fetch doctors + internal notes when slide-over opens for an accepted case
+  useEffect(() => {
+    if (!isProviderView || providerOutreachStatus !== 'accepted') return
+    // fetch doctors
+    fetch('/api/provider/doctors')
+      .then(r => r.json())
+      .then((d: { id: string; first_name: string; last_name: string; active: boolean }[]) => {
+        const active = Array.isArray(d) ? d.filter(x => x.active) : []
+        setPvDoctors(active)
+        if (active.length > 0) { setPvAssignDoctorId(active[0].id); setPvReassignDoctorId(active[0].id) }
+      })
+      .catch(() => null)
+    // fetch internal notes
+    fetch(`/api/provider/cases/${caseId}/notes`)
+      .then(r => r.json())
+      .then((d: { notes: InternalNote[] }) => {
+        setPvNotes(d.notes ?? [])
+        setPvNotesLoaded(true)
+      })
+      .catch(() => { setPvNotesLoaded(true) })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caseId, isProviderView, providerOutreachStatus])
 
   async function handleFollowup() {
     setActionBusy('followup')
@@ -399,6 +451,122 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
     } finally {
       setResponding(null)
     }
+  }
+
+  async function handlePvAssignDoctor() {
+    if (!pvAssignDoctorId) return
+    setPvAssigning(true)
+    setPvAssignError(null)
+    try {
+      const res = await fetch(`/api/provider/cases/${caseId}/assign-doctor`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          doctor_id: pvAssignDoctorId,
+          mode: pvAssignMode,
+          ...(pvAssignReason.trim() ? { reason: pvAssignReason.trim() } : {}),
+        }),
+      })
+      if (!res.ok) {
+        const b = await res.json().catch(() => ({}))
+        setPvAssignError((b as { error?: string }).error ?? 'Assignment failed')
+        return
+      }
+      setPvAssignSuccess(true)
+      await load()
+    } catch {
+      setPvAssignError('Network error — please try again')
+    } finally {
+      setPvAssigning(false)
+    }
+  }
+
+  async function handlePvTransferDoctor() {
+    if (!pvReassignDoctorId) return
+    setPvReassigning(true)
+    setPvReassignError(null)
+    try {
+      const res = await fetch(`/api/provider/cases/${caseId}/reassign`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'transfer_doctor',
+          doctor_id: pvReassignDoctorId,
+          reason: pvReassignReason,
+          ...(pvReassignNotes.trim() ? { notes: pvReassignNotes.trim() } : {}),
+        }),
+      })
+      if (!res.ok) {
+        const b = await res.json().catch(() => ({}))
+        setPvReassignError((b as { error?: string }).error ?? 'Transfer failed')
+        return
+      }
+      setPvReassignMode(null)
+      await load()
+    } catch {
+      setPvReassignError('Network error — please try again')
+    } finally {
+      setPvReassigning(false)
+    }
+  }
+
+  async function handlePvReturnToOps() {
+    setPvReassigning(true)
+    setPvReassignError(null)
+    try {
+      const res = await fetch(`/api/provider/cases/${caseId}/reassign`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'return_to_ops', reason: pvReassignReason }),
+      })
+      if (!res.ok) {
+        const b = await res.json().catch(() => ({}))
+        setPvReassignError((b as { error?: string }).error ?? 'Return failed')
+        return
+      }
+      onCaseRemoved?.()
+      onClose()
+    } catch {
+      setPvReassignError('Network error — please try again')
+    } finally {
+      setPvReassigning(false)
+      setPvReturnConfirm(false)
+    }
+  }
+
+  async function handlePvAddNote() {
+    if (!pvNoteBody.trim()) return
+    setPvNoteSubmitting(true)
+    setPvNoteError(null)
+    try {
+      const res = await fetch(`/api/provider/cases/${caseId}/notes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: pvNoteBody.trim() }),
+      })
+      if (!res.ok) {
+        const b = await res.json().catch(() => ({}))
+        setPvNoteError((b as { error?: string }).error ?? 'Failed to save note')
+        return
+      }
+      const d = await res.json() as { note: { id: string; body: string; created_at: string } }
+      setPvNotes(prev => [...prev, { id: d.note.id, body: d.note.body, author: 'You', created_at: d.note.created_at }])
+      setPvNoteBody('')
+    } catch {
+      setPvNoteError('Network error — please try again')
+    } finally {
+      setPvNoteSubmitting(false)
+    }
+  }
+
+  function fmtRelative(iso: string): string {
+    const now = new Date()
+    const minutes = Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000)
+    if (minutes < 1) return 'Just now'
+    if (minutes < 60) return `${minutes}m ago`
+    const h = Math.floor(minutes / 60)
+    if (h < 24) return `${h}h ago`
+    return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   }
 
   const canRespond    = !!providerLogId && data?.status === 'matched_outreach_pending'
@@ -733,6 +901,310 @@ export default function CaseSlideOver({ caseId, onClose, showOpsActions = false,
                       </li>
                     ))}
                   </ol>
+                </div>
+              )}
+
+              {/* ── Doctor Assignment (accepted cases only) ──────────────── */}
+              {isProviderView && providerOutreachStatus === 'accepted' && pvDoctors.length > 0 && (
+                <div className="rounded-2xl bg-white border border-indigo-100 shadow-sm overflow-hidden">
+                  <div className="px-4 pt-4 pb-2">
+                    <div className="flex items-center gap-2.5 mb-3">
+                      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-indigo-100 text-indigo-600">
+                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                        </svg>
+                      </div>
+                      <h3 className="text-xs font-bold uppercase tracking-widest text-gray-500">Assign Doctor</h3>
+                    </div>
+                  </div>
+
+                  <div className="px-4 pb-4 space-y-3">
+                    {data?.accepted_provider && (
+                      <div className="rounded-xl bg-indigo-50 border border-indigo-100 px-3 py-2 flex items-center gap-2">
+                        <svg className="h-3.5 w-3.5 text-indigo-400 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
+                        <p className="text-xs text-indigo-700">
+                          {data.accepted_provider.dentist_first
+                            ? `Currently: Dr. ${data.accepted_provider.dentist_first} ${data.accepted_provider.dentist_last}`
+                            : 'No doctor assigned yet'}
+                        </p>
+                      </div>
+                    )}
+
+                    {pvAssignSuccess && (
+                      <div className="rounded-xl bg-teal-50 border border-teal-100 px-3 py-2 text-xs text-teal-700">
+                        Doctor assigned successfully.
+                      </div>
+                    )}
+
+                    {pvAssignError && (
+                      <p className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-600">{pvAssignError}</p>
+                    )}
+
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">Doctor</label>
+                      <select
+                        value={pvAssignDoctorId}
+                        onChange={e => setPvAssignDoctorId(e.target.value)}
+                        className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-300"
+                      >
+                        {pvDoctors.map(d => (
+                          <option key={d.id} value={d.id}>Dr. {d.first_name} {d.last_name}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">Assignment Mode</label>
+                      <select
+                        value={pvAssignMode}
+                        onChange={e => setPvAssignMode(e.target.value)}
+                        className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-300"
+                      >
+                        <option value="manual">Manual</option>
+                        <option value="round_robin">Round Robin</option>
+                        <option value="least_loaded">Least Loaded</option>
+                        <option value="specialty">Specialty Match</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">
+                        Reason <span className="font-normal text-gray-400">(optional)</span>
+                      </label>
+                      <textarea
+                        rows={2}
+                        maxLength={500}
+                        value={pvAssignReason}
+                        onChange={e => setPvAssignReason(e.target.value)}
+                        placeholder="Notes on assignment…"
+                        className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 placeholder-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-300 resize-none"
+                      />
+                    </div>
+
+                    <button
+                      onClick={handlePvAssignDoctor}
+                      disabled={pvAssigning || !pvAssignDoctorId}
+                      className="w-full rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-90 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {pvAssigning ? 'Assigning…' : 'Assign Doctor'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* ── Reassign / Return (accepted cases only) ──────────────── */}
+              {isProviderView && providerOutreachStatus === 'accepted' && (
+                <div className="rounded-2xl bg-white border border-amber-100 shadow-sm overflow-hidden">
+                  <div className="px-4 pt-4 pb-2">
+                    <div className="flex items-center gap-2.5 mb-3">
+                      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-amber-100 text-amber-600">
+                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+                        </svg>
+                      </div>
+                      <h3 className="text-xs font-bold uppercase tracking-widest text-gray-500">Reassign / Return</h3>
+                    </div>
+                  </div>
+
+                  <div className="px-4 pb-4 space-y-3">
+                    {pvReassignError && (
+                      <p className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-600">{pvReassignError}</p>
+                    )}
+
+                    {pvReassignMode === null && !pvReturnConfirm && (
+                      <div className="flex flex-col gap-2">
+                        {pvDoctors.length > 0 && (
+                          <button
+                            onClick={() => { setPvReassignMode('transfer'); setPvReassignError(null) }}
+                            className="w-full flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-left hover:bg-amber-100 transition"
+                          >
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
+                              <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                              </svg>
+                            </div>
+                            <div>
+                              <p className="text-sm font-semibold text-amber-900">Transfer to different doctor</p>
+                              <p className="text-xs text-amber-700">Reassign within your practice</p>
+                            </div>
+                          </button>
+                        )}
+                        <button
+                          onClick={() => { setPvReturnConfirm(true); setPvReassignError(null) }}
+                          className="w-full flex items-center gap-3 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-left hover:bg-orange-100 transition"
+                        >
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-600">
+                            <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
+                            </svg>
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-orange-900">Return to Ops</p>
+                            <p className="text-xs text-orange-700">Release this case back to operations</p>
+                          </div>
+                        </button>
+                      </div>
+                    )}
+
+                    {pvReassignMode === 'transfer' && (
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-600 mb-1">New Doctor</label>
+                          <select
+                            value={pvReassignDoctorId}
+                            onChange={e => setPvReassignDoctorId(e.target.value)}
+                            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300"
+                          >
+                            {pvDoctors.map(d => (
+                              <option key={d.id} value={d.id}>Dr. {d.first_name} {d.last_name}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-600 mb-1">Reason</label>
+                          <select
+                            value={pvReassignReason}
+                            onChange={e => setPvReassignReason(e.target.value)}
+                            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300"
+                          >
+                            <option value="doctor_unavailable">Doctor unavailable</option>
+                            <option value="specialty_mismatch">Specialty mismatch</option>
+                            <option value="capacity_exceeded">Capacity exceeded</option>
+                            <option value="scheduling_conflict">Scheduling conflict</option>
+                            <option value="other">Other</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-600 mb-1">
+                            Notes <span className="font-normal text-gray-400">(optional)</span>
+                          </label>
+                          <textarea
+                            rows={2}
+                            maxLength={500}
+                            value={pvReassignNotes}
+                            onChange={e => setPvReassignNotes(e.target.value)}
+                            placeholder="Additional context…"
+                            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 placeholder-gray-400 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300 resize-none"
+                          />
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={handlePvTransferDoctor}
+                            disabled={pvReassigning || !pvReassignDoctorId}
+                            className="flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-90 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {pvReassigning ? 'Transferring…' : 'Transfer'}
+                          </button>
+                          <button
+                            onClick={() => { setPvReassignMode(null); setPvReassignError(null) }}
+                            className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {pvReturnConfirm && (
+                      <div className="rounded-xl bg-orange-50 border border-orange-200 px-4 py-3 space-y-3">
+                        <div>
+                          <p className="text-sm font-semibold text-orange-900">Return this case to Ops?</p>
+                          <p className="text-xs text-orange-700 mt-0.5">The case will be released and reassigned by operations.</p>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-600 mb-1">Reason</label>
+                          <select
+                            value={pvReassignReason}
+                            onChange={e => setPvReassignReason(e.target.value)}
+                            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 focus:border-orange-400 focus:outline-none focus:ring-1 focus:ring-orange-300"
+                          >
+                            <option value="doctor_unavailable">Doctor unavailable</option>
+                            <option value="specialty_mismatch">Specialty mismatch</option>
+                            <option value="capacity_exceeded">Capacity exceeded</option>
+                            <option value="scheduling_conflict">Scheduling conflict</option>
+                            <option value="other">Other</option>
+                          </select>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={handlePvReturnToOps}
+                            disabled={pvReassigning}
+                            className="flex-1 rounded-xl bg-gradient-to-r from-orange-500 to-red-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-90 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {pvReassigning ? 'Returning…' : 'Confirm Return'}
+                          </button>
+                          <button
+                            onClick={() => { setPvReturnConfirm(false); setPvReassignError(null) }}
+                            className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* ── Internal Notes (accepted cases only) ─────────────────── */}
+              {isProviderView && providerOutreachStatus === 'accepted' && (
+                <div className="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+                  <div className="px-4 pt-4 pb-2">
+                    <div className="flex items-center gap-2.5 mb-1">
+                      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-500">
+                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                        </svg>
+                      </div>
+                      <h3 className="text-xs font-bold uppercase tracking-widest text-gray-500">
+                        Internal Notes {pvNotes.length > 0 ? `(${pvNotes.length})` : ''}
+                      </h3>
+                    </div>
+                    <p className="text-[10px] text-gray-400 ml-[34px] mb-2">Not visible to patients</p>
+                  </div>
+
+                  {!pvNotesLoaded && (
+                    <div className="px-4 pb-3">
+                      <p className="text-xs text-gray-400">Loading…</p>
+                    </div>
+                  )}
+
+                  {pvNotesLoaded && pvNotes.length > 0 && (
+                    <div className="divide-y divide-gray-50">
+                      {pvNotes.map(n => (
+                        <div key={n.id} className="px-4 py-3">
+                          <p className="text-sm text-gray-800 whitespace-pre-wrap">{n.body}</p>
+                          <p className="mt-1 text-[10px] text-gray-400">{n.author} · {fmtRelative(n.created_at)}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="px-4 py-3 border-t border-gray-50">
+                    <textarea
+                      rows={3}
+                      maxLength={2000}
+                      value={pvNoteBody}
+                      onChange={e => setPvNoteBody(e.target.value)}
+                      placeholder="Add an internal note…"
+                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 placeholder-gray-400 focus:border-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-300 resize-none"
+                    />
+                    {pvNoteError && (
+                      <p className="mt-1 text-xs text-red-600">{pvNoteError}</p>
+                    )}
+                    <div className="mt-2 flex items-center justify-between">
+                      <span className="text-[10px] text-gray-400">{pvNoteBody.length}/2000</span>
+                      <button
+                        onClick={handlePvAddNote}
+                        disabled={pvNoteSubmitting || !pvNoteBody.trim()}
+                        className="rounded-xl bg-gradient-to-r from-slate-600 to-slate-700 px-4 py-1.5 text-xs font-semibold text-white hover:opacity-90 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        {pvNoteSubmitting ? 'Saving…' : 'Add Note'}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
 

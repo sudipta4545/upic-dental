@@ -1,0 +1,1 @@
+ALTER TABLE "case_notes" ADD COLUMN IF NOT EXISTS "internal_only" BOOLEAN NOT NULL DEFAULT false;
