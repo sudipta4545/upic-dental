@@ -116,6 +116,8 @@ export async function PATCH(
   const provider = await db.provider.findUnique({ where: { id: provider_id }, select: { id: true } })
   if (!provider) return NextResponse.json({ error: 'provider_not_found' }, { status: 404 })
 
+  const now = new Date()
+
   await db.$transaction([
     db.case.update({ where: { id }, data: { status: 'provider_accepted', acceptedProviderId: provider_id } }),
     db.caseStatusHistory.create({
@@ -128,6 +130,37 @@ export async function PATCH(
       },
     }),
   ])
+
+  // Ensure the provider portal can see this case via outreach_logs
+  const existingLog = await db.outreachLog.findFirst({
+    where: { caseId: id, providerId: provider_id },
+    select: { id: true },
+  })
+  if (existingLog) {
+    await db.outreachLog.update({
+      where: { id: existingLog.id },
+      data: { status: 'accepted', respondedAt: now },
+    })
+  } else {
+    await db.outreachLog.create({
+      data: {
+        caseId: id,
+        providerId: provider_id,
+        channel: 'admin',
+        status: 'accepted',
+        acceptToken: crypto.randomUUID(),
+        declineToken: crypto.randomUUID(),
+        tokenExpiresAt: now,
+        sentAt: now,
+        respondedAt: now,
+      },
+    })
+  }
+  // Mark any other open outreach for this case as filled
+  await db.outreachLog.updateMany({
+    where: { caseId: id, providerId: { not: provider_id }, status: 'sent' },
+    data: { status: 'filled' },
+  })
 
   await enqueueNotification(id)
 
